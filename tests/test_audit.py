@@ -561,6 +561,128 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(self.scan(), "PASS")
         self.assertEqual(self.s["unchanged"], 1)
 
+    def array(
+        self, desc="<f4", shape=(1,), payload=struct.pack("<f", 1), version=(1, 0)
+    ):
+        from numpy.lib import format
+
+        output = io.BytesIO()
+        format.write_array_header_1_0(
+            output, dict(descr=desc, shape=shape, fortran_order=False)
+        ) if version == (1, 0) else format.write_array_header_2_0(
+            output, dict(descr=desc, shape=shape, fortran_order=False)
+        )
+        return output.getvalue() + payload
+
+    def test92_npy_full(self):
+        self.put("a.npy", self.array(), True)
+        self.assertEqual(self.scan(), "PASS")
+        a = self.m["artifacts"][0]
+        self.assertEqual(a["numeric"]["mode"], "FULL")
+        self.assertTrue(a["checks"]["ModelAudit"]["success"])
+
+    def test93_npy_big_endian_nonfinite(self):
+        self.put(
+            "a.npy",
+            self.array(
+                ">f4", (2,), struct.pack(">ff", float("nan"), float("inf")), (2, 0)
+            ),
+        )
+        self.scan()
+        self.assertIn("WGT-001", self.codes)
+        self.assertEqual(self.m["artifacts"][0]["numeric"]["values"], 2)
+
+    def test94_npy_bounds(self):
+        self.put("a.npy", self.array(shape=(2,)))
+        self.assertEqual(self.scan(), "BLOCK")
+
+    def test95_npy_tail(self):
+        self.put("a.npy", self.array() + b"extra")
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertIn("STR-002", self.codes)
+
+    def test96_npy_objects_never_loaded(self):
+        self.put("a.npy", self.array("|O", payload=b"inert"))
+        self.scan()
+        self.assertTrue(self.m["incomplete"])
+        self.assertIn("COD-005", self.codes)
+        self.assertEqual(self.m["artifacts"][0]["numeric"]["mode"], "UNSUPPORTED")
+
+    def test97_npz_inner_arrays(self):
+        import zipfile
+
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w", compression=zipfile.ZIP_DEFLATED) as z:
+            z.writestr("a.npy", self.array())
+            z.writestr("b.npy", self.array(payload=struct.pack("<f", float("-inf"))))
+        self.put("arrays.npz", data.getvalue(), True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertIn("WGT-001", self.codes)
+        n = self.m["artifacts"][0]["numeric"]
+        self.assertEqual(n["values"], 2)
+        self.assertEqual(n["mode"], "FULL")
+
+    def test98_npy_nonliteral_dimensions(self):
+        self.put("a.npy", self.array(shape=(100,)).replace(b"(100,)", b"(1+1,)"))
+        self.assertEqual(self.scan(), "BLOCK")
+
+    def test99_npy_integer_not_float(self):
+        self.put("a.npy", self.array("<u4", payload=b"\xff" * 4), True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertNotIn("WGT-001", self.codes)
+
+    def test100_onnx_skips_raw_tensor_data(self):
+        import onnx
+
+        model = onnx.ModelProto(ir_version=9)
+        model.opset_import.add(version=17)
+        model.graph.name = "inert"
+        tensor = model.graph.initializer.add(name="w", data_type=onnx.TensorProto.FLOAT)
+        tensor.dims.append(128)
+        tensor.raw_data = bytes(512)
+        self.put("a.onnx", model.SerializeToString(), True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        state = self.m["artifacts"][0]["checks"]["ONNX"]
+        self.assertEqual(state["parse_mode"], "file_backed_structure")
+        self.assertEqual(state["omitted_raw_data_bytes"], 512)
+
+    def test101_review_cannot_mask_missing_checks(self):
+        self.put()
+        parse = A.parse_result
+
+        def damaged(blob):
+            result = parse(blob)
+            result["checks"].pop("ModelAudit")
+            result["issues"].append(["WGT-001", "inert", "file", "REVIEW"])
+            return result
+
+        with patch.object(A, "parse_result", damaged):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+
+        self.assertIn("WGT-001", self.codes)
+
+    def test102_npz_traversal(self):
+        import zipfile
+
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as z:
+            z.writestr("../outside.npy", self.array())
+        self.put("a.npz", data.getvalue())
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertIn("PAY-004", self.codes)
+        self.assertFalse((self.b / "outside.npy").exists())
+
+    def test103_npz_bad_crc(self):
+        import zipfile
+
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as z:
+            z.writestr("a.npy", self.array())
+        payload = bytearray(data.getvalue())
+        payload[payload.index(b"PK\x01\x02") - 1] ^= 1
+        self.put("a.npz", bytes(payload))
+        self.assertEqual(self.scan(), "BLOCK")
+
     def test56_online_without_reference_does_not_rehash(self):
         self.put()
         self.scan()

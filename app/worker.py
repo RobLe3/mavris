@@ -200,7 +200,15 @@ SCALE_FIELDS = {
     "Q5_K": (0, 2),
     "Q6_K": (-2,),
 }
-FLOAT_TYPES = {"F16": "<f2", "F32": "<f4", "F64": "<f8", "BF16": "<u2"}
+FLOAT_TYPES = {
+    "F16": "<f2",
+    "F32": "<f4",
+    "F64": "<f8",
+    "BF16": "<u2",
+    "F16_BE": ">f2",
+    "F32_BE": ">f4",
+    "F64_BE": ">f8",
+}
 
 
 def windows(n, allowance):
@@ -595,6 +603,164 @@ def structure(f, fmt, size, cap, packing=None):
         gap("numerical assessment stopped: " + type(exc).__name__)
 
 
+def npy_region(f, size, name):
+    """Recognize only literal fields in a bounded NumPy header. Never load an array."""
+    import ast
+    from numpy.lib import format
+
+    try:
+        version = format.read_magic(f)
+    except ValueError as exc:
+        raise Invalid("invalid NPY prefix") from exc
+    if version not in ((1, 0), (2, 0), (3, 0)):
+        raise Limit("unsupported NPY version")
+    width = 2 if version == (1, 0) else 4
+    raw = f.read(width)
+    require(len(raw) == width, "short NPY length")
+    length = int.from_bytes(raw, "little")
+    require(length and length <= size - f.tell(), "NPY header out of bounds")
+    if length > 10000:
+        raise Limit("NPY header budget")
+    raw = f.read(length)
+    require(
+        len(raw) == length and raw.endswith(b"\n"), "invalid NPY header termination"
+    )
+    try:
+        node = ast.parse(
+            raw.decode("utf8" if version == (3, 0) else "latin1").strip(), mode="eval"
+        ).body
+    except (SyntaxError, UnicodeError) as exc:
+        raise Invalid("invalid NPY header syntax") from exc
+    require(isinstance(node, ast.Dict) and len(node.keys) == 3, "invalid NPY fields")
+    fields = {
+        k.value: v
+        for k, v in zip(node.keys, node.values)
+        if isinstance(k, ast.Constant) and type(k.value) == str
+    }
+    require(
+        set(fields) == {"shape", "descr", "fortran_order"},
+        "duplicate or missing NPY field",
+    )
+    order = fields["fortran_order"]
+    require(
+        isinstance(order, ast.Constant) and type(order.value) == bool,
+        "invalid NPY order",
+    )
+    dims = fields["shape"]
+    require(isinstance(dims, ast.Tuple), "invalid NPY shape")
+    if len(dims.elts) > 64:
+        raise Limit("NPY rank budget")
+    shape = []
+    for d in dims.elts:
+        require(
+            isinstance(d, ast.Constant)
+            and type(d.value) == int
+            and 0 <= d.value < 2**63,
+            "invalid NPY dimension",
+        )
+        shape.append(d.value)
+    desc = fields["descr"]
+    if not isinstance(desc, ast.Constant) or type(desc.value) != str:
+        raise Limit("unsupported compound or nonliteral NPY dtype")
+    t = desc.value
+    if re.fullmatch(r"[<>=|]?O[0-9]*", t):
+        issue("COD-005", "object array may contain pickle; never deserialize", name)
+        gap("object array has no fixed numeric span")
+        return None
+    if not re.fullmatch(r"[<>](?:f[248]|[iu][248])|\|[biu]1", t):
+        raise Limit("unsupported NPY scalar representation")
+    unit = np.dtype(t).itemsize
+    start = f.tell()
+    end = start + math.prod(shape) * unit
+    require(end <= size, "NPY data exceeds file")
+    if end < size:
+        issue(
+            "STR-002",
+            "undeclared NPY trailing bytes",
+            f"{name} @ {end} length {size - end}",
+            "BLOCK",
+        )
+    dtype = {v: k for k, v in FLOAT_TYPES.items() if k != "BF16"}.get(t, "NPY:" + t)
+    return (start, end, name, dtype, shape, 0)
+
+
+class ForwardReader:
+    """ZipExtFile.seek can allocate the entire skipped range."""
+
+    def __init__(self, src):
+        self.src = src
+
+    def seek(self, offset):
+        remaining = offset - self.src.tell()
+        if remaining < 0:
+            raise Limit("archive window ordering")
+        while remaining:
+            chunk = self.src.read(min(remaining, 65536))
+            if not chunk:
+                raise Invalid("short archive member")
+            remaining -= len(chunk)
+
+    def read(self, n):
+        return self.src.read(n)
+
+
+def numpy_archive(f):
+    gap(
+        "ModelAudit NumPy scanner accepts standalone NPY only; compressed contents lack full signature coverage"
+    )
+    members = []
+    numeric = {
+        "mode": "NOT_PERFORMED",
+        "members": members,
+        "values": 0,
+        "total_supported": 0,
+    }
+    with zipfile.ZipFile(f) as archive:
+        entries = archive.infolist()
+        if (
+            not entries
+            or len(entries) > 256
+            or sum(i.file_size for i in entries) > 512 << 20
+        ):
+            raise Limit("NPZ member count or total expansion budget")
+        seen = set()
+        for i in entries:
+            require(i.filename not in seen, "duplicate NPZ member")
+            seen.add(i.filename)
+            if (
+                not i.filename.endswith(".npy")
+                or i.flag_bits & 1
+                or i.compress_type not in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED)
+            ):
+                gap("unsupported NPZ member")
+                continue
+            with archive.open(i) as stream:
+                region = npy_region(stream, i.file_size, i.filename[:160])
+                reader = ForwardReader(stream)
+                if region:
+                    numerical(reader, [region], budget=16777216 // len(entries))
+                    part = out["numeric"]
+                    out["numeric"] = numeric
+                    members.append(
+                        dict(
+                            name=i.filename[:160], offset=i.header_offset, numeric=part
+                        )
+                    )
+                    numeric["values"] += part["values"]
+                    numeric["total_supported"] += part["total_supported"]
+                reader.seek(i.file_size)
+                require(not stream.read(1), "unexpected NPZ member bytes")
+    numeric["mode"] = (
+        "UNSUPPORTED"
+        if not numeric["values"]
+        else "FULL"
+        if len(members) == len(entries)
+        and all(m["numeric"]["mode"] == "FULL" for m in members)
+        else "SAMPLED"
+    )
+    out["numeric"] = numeric
+
+
 def scanners(fmt):
     if fmt == "gguf":
         from gguf_radar.hf_scanner import scan_local_gguf
@@ -620,7 +786,29 @@ def scanners(fmt):
     if not cls:
         return
     mod = importlib.import_module("modelaudit.scanners." + fmt + "_scanner")
-    r = getattr(mod, cls + "Scanner")().scan(str(path))
+    # ModelAudit 0.3.0: any positive threshold selects the file-backed
+    # parser above that size. Zero would restore the whole-file default.
+    options = {"onnx_raw_detector_max_bytes": 1} if fmt == "onnx" else {}
+    r = getattr(mod, cls + "Scanner")(**({"config": options} if options else {})).scan(
+        str(path)
+    )
+    if fmt == "onnx":
+        state = r.metadata.get("onnx_structure_parse", {})
+        if state.get("parse_mode") != "file_backed_structure":
+            gap("ONNX file-backed parsing not confirmed")
+        else:
+            out["checks"]["ONNX"] = {
+                k: state.get(k)
+                for k in (
+                    "parse_mode",
+                    "tensor_count",
+                    "omitted_raw_data_bytes",
+                    "graph_count",
+                )
+            }
+            gap(
+                "ONNX full protobuf checks and whole-buffer raw detectors not performed"
+            )
     reasons = r.metadata.get("scan_outcome_reasons", [])
     reasons = (
         [
@@ -778,7 +966,20 @@ def run(f, fmt, cap):
                 ):
                     raise Limit("archive expansion budget")
         f.seek(0)
-    if fmt in ("safetensors", "gguf"):
+    if fmt == "numpy":
+        if magic.startswith(b"PK\x03\x04"):
+            try:
+                numpy_archive(f)
+            except zipfile.BadZipFile as exc:
+                raise Invalid("invalid NPZ member or checksum") from exc
+            return
+        region = npy_region(f, size, "array")
+        if region:
+            numerical(f, [region])
+            out["checks"]["structure"] = "NPY scalar span checked"
+        else:
+            out["numeric"] = {"mode": "UNSUPPORTED"}
+    elif fmt in ("safetensors", "gguf"):
         packing = None
         if fmt == "safetensors":
             data = sys.stdin.buffer.read((1 << 20) + 1)

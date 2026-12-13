@@ -7,7 +7,7 @@ from discovery import discover, regular, H
 import indicators, incidents
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc6"
+APP = "1.0.0-rc7"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -227,17 +227,29 @@ def worker(a, c):
             if p.wait(timeout=5):
                 raise ValueError("scanner exit")
             d = parse_result(buf)
-            if not d["issues"]:
+            if not any(item[3] in ("INCOMPLETE", "BLOCK") for item in d["issues"]):
                 checks = d["checks"]
-                if "YARA_prefix_bytes" not in checks:
-                    raise ValueError()
-                if a["format"] in ("gguf", "safetensors") and not (
-                    checks.get("structure")
-                    and checks.get("ModelAudit", {}).get("success")
-                ):
-                    raise ValueError()
+                missing = []
+                prefix = checks.get("YARA_prefix_bytes")
+                if type(prefix) != int or prefix != min(d["bytes"], int(cmd[-2]) << 20):
+                    missing.append("YARA prefix coverage")
+                if a["format"] in ("gguf", "safetensors", "numpy"):
+                    if not checks.get("structure"):
+                        missing.append("structural validation")
+                    if checks.get("ModelAudit", {}).get("success") is not True:
+                        missing.append("successful ModelAudit result")
+                    if d["numeric"].get("mode") not in ("FULL", "SAMPLED"):
+                        missing.append("numerical coverage")
                 if a["format"] == "gguf" and checks.get("Radar") != "CLEAN":
-                    raise ValueError()
+                    if checks.get("Radar") not in (
+                        "MALICIOUS",
+                        "SUSPICIOUS",
+                    ) or not any(x[0] == "PAY-003" for x in d["issues"]):
+                        missing.append("valid Radar verdict and findings")
+                for check in missing:
+                    d["issues"].append(
+                        ["COV-001", "missing " + check, "file", "INCOMPLETE"]
+                    )
             if d["bytes"] != a["identity"][2]:
                 raise ValueError("short hash")
             return d

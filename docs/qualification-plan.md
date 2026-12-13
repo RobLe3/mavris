@@ -1,0 +1,90 @@
+# LMSCA qualification sequence
+
+This is a work plan, not a release or support claim. The original v1 requirements
+and Goals A and B are cumulative. Preserve the private repository, one Python
+implementation, static-only scanner allowlist and existing registry. Never put
+real models, inventory, paths, history, credentials, reports, logs, environments,
+wheelhouses or release binaries in Git or CI. Use only inert fixtures in CI.
+Require secret checks and artifact content review before release.
+
+## Order and evidence
+
+1. **Active: macOS baseline.** Close the gaps in [coverage](../results/COVERAGE.md),
+   preserve the original 30 cases and extensions, check installation and sandbox
+   positive and negative controls, reconcile full inventory and real read-only
+   reassessment, and record the precise revision and limitations. No changes
+   to deployed code during a run. Do not tag an unresolved candidate.
+2. **Next: 1.1 portability and setup together.** Inventory OS assumptions before
+   adapting the smallest interfaces needed for paths, model locations, filesystem
+   identity, process supervision, isolation, resource monitoring and local evidence.
+   Keep the shared audit engine, SQLite history, reports and scanner APIs.
+   Preserve existing macOS state in place; separate new install resources from
+   user state. Include platform and isolation in cache policy. Add targeted
+   sidecar checks with explicit current/stale/unverified evidence, never a fresh
+   full verdict. Retain QUICK, FULL and INVESTIGATE.
+3. Review rights, component and asset licenses, vulnerabilities and native
+   dependencies. Apache-2.0 for original work requires verified rights and owner
+   authorization. Retain Radar CC-BY-4.0 attribution, revision, change status
+   and separate research provenance. Block affected redistribution on unknown
+   rights. Produce LICENSE, NOTICE.md, LICENSES/, THIRD_PARTY_NOTICES.md and
+   docs/licensing.md. Do not publish, reserve names or create signing identities.
+4. Build one PEP 517 sdist and wheel with packaged rules and shared model-audit
+   and python -m lmsca entry points. Start with Python 3.12. Verify proposed
+   lmsca-model-audit name before use. Pin build tools separately. Lock approved
+   binary wheels per target with exact versions, URLs, filenames and SHA-256;
+   no fallback to source builds. Record libc requirements. Validate installation
+   from source, built wheel and local hash-locked wheelhouse.
+5. Produce per-user dependency-managed setup first, then self-contained offline
+   setup from the same release. Both automate all scanner installation, verify
+   prerequisites, space, release hashes and isolation, stage changes with rollback,
+   respect active-run locks and existing commands, run doctor and offer only
+   opt-in inventory/quick. Unix install.sh and native Windows setup.ps1 must
+   support interactive, unattended, dry run, prefix, offline, upgrade, repair and
+   uninstall with data retained by default. Separate config removal and explicit
+   history deletion. No elevation, inference stacks, execution-policy weakening
+   or unverified runtime downloads. Include approved runtime where required.
+   Evaluate MSI/setup and macOS PKG feasibility; native formats are secondary.
+6. Run both matrices below per target. Retain sanitized commit, version, OS,
+   CPU, Python, dependencies, artifact IDs, isolation, test counts, failures,
+   skips with reasons and limitations. Compare normalized findings without
+   erasing security differences. Use eligible private CI budget only; pin actions
+   by immutable revision and minimize permissions. No unapproved self-hosting.
+7. Document verified commands, scanner coverage, safety and privacy limits,
+   configuration, benchmark scopes, troubleshooting, migration, rollback,
+   development and licensing in README and focused guides. Include CHANGELOG,
+   release notes, SHA256SUMS, SBOM.cdx.json from maintained tooling, notices,
+   signature status and actual reproducibility scope. Keep artifacts local,
+   push source and sanitized results to private main. Check all original and
+   A §22 / B §14 gates before final delivery.
+
+## Platform states before portability work
+
+macOS arm64 is EXPERIMENTAL pending baseline qualification. macOS x86_64,
+Linux x86_64 and aarch64, Windows x86_64 and conditional Windows arm64 are
+NOT_TESTED. Do not infer native Windows from WSL, musl from glibc, or one
+Linux distribution from another. Use UNSUPPORTED for unmet prerequisites and
+QUALIFIED only with actual evidence. Evaluate sandbox-exec, Linux namespace
+and resource controls, and Windows restricted tokens/AppContainer and Jobs.
+Record provider, availability, applied vs verified restrictions, missing
+capabilities, resource limits and termination separately. Never silently run
+unrestricted scanners when mandatory isolation fails.
+
+## Portability regression matrix (A §19.2, not yet qualified)
+
+01 wheel install · 02 platform lock · 03 arbitrary cwd · 04 OS/CPU ·
+05 per-user directories · 06 Unicode/spaces · 07 native discovery ·
+08 custom roots · 09 soft/hard links · 10 junctions/reparse points ·
+11 locked/inaccessible files · 12 interruption recovery · 13 child termination ·
+14 memory/timeout · 15 denied network · 16 denied writes · 17 missing isolation ·
+18 missing optional scanner · 19 normalized equivalence · 20 exit semantics ·
+21 registry migration · 22 offline install · 23 packaged rules · 24 notices ·
+25 CLI/documentation parity.
+
+## Setup regression matrix (B §14, not yet qualified)
+
+01 fresh · 02 missing prerequisites · 03 unprivileged · 04 dependency integrity ·
+05 CLI from arbitrary cwd · 06 doctor · 07 inert quick scan · 08 upgrade ·
+09 preserve history · 10 failed-upgrade rollback · 11 repair · 12 retain data
+on uninstall · 13 explicit complete removal · 14 offline · 15 Unicode/spaces ·
+16 unattended · 17 unsupported CPU · 18 model bytes unchanged · 19 offline
+network denial and no attempts · 20 all notices included.

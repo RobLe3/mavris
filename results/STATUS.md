@@ -1,6 +1,6 @@
 # Verification · 13 December 2026
 
-**Release candidate, not an approval gate.** The current build passed 91 synthetic
+**Release candidate, not an approval gate.** The current build passed 103 synthetic
 tests including all 30 requested scenarios. See acceptance.txt. Registry responses
 were simulated, not queried with workstation identities. No inference was run.
 The macOS sandbox controls allowed reading an inert marker, denied creating a
@@ -128,3 +128,15 @@ artifact probes, 27,873,471 bytes sampled. 16 NOW, 39 BEFORE_USE, one
 NO_NEW_SIGNAL. Overlapping reasons included seven previous blocks, six groups
 with unfinished files and one unreadable or unstable window. No quick executable
 prefix or campaign digest hit. No new whole-inventory full scan.
+
+## rc7 · baseline checks before inventory-wide reassessment
+
+macOS 27.2.1 arm64, Python 3.12.8. 103 tests passed, zero failures or skips,
+44.746 s. Includes scalar NPY size, literal shape, byte order, nonfinite,
+object and packed-integer controls, NPZ inner values, traversal and corrupt
+CRC, and a file-backed ONNX parse omitting 512 raw tensor bytes. A REVIEW
+finding alongside a missing mandatory scanner check retained the finding
+and returned INCOMPLETE. The sandbox marker and bind controls and the
+disposable rule-update CLI regression also passed. Installation matched
+source bytes, preserved the existing registry file and config digest, and
+passed doctor from outside the checkout. This does not qualify a release.

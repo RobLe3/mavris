@@ -12,6 +12,10 @@ test06_dimensions (__main__.TestAudit.test06_dimensions) ... ok
 test07_trailing (__main__.TestAudit.test07_trailing) ... ok
 test08_inert_instruction (__main__.TestAudit.test08_inert_instruction) ... ok
 test09_regular_tools (__main__.TestAudit.test09_regular_tools) ... ok
+test100_onnx_skips_raw_tensor_data (__main__.TestAudit.test100_onnx_skips_raw_tensor_data) ... ok
+test101_review_cannot_mask_missing_checks (__main__.TestAudit.test101_review_cannot_mask_missing_checks) ... ok
+test102_npz_traversal (__main__.TestAudit.test102_npz_traversal) ... ok
+test103_npz_bad_crc (__main__.TestAudit.test103_npz_bad_crc) ... ok
 test10_custom (__main__.TestAudit.test10_custom) ... ok
 test11_inert_header (__main__.TestAudit.test11_inert_header) ... ok
 test12_missing_shard (__main__.TestAudit.test12_missing_shard) ... ok
@@ -77,6 +81,14 @@ test76_low_confidence_digest_is_review_only (__main__.TestAudit.test76_low_confi
 test89_quick_alert_invalidates_metadata_cache (__main__.TestAudit.test89_quick_alert_invalidates_metadata_cache) ... ok
 test90_quick_html_reason (__main__.TestAudit.test90_quick_html_reason) ... ok
 test91_transient_probe_failure_with_unchanged_files (__main__.TestAudit.test91_transient_probe_failure_with_unchanged_files) ... ok
+test92_npy_full (__main__.TestAudit.test92_npy_full) ... ok
+test93_npy_big_endian_nonfinite (__main__.TestAudit.test93_npy_big_endian_nonfinite) ... ok
+test94_npy_bounds (__main__.TestAudit.test94_npy_bounds) ... ok
+test95_npy_tail (__main__.TestAudit.test95_npy_tail) ... ok
+test96_npy_objects_never_loaded (__main__.TestAudit.test96_npy_objects_never_loaded) ... ok
+test97_npz_inner_arrays (__main__.TestAudit.test97_npz_inner_arrays) ... ok
+test98_npy_nonliteral_dimensions (__main__.TestAudit.test98_npy_nonliteral_dimensions) ... ok
+test99_npy_integer_not_float (__main__.TestAudit.test99_npy_integer_not_float) ... ok
 test77_distinct_actions_and_private_ids (__main__.TraceTests.test77_distinct_actions_and_private_ids) ... ok
 test78_denied_and_unsuccessful (__main__.TraceTests.test78_denied_and_unsuccessful) ... ok
 test79_session_and_source_boundaries (__main__.TraceTests.test79_session_and_source_boundaries) ... ok
@@ -91,6 +103,6 @@ test87_unrelated_evidence_excluded (__main__.TraceTests.test87_unrelated_evidenc
 test88_permissions_not_execution (__main__.TraceTests.test88_permissions_not_execution) ... ok
 
 ----------------------------------------------------------------------
-Ran 91 tests in 40.312s
+Ran 103 tests in 44.746s
 
 OK

@@ -1,9 +1,12 @@
-# model-audit · LMSCA 1.0.0-rc6
+# model-audit · LMSCA 1.0.0-rc7
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
 A trusted digest confirms byte identity with that release, not training safety or
 equivalence between a quantization and its base model.
+
+See [qualification sequence](docs/qualification-plan.md) for the planned portable
+release and setup gates. This checkout is still a macOS qualification candidate.
 
 ## Choose the inspection depth
 
@@ -138,6 +141,18 @@ is partial. Unknown formats, unchecked numeric layouts and ambiguous template
 precedence must not become PASS. YARA examines the bounded prefix; separate binary
 header checks stream alongside SHA-256. A suspicious header or imperative is a
 review lead, not proof of malware. Statistical samples cannot exclude backdoors.
+
+For [NumPy array files](https://numpy.org/doc/stable/reference/generated/numpy.lib.format.html),
+the worker accepts bounded literal shape, order and dtype fields, checks scalar
+byte spans, and inspects little- and big-endian float16/32/64 values without
+loading objects. Integer representations are not assumed to be floats. NPZ
+streams stored and deflated arrays without extracting files. Limits include
+10,000 header bytes, 256 members, 128 MiB per member, 512 MiB total expansion
+and a 200:1 ratio. The selected ModelAudit 0.3.0 NumPy scanner expects NPY
+magic. NPZ therefore stays INCOMPLETE even if numerical coverage is FULL.
+ONNX uses ModelAudit's file-backed structural path. It omits raw tensor bodies;
+whole-buffer detectors, full protobuf validation and independent ONNX numerical
+checks are not credited. A structural parse alone cannot approve that model.
 
 Per artifact, the supervisor uses a timeout, a 1 GiB worker RSS watchdog (not a hard
 cap), best-effort data limits, a 32 MiB result ceiling and a configurable header
