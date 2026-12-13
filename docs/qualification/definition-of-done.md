@@ -87,11 +87,11 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C18 | Document security, limitations and supported platforms | M README | IN_PROGRESS | Per-target evidence missing |
 | C19 | Test troubleshooting and recovery instructions | M README | IN_PROGRESS | Setup failure paths missing |
 | C20 | Verify qualified artifacts match one release and contain only approved files | cde663f package_contents.py | IN_PROGRESS | Private candidate only |
-| D01 | Freeze independently labeled inert cases and applicable capabilities | M T01–30; protocol below | NOT_STARTED | Labels not frozen |
-| D02 | Execute four matched conditions with versions and configurations | M adapters | NOT_STARTED | No matched run |
-| D03 | Calculate category-specific detection and coverage metrics | M protocol below | NOT_STARTED | Await D02 |
-| D04 | Compare workflow reliability and measured resource costs | M prior local timings | NOT_STARTED | Prior timings are not comparative evidence |
-| D05 | Demonstrate incremental value and trade-offs with reproducible results | M protocol below | NOT_STARTED | Await D03–04 |
+| D01 | Freeze independently labeled inert cases and applicable capabilities | 711115f [D01 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D02 | Execute four matched conditions with versions and configurations | 0247726 [D02 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D03 | Calculate category-specific detection and coverage metrics | 0247726 [D03 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D04 | Compare workflow reliability and measured resource costs | 0247726 [D04 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D05 | Demonstrate incremental value and trade-offs with reproducible results | 0247726 [D05 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
 | E01 | Close applicable A–D gates | P | IN_PROGRESS | Other gates open |
 | E02 | Document security decisions, invariants, owners and conflicts | M code, c7078d2; [ADR index](../architecture/adr/README.md) | SATISFIED | Architecture in this revision; controls remain separately gated |
 | E03 | Verify all third-party attribution | M NOTICE | IN_PROGRESS | C13–14 |
