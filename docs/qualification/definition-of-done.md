@@ -15,6 +15,10 @@ not gates for the Python distribution. BLOCKED names a dependency, not a reason
 to halt unrelated work. These are counts of criteria, not elapsed effort,
 likelihood of success, scanner recall, model approvals or permission to publish.
 
+From the repository root, run `python3 scripts/dashboard.py --watch` to see
+these counts now and every ten minutes. Ctrl-C stops the display. Without
+`--watch` it prints once. It reads only this ledger and starts no scans.
+
 **Revision key.** RC15 = [15e8509](https://github.com/RobLe3/mavris/commit/15e8509) ([test record](../../results/acceptance-rc15.txt));
 RC14 = [5fe2bdd](https://github.com/RobLe3/mavris/commit/5fe2bdd) ([test record](../../results/acceptance-rc14.txt));
 RC13 = [803f9c7](https://github.com/RobLe3/mavris/commit/803f9c7) ([test record](../../results/acceptance-rc13.txt)); Z = [92a3579](https://github.com/RobLe3/mavris/commit/92a3579) (rc12, [test record](../../results/acceptance-rc12.txt)); Y = [4bc0de6](https://github.com/RobLe3/mavris/commit/4bc0de6) (rc11, [test record](../../results/acceptance-rc11.txt)); X = [ba34334](https://github.com/RobLe3/mavris/commit/ba34334) (rc10, [test record](../../results/acceptance-rc10.txt)); M = [6b6ab14](https://github.com/RobLe3/mavris/commit/6b6ab14)
