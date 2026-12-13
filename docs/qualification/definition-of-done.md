@@ -64,7 +64,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B07 | Run native Linux suite on claimed targets | 0a8a0f5, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
 | B08 | Run native Windows suite on claimed targets | P platform states | NOT_STARTED | No native Windows evidence |
 | B09 | Compare normalized equivalent evidence on shared fixtures | 4fe07c9 [matched cases](../platform-support.md#dev12-wheel-equivalence) | IN_PROGRESS | 23 matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
-| B10 | Independently exercise every target's isolation properties | df42d89 [worker controls](../platform-support.md#worker-identity-controls); P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
+| B10 | Independently exercise every target's isolation properties | ff0d730, 0b8bdd3 [worker controls](../platform-support.md#worker-loopback-delivery-controls); P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
 | B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at 0a8a0f5; repeat on other targets |

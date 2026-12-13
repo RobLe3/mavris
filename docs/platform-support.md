@@ -578,3 +578,40 @@ newlines, was `cae6dae33e3cf04b4bd617f1f7cb9e9f241d06be12d3d0111bd029bfa28d3fd3`
 The first 21 records also matched the earlier b2e31e7 trial. This is a
 paired regression result, not a detection-rate estimate or evidence of
 native Windows, x86-64 or additional Linux distribution support.
+
+### Worker loopback delivery controls
+
+At ff0d730, [controls.py](../tests/controls.py) added an optional test of
+outbound delivery, distinct from the existing local bind check. Run both
+forms from a reviewed checkout using the matching disposable venv:
+
+    "$VENV/bin/python" -IB tests/controls.py --loopback
+    "$VENV/bin/python" -IB tests/controls.py --installed --loopback
+
+Only literal local loopback addresses and synthetic markers are used. The
+parent bound an ephemeral port and checked exact delivery before and
+after each restricted attempt. The selected marker had to stay readable
+in every worker. A missing positive control, an unavailable listener,
+connection refusal or timeout does not count as a denial.
+
+| dev12 ARM64 environment | Source and wheel controls | Point of denial |
+|---|---|---|
+| macOS 27.2.1, CPython 3.12.8 | 4/4 each | TCP connect and UDP sendto for IPv4 and IPv6 |
+| Local network-disabled Debian 13 container, CPython 3.12.13 | 4/4 each | Socket creation for both protocols and address families |
+
+Each test observed a permission error and no restricted connection or
+datagram at the listener. These four combinations test the provider with
+an inert probe, not every possible network path or arbitrary native code.
+The setup observer and runtime doctor are separate checks. No external
+network connection, live model or private log was needed.
+
+At 0b8bdd3, [test_linux_worker_rule_resolution](../tests/test_evidence.py)
+exercised the guard's rule selection using the
+[libseccomp architecture resolver](https://man7.org/linux/man-pages/man3/seccomp_syscall_resolve_name_arch.3.html).
+Debian ARM64 libseccomp 2.6.0 returned unique nonnegative numbers for
+41/41 AArch64 names and 49/49 x86-64 names. An injected unknown result
+stopped both paths before filter loading. Only name resolution used the
+native library in this test: filter creation, rule addition and loading
+were mocked. It is not a native x86-64 test. The complete evidence suite
+passed 23/23 on Debian ARM64, 22/22 applicable on macOS ARM64 (Linux
+resolver skipped). Windows and x86-64 isolation are not qualified.
