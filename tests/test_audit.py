@@ -888,6 +888,47 @@ class TestAudit(unittest.TestCase):
             self.m["findings"][0]["coverage_class"], "ENVIRONMENT_LIMITATION"
         )
 
+    def test128_unreviewed_dependency_cannot_launch_or_reuse(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        installed = A.version
+
+        def drift(name):
+            return "0.unreviewed" if name == "modelaudit" else installed(name)
+
+        with patch.object(A, "version", drift), patch.object(A, "worker", wraps=A.worker) as worker:
+            self.args.quick = True
+            self.scan()
+            self.assertEqual(self.m["priority"], "BEFORE_USE")
+            self.args.quick = False
+            self.assertEqual(self.scan(), "INCOMPLETE")
+            worker.assert_not_called()
+        self.assertEqual(self.s["unchanged"], 0)
+        self.assertIn("dependency", self.m["findings"][0]["explanation"])
+        self.assertEqual(self.m["findings"][0]["coverage_class"], "ENVIRONMENT_LIMITATION")
+        self.assertEqual(self.scan(), "PASS")
+
+    def test129_missing_transitive_dependency_stops_scanner(self):
+        self.put(trust=True)
+        installed = A.version
+
+        def missing(name):
+            if name == "anyio":
+                raise ModuleNotFoundError()
+            return installed(name)
+
+        with patch.object(A, "version", missing), patch.object(A, "worker", wraps=A.worker) as worker:
+            self.assertEqual(self.scan(), "INCOMPLETE")
+            worker.assert_not_called()
+
+    def test130_isolation_preflight_requires_network_and_fork_controls(self):
+        for restriction in ("network*", "process-fork"):
+            with self.subTest(restriction=restriction):
+                profile = A.isolation.PROFILE.replace("(deny " + restriction + ")", "")
+                with patch.object(A.isolation, "PROFILE", profile):
+                    self.assertNotEqual(A.isolation.capabilities(10)["state"], "ready")
+        self.assertEqual(A.isolation.capabilities(10)["state"], "ready")
+
     def test115_supervision_timeout(self):
         self.put()
         self.c["timeout"] = 0.0001

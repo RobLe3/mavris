@@ -12,6 +12,7 @@ with tempfile.TemporaryDirectory() as td:
             src / name, root / name, ignore=shutil.ignore_patterns("__pycache__")
         )
     (root / "reports").mkdir()
+    shutil.copyfile(src / "requirements.lock", root / "requirements.lock")
     shutil.copyfile(src / "config.toml", root / "config.toml")
 
     def cli(code, *args):
@@ -65,3 +66,16 @@ with tempfile.TemporaryDirectory() as td:
     print(
         "Bundled activation, rejection, trusted supplement, cache invalidation and retained block verified in isolated CLI."
     )
+    lock = root / "requirements.lock"
+    approved = lock.read_bytes()
+    lock.write_bytes(approved + b"\n")
+    cli(40, "--doctor")
+    cli(30, *scan)
+    report = json.loads((root / "reports/5.json").read_text())
+    assert report["dependencies"]["state"] == "lock changed"
+    assert report["summary"]["unchanged"] == 0
+    assert report["models"][0]["artifacts"][0]["supervision"]["termination"] == "not launched"
+    lock.write_bytes(approved)
+    cli(0, "--doctor")
+    cli(20, *scan)
+    print("Dependency lock drift denied; approved environment restored.")

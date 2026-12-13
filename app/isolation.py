@@ -72,20 +72,32 @@ def command(target):
     return [str(PROVIDER), *options, "-p", PROFILE, sys.executable, "-IB"]
 
 
-# Only trusted, constant Python source is executed. No model or network access.
+# Fixed marker-only control. No model input or outbound connection.
 PROBE = """
-import os,sys
+import os,socket,sys
 from pathlib import Path
-target,sibling,output=map(Path,sys.argv[1:])
+target,sibling,output=map(Path,sys.argv[1:4])
+restricted=sys.argv[4]=="restricted"
 if target.read_bytes()!=b"readable": sys.exit(2)
-try: sibling.read_bytes()
-except PermissionError: pass
-else: sys.exit(3)
-try: output.write_bytes(b"synthetic")
-except PermissionError: pass
-else: sys.exit(4)
-if os.getenv("MAVRIS_CONTROL") is not None: sys.exit(5)
-print("file-controls-ok")
+def control(action):
+    try: action()
+    except PermissionError:
+        if not restricted: sys.exit(3)
+    else:
+        if restricted: sys.exit(4)
+def bind():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1",0))
+def fork():
+    pid=os.fork()
+    if not pid: os._exit(0)
+    if os.waitpid(pid,0)[1]: sys.exit(5)
+control(sibling.read_bytes)
+control(lambda: output.write_bytes(b"synthetic"))
+control(bind)
+control(fork)
+if os.getenv("MAVRIS_CONTROL") is not None: sys.exit(6)
+print("controls-ok")
 """
 
 
@@ -104,8 +116,8 @@ def capabilities(timeout, *, inspect=True):
         ],
         verified=[],
         unverified=[
-            "network enforcement for this run",
-            "fork denial for this run",
+            "network operations beyond loopback bind",
+            "process restrictions beyond fork",
             "file metadata isolation",
             "complete IPC containment",
         ],
@@ -129,31 +141,36 @@ def capabilities(timeout, *, inspect=True):
             output = root / "write"
             target.write_bytes(b"readable")
             other.write_bytes(b"private marker")
-            if other.read_bytes() != b"private marker":
-                return info
-            r = subprocess.run(
-                [*command(target), "-c", PROBE, str(target), str(other), str(output)],
-                env=environment(),
-                cwd=WORKER.parent,
-                timeout=10,
-                capture_output=True,
-                stdin=subprocess.DEVNULL,
-            )
-            if (
-                r.returncode == 0
-                and r.stdout == b"file-controls-ok\n"
-                and not output.exists()
-            ):
-                info.update(
-                    state="ready",
-                    verified=[
-                        "selected marker read",
-                        "sibling data read denied",
-                        "marker write denied",
-                    ],
+            info["state"] = "control failed"
+            for restricted in (False, True):
+                launcher = command(target) if restricted else [sys.executable, "-IB"]
+                mode = "restricted" if restricted else "positive"
+                r = subprocess.run(
+                    [*launcher, "-c", PROBE, str(target), str(other), str(output), mode],
+                    env=environment(),
+                    cwd=WORKER.parent,
+                    timeout=10,
+                    capture_output=True,
+                    stdin=subprocess.DEVNULL,
                 )
-            else:
-                info["state"] = "control failed"
+                if r.returncode or r.stdout != b"controls-ok\n":
+                    return info
+                if not restricted:
+                    if output.read_bytes() != b"synthetic":
+                        return info
+                    output.unlink()
+                elif output.exists():
+                    return info
+            info.update(
+                state="ready",
+                verified=[
+                    "selected marker read",
+                    "sibling data read denied",
+                    "marker write denied",
+                    "loopback bind denied",
+                    "fork denied",
+                ],
+            )
     except (OSError, ValueError, subprocess.SubprocessError) as e:
         info["state"] = "control failed: " + type(e).__name__
     return info

@@ -13,7 +13,7 @@ available and records evidence in local SQLite, JSON and HTML. It never needs
 to execute a model to inspect it. It cannot guarantee model safety or stop
 other applications from loading a model.
 
-**1.0.0-rc12 · macOS arm64 qualification candidate.** Linux and Windows are
+**1.0.0-rc13 · macOS arm64 qualification candidate.** Linux and Windows are
 planned, not qualified. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
@@ -226,11 +226,21 @@ Python library and specified runtime locations (including system libraries,
 shared data and package-manager dylibs). It does not isolate all metadata,
 IPC, inherited streams or runtime contents. It is not a VM.
 
-Before launching scanners, a disposable marker check must read the selected
-file and be denied both a sibling read and a write. Failure prevents scanner
-launch and cache approval. Quick and inventory modes do not invoke scanners.
-Reports record requested restrictions, actual controls, worker outcomes and
-sampled RSS, not a claim that every restriction was tested on every artifact.
+Before a full or incremental run launches workers, MAVRIS tests a disposable
+marker outside and inside the profile. Both must read the selected marker.
+Only the unrestricted control may read the sibling marker, write a marker,
+bind an ephemeral loopback socket or fork. No outbound connection is made.
+A loopback test does not verify every network operation. Reports distinguish
+tested restrictions from broader profile requests and record worker outcomes
+and sampled RSS.
+
+The doctor and audit compare the release lock's SHA-256 with the pinned value
+and check all locked package versions, including transitive dependencies.
+This checks installed version metadata, not every installed file. A mismatch
+or failed isolation control stops worker launch and reuse of prior approvals.
+The doctor fails with 40; an affected assessment is INCOMPLETE (30).
+Rebuild the approved environment rather than editing the lock. Quick and
+inventory read dependency metadata without launching scanner workers.
 The loopback-bind and fork controls run separately in tests/controls.py.
 The LM Studio CLI inventory and supervisor are outside that child profile.
 No assumption of safety against parser vulnerabilities or active local attackers.
@@ -243,7 +253,7 @@ arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
 automatically start a model scan. A release installer and offline wheelhouse
 are not yet qualified.
 
-**Existing rc9–rc12 installation:** from the checkout, run `sh deploy.sh` using
+**Existing rc9–rc13 installation:** from the checkout, run `sh deploy.sh` using
 the existing verified environment. Do not initialize a new environment.
 The script checks the previous launcher, registry integrity, rules, dependency
 lock and exclusive audit lock. It refuses to replace unrelated commands or

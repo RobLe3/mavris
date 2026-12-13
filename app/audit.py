@@ -31,7 +31,7 @@ def state_dir(code):
 
 
 BASE = state_dir(CODE)
-APP = "1.0.0-rc12"
+APP = "1.0.0-rc13"
 WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -458,6 +458,7 @@ def gap_class(why):
             "changed or inaccessible",
             "incident evidence source",
             "mandatory scanner isolation",
+            "mandatory scanner dependency",
             "window unreadable",
             "not regular",
             "short ",
@@ -777,10 +778,15 @@ def assess(key, files, args, c, rules, cache, counts):
         a["format"] not in ("text", "index", "source", "manifest") for a in files
     ):
         gap(m, files[0], "sidecar or manifest only; no model weights assessed")
-    if c.get("_isolation", {}).get("state") != "ready":
+    isolation_ready = c.get("_isolation", {}).get("state") == "ready"
+    pinned = c.get("_dependencies", {}).get("state") == "matched"
+    if not isolation_ready or not pinned:
         for a in files:
             a["supervision"] = dict(termination="not launched", applied=False)
-        gap(m, files[0], "mandatory scanner isolation unavailable or unverified")
+        if not isolation_ready:
+            gap(m, files[0], "mandatory scanner isolation unavailable or unverified")
+        if not pinned:
+            gap(m, files[0], "mandatory scanner dependency versions unavailable or unapproved")
         return decide(m)
     packing = None
     for a in sorted(files, key=lambda x: Path(x["path"]).name != "config.json"):
@@ -1060,14 +1066,44 @@ def inventory_class(files):
     return "UNRESOLVED"
 
 
+LOCK_SHA256 = "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664"
+
+
+def dependency_status():
+    """Check release pins, not installed file integrity or distributor trust."""
+    try:
+        data = (CODE / "requirements.lock").read_bytes()
+    except OSError:
+        return {"state": "lock unavailable"}
+    digest = sha(data)
+    if digest != LOCK_SHA256:
+        return {"state": "lock changed", "sha256": digest}
+    mismatches = []
+    for line in data.decode().splitlines():
+        name, expected = line.split()[0].split("==")
+        try:
+            actual = version(name)
+        except Exception:
+            actual = None
+        if actual != expected:
+            mismatches.append(name)
+    return dict(
+        state="drift" if mismatches else "matched",
+        sha256=digest,
+        mismatches=mismatches,
+    )
+
+
 def run(base, args, c, versions, rules, db):
     start = time.monotonic()
     groups, scope = discover(args, c, base)
     scanning = not (args.inventory or getattr(args, "quick", False))
     provider = isolation.capabilities(c["timeout"], inspect=scanning)
-    c = {**c, "_isolation": provider}
+    dependencies = dependency_status()
+    c = {**c, "_isolation": provider, "_dependencies": dependencies}
     context = dict(
         isolation=provider,
+        dependencies=dependencies,
         scope=scope,
         versions=versions,
         rules=rules,
@@ -1203,6 +1239,7 @@ def run(base, args, c, versions, rules, db):
         elif (
             args.new
             and provider["state"] == "ready"
+            and dependencies["state"] == "matched"
             and same
             and not (prior or {}).get("pending_probe")
             and can_reuse(old, files, c, args)
@@ -1396,10 +1433,10 @@ def main():
     if args.doctor:
         say("MAVRIS · Verify before you infer.")
         say(versions)
-        for line in (CODE / "requirements.lock").read_text().splitlines():
-            name, v = line.split()[0].split("==")
-            if version(name) != v:
-                raise ValueError("dependency drift")
+        dependencies = dependency_status()
+        if dependencies["state"] != "matched":
+            say("Unapproved dependency environment", dependencies)
+            raise ValueError("dependency drift")
         provider = isolation.capabilities(c["timeout"])
         say("Scanner controls", provider["state"], provider["verified"])
         if provider["state"] != "ready":
