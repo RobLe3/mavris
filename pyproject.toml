@@ -1,0 +1,44 @@
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[project]
+name = "mavris"
+version = "1.1.0.dev1"
+description = "MAVRIS — Model Artifact Verification, Risk and Integrity Scanner"
+requires-python = ">=3.12,<3.13"
+readme = "README.md"
+classifiers = ["Private :: Do Not Upload"]
+dependencies = ["platformdirs==4.14.10"]
+
+[project.optional-dependencies]
+scanners = [
+  "gguf-radar==0.2.0", "modelaudit==0.3.0", "safetensors==0.8.0",
+  "gguf==0.19.0", "numpy==2.5.5", "onnx==1.23.2", "yara-python==4.5.4"
+]
+
+[project.scripts]
+mavris = "mavris.audit:entry"
+model-audit = "mavris.audit:entry"
+
+[tool.hatch.build.targets.sdist]
+include = [
+  "/app/*.py", "/rules/radar.yar", "/rules/seed.json", "/NOTICE.md",
+  "/config.example.toml", "/requirements.lock", "/sources.tsv",
+  "/requirements/build-cp312-macos-arm64.lock", "/requirements/build-sources.tsv"
+]
+
+[tool.hatch.build.targets.wheel]
+only-include = ["app"]
+exclude = ["**/__pycache__/**", "**/*.pyc"]
+
+[tool.hatch.build.targets.wheel.sources]
+"app" = "mavris"
+
+[tool.hatch.build.targets.wheel.force-include]
+"rules/radar.yar" = "mavris/rules/radar.yar"
+"rules/seed.json" = "mavris/rules/seed.json"
+"config.example.toml" = "mavris/config.example.toml"
+"requirements.lock" = "mavris/requirements.lock"
+"NOTICE.md" = "mavris/NOTICE.md"
+"sources.tsv" = "mavris/sources.tsv"

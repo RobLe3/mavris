@@ -120,3 +120,51 @@ def runtime_logs():
                     yield str(path)
         except OSError:
             continue
+
+
+def package_state(code):
+    """Separate wheel assets and user state. Never fork an existing registry."""
+    from platformdirs import PlatformDirs
+
+    if sys.prefix == sys.base_prefix:
+        raise RuntimeError("an isolated application environment is required")
+    legacy = Path.home() / ".local/share/model-audit"
+    fresh = PlatformDirs("mavris", appauthor=False).user_data_path
+    if legacy.exists() or legacy.is_symlink():
+        if (
+            not (legacy / "registry.sqlite3").is_file()
+            or (fresh / "registry.sqlite3").exists()
+        ):
+            raise RuntimeError("ambiguous or missing legacy registry")
+        state = legacy
+    else:
+        state = fresh
+    if state.resolve() != state or state.is_symlink():
+        raise RuntimeError("noncanonical state path")
+    if state.exists() and not (state / "registry.sqlite3").exists():
+        if any(state.iterdir()):
+            raise RuntimeError("existing state requires verified registry recovery")
+    if (
+        state.exists()
+        and (state / "registry.sqlite3").exists()
+        and not (state / "config.toml").is_file()
+    ):
+        raise RuntimeError("existing configuration missing")
+    for item in (
+        "audit.lock",
+        "registry.sqlite3",
+        "config.toml",
+        "reports",
+        "rules",
+        "logs",
+    ):
+        if (state / item).is_symlink():
+            raise RuntimeError("unsafe state link")
+    for folder in (state, state / "reports", state / "rules", state / "logs"):
+        folder.mkdir(parents=True, mode=0o700, exist_ok=True)
+        if folder.stat().st_mode & 0o077:
+            raise RuntimeError("state directory must be private")
+    if not (state / "config.toml").exists():
+        with (state / "config.toml").open("xb") as f:
+            f.write((code / "config.example.toml").read_bytes())
+    return state

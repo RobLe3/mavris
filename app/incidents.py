@@ -6,7 +6,11 @@ import json
 import os
 import re
 from pathlib import Path
-from discovery import regular
+
+if __package__:
+    from .discovery import regular
+else:
+    from discovery import regular
 
 MAX_BYTES = 8 << 20
 MAX_RECORDS = 4096

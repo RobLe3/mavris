@@ -1,0 +1,78 @@
+"""Check private build allowlists and exact resource bytes before test installation."""
+
+from pathlib import Path
+import sys
+import tarfile
+import zipfile
+
+root = Path(__file__).resolve().parents[1]
+dist = Path(sys.argv[1])
+(wheel,) = dist.glob("mavris-*.whl")
+(sdist,) = dist.glob("mavris-*.tar.gz")
+modules = {
+    "__init__",
+    "__main__",
+    "audit",
+    "discovery",
+    "host",
+    "incidents",
+    "indicators",
+    "isolation",
+    "targeted",
+    "triage",
+    "worker",
+}
+resources = {
+    "NOTICE.md",
+    "rules/radar.yar",
+    "rules/seed.json",
+    "config.example.toml",
+    "sources.tsv",
+    "requirements.lock",
+}
+source = {f"app/{module}.py" for module in modules} | resources
+source |= {
+    "README.md",
+    "pyproject.toml",
+    "requirements/build-cp312-macos-arm64.lock",
+    "requirements/build-sources.tsv",
+}
+with tarfile.open(sdist, "r:gz") as archive:
+    names = set()
+    for entry in archive:
+        assert entry.isfile() and entry.name.startswith(sdist.name[:-7] + "/")
+        name = entry.name.split("/", 1)[1]
+        assert name not in names and name in source | {".gitignore", "PKG-INFO"}, name
+        names.add(name)
+        if name != "PKG-INFO":
+            assert archive.extractfile(entry).read() == (root / name).read_bytes()
+    assert source <= names
+with zipfile.ZipFile(wheel) as archive:
+    meta = wheel.name.split("-py3-")[0] + ".dist-info/"
+    expected = {"mavris/" + name for name in resources}
+    expected |= {f"mavris/{name}.py" for name in modules}
+    expected |= {
+        meta + s
+        for s in (
+            "METADATA",
+            "WHEEL",
+            "RECORD",
+            "entry_points.txt",
+            "licenses/NOTICE.md",
+        )
+    }
+    assert (
+        len(archive.namelist()) == len(expected) and set(archive.namelist()) == expected
+    )
+    for name in resources:
+        assert archive.read("mavris/" + name) == (root / name).read_bytes()
+    for name in modules:
+        assert (
+            archive.read(f"mavris/{name}.py") == (root / f"app/{name}.py").read_bytes()
+        )
+    assert (
+        archive.read(meta + "licenses/NOTICE.md") == (root / "NOTICE.md").read_bytes()
+    )
+    assert b"Private :: Do Not Upload" in archive.read(meta + "METADATA")
+    assert archive.read(meta + "entry_points.txt").count(b"mavris.audit:entry") == 2
+print("Source and wheel allowlists, code, rule and notice bytes verified.")

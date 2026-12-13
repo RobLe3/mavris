@@ -19,7 +19,7 @@ not a stable release or a qualified installer. Linux and Windows are
 planned, not qualified. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0-dev1 experimental source**. The installed
+The checkout now contains **1.1.0.dev1 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
@@ -36,8 +36,9 @@ For the private checkout, see [macOS source setup](#macos-source-setup).
 MAVRIS was previously developed under the names `model-audit` and LMSCA.
 The old command `model-audit` invokes the same implementation. Historical
 versions, finding IDs such as `LMSCA-TPL-001` and reports are not rewritten.
-The planned distribution and Python namespace are `mavris`. No package has
-been published; do not install an unverified namesake.
+The experimental distribution and Python namespace are `mavris`. A private
+wheel also supports `python -m mavris`. No package has been published; do not
+install an unverified namesake. See [private build verification](docs/platform-support.md#private-development-build).
 
 ## Choose the inspection depth
 

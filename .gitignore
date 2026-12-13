@@ -5,3 +5,9 @@ __pycache__/
 *.sqlite*
 *.log
 reports/
+build/
+dist/
+*.whl
+*.egg-info/
+wheelhouse/
+*.tar.gz

@@ -2,18 +2,23 @@ import contextlib, argparse, datetime, hashlib, html, http.client, json, os, re,
 from pathlib import Path
 from importlib.metadata import version
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from discovery import discover, regular
-import host
-from host import limits, runtime_logs, state_dir
-import indicators, incidents, isolation, targeted
+MODULE = Path(__file__).resolve().parent
+if __package__:
+    from . import host, indicators, incidents, isolation, targeted
+    from .discovery import discover, regular
+    from .host import limits, runtime_logs, state_dir
+    from .triage import screen
+else:
+    sys.path.insert(0, str(MODULE))
+    import host, indicators, incidents, isolation, targeted
+    from discovery import discover, regular
+    from host import limits, runtime_logs, state_dir
+    from triage import screen
 
-CODE = Path(__file__).resolve().parents[1]
-
-
-BASE = state_dir(CODE)
-APP = "1.1.0-dev1"
-WORKER = CODE / "app" / "worker.py"
+CODE = MODULE if __package__ else MODULE.parent
+BASE = None if __package__ else state_dir(CODE)
+APP = "1.1.0.dev1"
+WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
 
@@ -1134,7 +1139,7 @@ def run(base, args, c, versions, rules, db):
         yara_sha256=sha((CODE / "rules/radar.yar").read_bytes()),
         environment=host.environment(),
         investigation=args.investigate,
-        code=sha(b"".join(x.read_bytes() for x in sorted((CODE / "app").glob("*.py")))),
+        code=sha(b"".join(x.read_bytes() for x in sorted(MODULE.glob("*.py")))),
     )
     policy = sha(
         json.dumps(
@@ -1240,8 +1245,6 @@ def run(base, args, c, versions, rules, db):
             )
             say(m["next"])
         elif quick:
-            from triage import screen
-
             m = screen(
                 key,
                 files,
@@ -1411,6 +1414,7 @@ def run(base, args, c, versions, rules, db):
 
 
 def main():
+    global BASE
     os.umask(0o077)
     args = cli()
     try:
@@ -1424,6 +1428,8 @@ def main():
     if reason:
         say("Unsupported host:", reason)
         return 40
+    if __package__:
+        BASE = host.package_state(CODE)
     lock = open(BASE / "audit.lock", "a")
     host.lock_exclusive(lock)
     db = dbopen(BASE)
@@ -1545,7 +1551,7 @@ def main():
     return run(BASE, args, c, versions, rules, db)
 
 
-if __name__ == "__main__":
+def entry():
     try:
         sys.exit(main())
     except indicators.RuleError as e:
@@ -1559,3 +1565,7 @@ if __name__ == "__main__":
     except Exception as e:
         say("Initialization or audit failure", type(e).__name__)
         sys.exit(40)
+
+
+if __name__ == "__main__":
+    entry()

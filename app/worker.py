@@ -978,7 +978,9 @@ def run(f, fmt, cap):
         raise Limit("not regular")
     import yara
 
-    rules = (Path(__file__).resolve().parents[1] / "rules/radar.yar").read_bytes()
+    module = Path(__file__).resolve().parent
+    root = module if module.name == "mavris" else module.parent
+    rules = (root / "rules/radar.yar").read_bytes()
     if (
         hashlib.sha256(rules).hexdigest()
         != "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87"

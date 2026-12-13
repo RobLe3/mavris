@@ -9,7 +9,7 @@ import tempfile
 
 PROVIDER = Path("/usr/bin/sandbox-exec")
 WORKER = Path(__file__).resolve().with_name("worker.py")
-RULES = WORKER.parents[1] / "rules/radar.yar"
+RULES = (WORKER.parent if __package__ else WORKER.parents[1]) / "rules/radar.yar"
 PROFILE = r"""(version 1)
 (allow default)
 (deny network*)
