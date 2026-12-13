@@ -135,3 +135,12 @@ has been qualified. Offline tests did not trace every child's network
 syscalls. Doctor intentionally probes loopback bind; a successful run
 without external connectivity is not evidence that no network calls
 were attempted. No real model or incident data was used.
+
+### Attribution refresh · f392e12
+
+The [private evidence record](licensing.md) supersedes the earlier wheel
+hash for setup. The only wheel changes were two notice files and RECORD.
+The new wheel passed the full disposable setup_cli.py exercise on macOS
+arm64. The Debian arm64 container rebuilt it from source offline to the
+same pinned digest and passed installation, doctor, history and removal
+with the registry retained. No cross-version migration is claimed.

@@ -79,10 +79,10 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C10 | Run doctor including permissions, integrity and advertised formats after setup | M doctor | IN_PROGRESS | Not all installer checks covered |
 | C11 | Execute all 20 applicable setup scenarios per target | 088a2e3 [setup evidence](../experimental-setup.md) | IN_PROGRESS | Limited to tested arm64 cases |
 | C12 | Verify rights and secure authorization for original license | M NOTICE | BLOCKED | Owner approval and rights review outstanding |
-| C13 | Verify third-party obligations and include texts | M NOTICE | IN_PROGRESS | Radar attribution alone insufficient |
-| C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | M sources.tsv | IN_PROGRESS | Transitive and binary review outstanding |
-| C15 | Generate and validate standard SBOM | P §7 | NOT_STARTED | No release SBOM |
-| C16 | Verify SHA-256 manifests, installer integrity and signing status | P §7 | NOT_STARTED | No release manifest |
+| C13 | Verify third-party obligations and include texts | f392e12 [notices](../../THIRD_PARTY_NOTICES.md) | IN_PROGRESS | Missing license texts, native linkage and rights review |
+| C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | f392e12 [wheel inventory](../licensing.md) | IN_PROGRESS | Static linkage, embedded licenses and vulnerability checks outstanding |
+| C15 | Generate and validate standard SBOM | f392e12 release_evidence.py, test_release.py | SATISFIED | CycloneDX 1.6 XML validated for both arm64 wheel sets and build pins; repeat per release |
+| C16 | Verify SHA-256 manifests, installer integrity and signing status | f392e12 [private manifest](../licensing.md) | IN_PROGRESS | Unsigned private candidate verified; full installer bundles still pending |
 | C17 | Verify independent installation, CLI, configuration and operation from README | M README | IN_PROGRESS | Release commands missing |
 | C18 | Document security, limitations and supported platforms | M README | IN_PROGRESS | Per-target evidence missing |
 | C19 | Test troubleshooting and recovery instructions | M README | IN_PROGRESS | Setup failure paths missing |
