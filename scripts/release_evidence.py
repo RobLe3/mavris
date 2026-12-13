@@ -533,6 +533,24 @@ def edges(rows, system):
     return graph
 
 
+def check_closure(rows, system, roots):
+    """Only direct or transitive dependencies of the intended roots may ship."""
+    graph = edges(rows, system)
+    seen = set()
+    todo = list(roots)
+    while todo:
+        key = todo.pop()
+        if key in seen:
+            continue
+        require(key in graph, "Absent release component: " + key)
+        seen.add(key)
+        todo.extend(graph[key])
+    require(
+        seen == set(rows),
+        "Unreachable pinned components: " + ", ".join(sorted(set(rows) - seen)),
+    )
+
+
 def export(rows, system, target, out):
     graph = edges(rows, system)
     components = {k: component(v) for k, v in rows.items()}
@@ -846,11 +864,15 @@ def generate(args, out):
             list(layout.values()).count("command"),
             "commands",
         )
+        if system.startswith("build"):
+            check_closure(rows, target, ("build", "hatchling"))
+        else:
+            require(
+                not (set(rows) & (set(assets) | {"mavris"})), "Reserved release name"
+            )
+            check_closure(dict(rows, mavris=app, **assets), target, ("mavris",))
         if system in CANDIDATES:
-            # Check the app's dependency constraints but do not describe the
-            # application as installed, or produce an installer for this target.
-            if system == target:
-                edges(dict(rows, mavris=app, **assets), target)
+            # Do not describe the application as installed on a candidate.
             export(rows, target, "candidate-" + system, out)
             continue
         if system != "build":

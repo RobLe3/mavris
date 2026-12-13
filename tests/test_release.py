@@ -29,6 +29,28 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_release_closure_excludes_disconnected_pins(self):
+        rows = {
+            "mavris": dict(version="1", requires=['scanner; extra == "scanners"']),
+            "scanner": dict(version="1", requires=["binding"]),
+            "binding": dict(version="1", requires=[]),
+            **{name: dict(requires=[]) for name in release.ASSETS},
+        }
+        release.check_closure(rows, "linux", ("mavris",))
+        with self.assertRaisesRegex(RuntimeError, "Absent release component"):
+            release.check_closure(rows, "linux", ("missing",))
+        rows.update(
+            a=dict(version="1", requires=["b"]), b=dict(version="1", requires=["a"])
+        )
+        with self.assertRaisesRegex(
+            RuntimeError, "Unreachable pinned components: a, b"
+        ):
+            release.check_closure(rows, "linux", ("mavris",))
+        rows["binding"]["requires"] = ['a; sys_platform == "win32"']
+        release.check_closure(rows, "windows-x86_64", ("mavris",))
+        with self.assertRaisesRegex(RuntimeError, "Unreachable"):
+            release.check_closure(rows, "linux-x86_64", ("mavris",))
+
     def test_native_notices_require_exact_wheel_member_and_marker(self):
         with tempfile.TemporaryDirectory() as work:
             out = Path(work)
