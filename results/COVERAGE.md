@@ -80,7 +80,11 @@ Other implementation defects were identified behind broader reason labels:
 
 Test 117 checks reason categories. They are triage labels, not proof of cause.
 Unknown internal failures default to implementation review. Release closure
-still needs numerical/packing scope review, remaining discovery and runtime
+still needs review of remaining discovery and runtime
 edge cases, and confirmation that mandatory checks cannot silently disappear.
 Neither missing publisher hashes nor a correctly reported unsupported format
 is a software release failure on its own.
+
+The [rc11 assessment](STATUS.md) closes A09 for supported representations.
+T124–125 cover an IMPLEMENTATION_DEFECT in affine descriptor selection.
+MXFP4 decoding, architecture equivalence and external trust remain outside that evidence.

@@ -314,3 +314,44 @@ run 29 through 39 found no successful ModelAudit entry with zero recorded checks
 and no GGUF, Safetensors or NumPy artifact in a gap-free assessment missing the
 new success/count/skip conditions. This does not requalify old results or change
 their decisions. No inventory-wide scan, online lookup or model execution.
+
+## MAVRIS 1.0.0-rc11 · 4bc0de6
+
+**A09, descriptor interpretation.** In rc10, an incomplete layer dictionary
+could inherit a package group size that the runtime would not pass. Disabled
+layers, malformed modes and foreign quantizers could also receive a false
+affine interpretation. All four inert reproductions failed before correction.
+[MLX-LM passes layer-specific settings](https://github.com/ml-explore/mlx-lm/blob/main/mlx_lm/utils.py)
+to [MLX quantization](https://github.com/ml-explore/mlx/blob/main/python/mlx/nn/layers/quantized.py),
+which treats a dictionary as independent keyword arguments. MAVRIS now
+requires explicit widths and groups for dictionary overrides instead of
+guessing runtime defaults. T41 and T62 retain positive controls with explicit
+dimensions; T124–125 check rejected interpretations. See the
+[MLX packing table](https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html).
+This verifies representation handling, not runtime equivalence.
+
+A sequential sandboxed comparison covered all nine quantized Safetensors
+groups identified in the rc7 report. The probe checked file identity before
+and after reading, rehashed nine configs against rc7 and read only bounded
+headers from 69 distinct physical shards. It compared independent shape,
+dtype and group arithmetic with rc11 triplet matching and prior per-shard
+numerical counts. The counts agreed: 2,054 four-bit, one six-bit and 1,850
+eight-bit affine triplets. The 996 integer tensors under MXFP4 and six
+other integer tensors remained unsupported. No cross-shard or architecture
+equivalence claim; duplicate content across packages can contribute more
+than once. Header agreement does not reverify weight bytes.
+
+An installed, single-package full recheck hashed 314,671,521 bytes across
+five artifacts. All digests matched rc7. Seven four-bit tensors contributed
+1,376,256 sampled values and 43,008 scale/bias fields. Exit 30 was correct:
+missing indexed data, null metadata with inconclusive upstream validation,
+and an unverified architecture-specific layout. The missing independent
+references also remain visible. JSON, HTML and SQLite reconciled. This
+was not a new whole-machine scan or incident investigation.
+
+[125/125 shared tests](acceptance-rc11.txt), 9/9 evidence and binding tests,
+disposable rule activation and macOS control checks passed. Selected read
+succeeded; sibling read, write, loopback bind and fork succeeded outside but
+were denied inside. Both installed commands produced identical doctor, help,
+history and findings output from outside the checkout. Before the new
+assessment the legacy state snapshot still matched exactly.
