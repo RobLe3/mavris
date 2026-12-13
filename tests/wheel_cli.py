@@ -384,7 +384,32 @@ with tempfile.TemporaryDirectory() as work:
             "bench.py": ("NO_LINK_OBSERVED", True),
         }
         assert weight.read_bytes() == valid
-        for n in range(1, 4):
+        # A missing independent reference and a known nonfinite value
+        # both require review, but for distinct reasons. Use separate roots.
+        unknown = home / "no reference"
+        unknown.mkdir()
+        (unknown / weight.name).write_bytes(valid)
+        cli(0, 10, "--full", "--model", unknown)
+        unverified = report(4)["models"][0]
+        assert unverified["decision"] == "REVIEW"
+        assert {x["id"] for x in unverified["findings"]} == {"LMSCA-PRV-001"}
+        anomaly = home / "numeric"
+        anomaly.mkdir()
+        sample = anomaly / weight.name
+        nan = valid[:-4] + struct.pack("<I", 0x7FC00000)
+        sample.write_bytes(nan)
+        with (state / "config.toml").open("a") as f:
+            f.write(
+                f"\n[references.{json.dumps(str(sample), ensure_ascii=False)}]\n"
+                f'sha256="{hashlib.sha256(nan).hexdigest()}"\nsource="inert NaN control"\n'
+            )
+        cli(1, 10, "--full", "--model", anomaly)
+        flagged = report(5)["models"][0]
+        assert flagged["decision"] == "REVIEW"
+        assert flagged["assessment"]["reference_matches"] == 1
+        assert {x["id"] for x in flagged["findings"]} == {"LMSCA-WGT-001"}
+        assert sample.read_bytes() == nan
+        for n in range(1, 6):
             compare(n, extended=True)
 
         sys.exit(0)
