@@ -299,3 +299,58 @@ upstream attribution or unresolved redistribution issues. Unsigned, not public.
 | scripts/setup.py | `b96b0ddf60ddbdea71a71f43a593b76328ccaad4e0f18cedfecf6300eb858a06` |
 | mavris-1.1.0.dev4-macos-arm64-experimental.tar.gz | `3265f6e5df84b12ad79bbdffbfa72342f14f5752b4c2e60e4a34983e47284594` |
 | mavris-1.1.0.dev4-linux-arm64-experimental.tar.gz | `8bad147ffb6c33f8b723a92254b9ff400c1b9ef049cb5437031bae8646b873e6` |
+
+### Candidate dependency review · 4187629
+
+This is an offline review of the existing x86-64 wheel selections, not
+a Windows or Linux x86-64 release. No candidate wheel was imported or
+installed. Run from the trusted checkout with the same dev4 inputs and
+release tools used above, plus the two target wheel directories:
+
+    python3.12 -IB scripts/release_evidence.py --review-x86 evidence/build19 \
+        evidence/intel-target19b evidence/runtime-wheels evidence/build-wheels \
+        evidence/linux-aarch64 evidence/linux-x86_64 evidence/windows-amd64
+    (cd evidence/intel-target19b && shasum -a 256 -c SHA256SUMS)
+    python3.12 -IB scripts/crypto_markers.py --review-x86 evidence/runtime-wheels \
+        evidence/build-wheels evidence/linux-aarch64 evidence/linux-x86_64 \
+        evidence/windows-amd64
+
+The manifest in this private run was
+`0fe8ac94a6bb1463afd2e34cdad0a541eb7352321405f1349c8bec78ab352dd7`.
+195/195 entries matched. All six CycloneDX XML files validated against
+the bundled schema. JSON and XML identities, digests and dependency edges
+were checked against the inventories. The three candidate directories
+contain dependency evidence only, not a MAVRIS installation claim.
+
+| Candidate | Wheels | Edges | Native members | Unresolved expressions | No notice found in wheel |
+|---|---:|---:|---:|---:|---:|
+| Linux x86-64 runtime | 89 | 153 | 162 | 7 | 2 |
+| Windows x86-64 runtime | 90 | 154 | 285 | 8 | 2 |
+| Windows x86-64 build | 9 | 8 | 0 | 3 | 0 |
+
+Counts are per profile, not unique licenses. A missing expression is a
+metadata review flag, not proof of missing rights. Both runtime sets lack
+identified in-wheel notices for modelaudit-picklescan and packageurl-python.
+The external notices recorded above do not resolve native linkage. The
+Windows build includes Colorama 0.4.6; the original license file was retained
+under its content hash. No original-code license decision follows from this.
+
+The Windows native count includes 21 NumPy .lib archives missed by the
+previous suffix list. All 21 had archive magic. Counts identify files, not
+individual linked libraries. The x86-64 cryptography binaries contained
+OpenSSL 4.1.1 strings and the Linux x86-64 YARA wheel contained a 1.1.1w
+string. Observed member hashes matched the inventory. No matching string
+in the Windows YARA wheel does not establish absence of embedded crypto.
+The [native review restrictions](#bundled-native-libraries) still apply.
+
+Rechecked all six locks against the retained OSV snapshot above. The
+Windows build adds no new package/version pair relative to the runtime
+sets. Of 97 distinct pairs, 27 had relevant active records; no matched
+or unresolved version comparison. This does not clear native components.
+Seven release tests and five advisory tests passed.
+
+The ordinary ARM64 bundle path was rerun separately: 147/147 outer
+checksums verified. Compared with review19, only SBOM.cdx.json changed
+in each 212-entry inner manifest. Only the serial number and timestamp
+differed in those SBOMs. Rebuilds are not byte-identical. The original
+review19 archive hashes remain the references for the installer tests.

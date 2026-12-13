@@ -56,7 +56,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B01 | Run one OS-neutral security core without host commands in policy | 0a2c5ee [shared policy](../platform-support.md#development-evidence--0a2c5ee) | SATISFIED | Native target qualification separate |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 0a2c5ee host.py, T137, test_evidence.py | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | 0a8a0f5 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
-| B04 | Reproduce resolution with approved target and build locks | cde663f build, 086a1a1 runtime | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--36179d0); other targets pending |
+| B04 | Reproduce resolution with approved target and build locks | 4187629 [candidate build and runtime graphs](../platform-support.md#candidate-lock-validation) | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--36179d0); other targets pending |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
 | B07 | Run native Linux suite on claimed targets | 0a8a0f5, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
@@ -80,7 +80,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C11 | Execute all 20 applicable setup scenarios per target | 088a2e3 [setup evidence](../experimental-setup.md) | IN_PROGRESS | Limited to tested arm64 cases |
 | C12 | Verify rights and secure authorization for original license | M NOTICE | BLOCKED | Owner approval and rights review outstanding |
 | C13 | Verify third-party obligations and include texts | b829d51 [source notices](../../THIRD_PARTY_NOTICES.md) | IN_PROGRESS | Remaining native linkage and rights review |
-| C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | 5242ef8 [advisory comparison](../licensing.md) | IN_PROGRESS | Native OpenSSL markers require review; incomplete linkage and license evidence |
+| C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | 4187629 [target inventories and advisory comparison](../licensing.md#candidate-dependency-review--4187629) | IN_PROGRESS | Native OpenSSL markers require review; incomplete linkage and license evidence |
 | C15 | Generate and validate standard SBOM | f392e12 release_evidence.py, test_release.py | SATISFIED | CycloneDX 1.6 XML validated for both arm64 wheel sets and build pins; repeat per release |
 | C16 | Verify SHA-256 manifests, installer integrity and signing status | fddff2e [offline installers](../licensing.md#managed-removal-refresh--fddff2e) | SATISFIED | Unsigned private ARM64 candidates; not redistribution approval |
 | C17 | Verify independent installation, CLI, configuration and operation from README | M README | IN_PROGRESS | Release commands missing |

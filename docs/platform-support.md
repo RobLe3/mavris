@@ -282,3 +282,23 @@ targeted template inspection and integrity mismatch. In three new cases:
    No candidate intelligence, live registry or actual model was used.
 
 See also the [separate offline connection controls](experimental-setup.md#dev4-offline-connection-checks).
+
+## Candidate lock validation
+
+At 4187629 the release tool checks pinned source lists, filenames, hashes,
+package names and versions, wheel descriptor tags, Python constraints and
+dependency markers including extras. The x86-64 profiles use explicit
+CPython targets: Linux 3.12.13 with manylinux tags through glibc 2.28,
+and Windows 3.12.8 with win_amd64. This is a static consistency check;
+no target interpreter, kernel controls or native linkage were exercised.
+
+The eight-wheel Unix build graph matched for both Linux architectures and
+macOS ARM64. It is not complete for Windows: build 1.6.1 requires Colorama
+when os_name is nt. The [Windows build lock](../requirements/build-cp312-windows-x86_64.lock)
+and [source list](../requirements/build-cp312-windows-x86_64.tsv) include the
+same verified Colorama wheel as the candidate runtime. The regression test
+rejects its omission on Windows but accepts the Unix graph without it.
+
+See [candidate dependency evidence](licensing.md#candidate-dependency-review--4187629).
+Neither runtime candidate is in the installer target list. Native testing,
+isolation and license review still precede any support claim.
