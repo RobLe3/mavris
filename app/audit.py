@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular, H
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc2"
+APP = "1.0.0-rc3"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -745,7 +745,7 @@ def cli():
         "quick": "sample signatures in known stores only; never approval",
         "doctor": "check dependencies and scanner sandbox",
         "inventory": "discover only; no security verdict",
-        "new": "reuse unchanged complete metadata matches",
+        "new": "reuse stable metadata matches, preserving unresolved scope gaps",
         "full": "force full reinspection",
     }.items():
         modes.add_argument("--" + flag, action="store_true", help=helptext)
@@ -786,6 +786,47 @@ def dbopen(base):
     return db
 
 
+# Deterministic scope limitations cannot be cured by immediately reading the same
+# weights again. Never include a timeout, scanner error, unresolved reference or
+# missing shard here. The old verdict, gaps and verification time are preserved.
+STABLE_GAPS = frozenset(
+    {
+        "unsupported numerical tensor representation",
+        "architecture-specific packed layout not verified",
+        "template override precedence unresolved",
+        "no independent numerical validation for numpy",
+        "no independent numerical validation for pickle",
+        "no independent numerical validation for pytorch_zip",
+        "no independent numerical validation for onnx",
+    }
+)
+
+
+def can_reuse(old, files, c, args):
+    if args.investigate or not old:
+        return False
+    if args.online and any(
+        c.get("references", {}).get(a["path"], {}).keys() & {"repo", "upstream"}
+        for a in files
+    ):
+        return False
+    if any(
+        not a.get("sha256") or a.get("invalid") or not a["identity"]
+        for a in old["artifacts"]
+    ):
+        return False
+    gaps = [x for x in old["findings"] if x["level"] == "INCOMPLETE"]
+    if bool(gaps) != old["incomplete"] or any(
+        x["explanation"] not in STABLE_GAPS for x in gaps
+    ):
+        return False
+    try:
+        # Metadata is never enough to make a previously failed check pass.
+        return all(identity(a) == a["identity"] for a in files)
+    except OSError:
+        return False
+
+
 def run(base, args, c, versions, rules, db):
     start = time.monotonic()
     groups, scope = discover(args, c, base)
@@ -794,11 +835,14 @@ def run(base, args, c, versions, rules, db):
         versions=versions,
         rules=rules,
         policy=sha((base / "config.toml").read_bytes()),
+        yara_sha256=sha((BASE / "rules/radar.yar").read_bytes()),
+        environment=dict(python=sys.version.split()[0], platform=sys.platform),
+        investigation=args.investigate,
         code=sha(b"".join(x.read_bytes() for x in sorted((base / "app").glob("*.py")))),
     )
     policy = sha(
         json.dumps(
-            {**context, "scope": scope["runtime"], "online": args.online},
+            {**context, "scope": scope["runtime"]},
             sort_keys=True,
         ).encode()
     )
@@ -858,7 +902,8 @@ def run(base, args, c, versions, rules, db):
                 for x in items
             }
 
-        same = old and meta(files) == meta(old["artifacts"]) and row[0] == policy
+        unchanged_metadata = bool(old and meta(files) == meta(old["artifacts"]))
+        same = unchanged_metadata and row[0] == policy
         if quick:
             from triage import screen
 
@@ -877,6 +922,11 @@ def run(base, args, c, versions, rules, db):
                 rules,
                 c.get("references", {}),
             )
+            if old and not same and m["priority"] == "NO_NEW_SIGNAL":
+                counts["NO_NEW_SIGNAL"] -= 1
+                counts["BEFORE_USE"] = counts.get("BEFORE_USE", 0) + 1
+                m["priority"] = "BEFORE_USE"
+                m["changes"] = "metadata or policy differs from last full assessment"
             say(m["priority"], "previous full:", m["previous_full_decision"])
         elif args.inventory:
             m = dict(
@@ -886,15 +936,17 @@ def run(base, args, c, versions, rules, db):
                 findings=[],
                 incomplete=False,
             )
-        elif (
-            args.new
-            and same
-            and not old["incomplete"]
-            and not args.investigate
-            and not args.online
-        ):
+        elif args.new and same and can_reuse(old, files, c, args):
             m = old
             m["reuse"] = "metadata only; not reverified"
+            m["changes"] = dict(
+                previous=row[2],
+                policy_changed=False,
+                metadata_changed=False,
+                content="not reverified",
+            )
+            if m["incomplete"]:
+                counts["cached_incomplete"] = counts.get("cached_incomplete", 0) + 1
             m.setdefault("original_run", row[2])
             counts["unchanged"] += 1
         else:
@@ -908,7 +960,7 @@ def run(base, args, c, versions, rules, db):
                 else dict(
                     previous=row[2],
                     policy_changed=row[0] != policy,
-                    metadata_changed=not same,
+                    metadata_changed=not unchanged_metadata,
                     changed_paths=sorted(
                         {
                             x
@@ -1003,6 +1055,11 @@ def main():
             versions[name] = version(name)
         except Exception:
             versions[name] = "missing"
+    if (
+        sha((BASE / "rules/radar.yar").read_bytes())
+        != "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87"
+    ):
+        raise ValueError("YARA rule drift")
     if args.doctor:
         say(versions)
         for line in (BASE / "requirements.lock").read_text().splitlines():

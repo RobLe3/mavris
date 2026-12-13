@@ -59,3 +59,16 @@ On one 84,106,624-byte GGUF, CLI stage times in quick/full/full/quick order were
 reported no new signal and both full runs retained incomplete coverage for an
 unsupported numeric representation plus a missing trusted digest. Neither mode
 approved the artifact. One warm, small input cannot predict disk-wide performance.
+
+## rc3 · numerical and cache checks
+
+60 tests passed, including a nonfinite injection control at each fp16 factor
+position in ten GGUF quantization formats, a late-tensor control with a small
+budget, cache invalidation for runtime settings and a repeat quick-screen control.
+On the same 84,106,624-byte GGUF, the digest matched rc2. The worker checked
+11,275,776 of 136,727,040 values (8.25%) across all 112 tensors and 83,424
+block scale/minimum fields. No numerical alert was triggered. GGUF Radar returned
+CLEAN; ModelAudit completed. Review remains necessary: no trusted independent
+digest. The full audit took 1.47 seconds. The following --new reused that REVIEW
+without rehashing; --quick took 0.02 seconds and did not grant approval.
+This was a targeted recheck, not a rescan of the entire inventory.

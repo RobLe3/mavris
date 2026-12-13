@@ -33,6 +33,9 @@ def sf(shape=None, offsets=None, overlap=False):
 
 class TestAudit(unittest.TestCase):
     def setUp(self):
+        runtime = patch.object(D, "runtime", return_value=[])
+        runtime.start()
+        self.addCleanup(runtime.stop)
         logs = patch.object(A, "runtime_logs", return_value=[])
         logs.start()
         self.addCleanup(logs.stop)
@@ -412,6 +415,152 @@ class TestAudit(unittest.TestCase):
         self.args.quick = True
         self.scan()
         self.assertNotIn("TPL-102", self.codes)
+
+    def test50_quantized_formats_and_scales(self):
+        import worker as w
+        from gguf import GGMLQuantizationType as T, GGML_QUANT_SIZES
+
+        fields = {
+            "Q4_0": [0],
+            "Q4_1": [0, 2],
+            "Q5_0": [0],
+            "Q5_1": [0, 2],
+            "Q8_0": [0],
+            "Q2_K": [80, 82],
+            "Q3_K": [108],
+            "Q4_K": [0, 2],
+            "Q5_K": [0, 2],
+            "Q6_K": [208],
+        }
+        for t, offsets in fields.items():
+            block, width = GGML_QUANT_SIZES[T[t]]
+            for offset in [None] + offsets:
+                with self.subTest(dtype=t, field=offset):
+                    raw = bytearray(width)
+                    if offset is not None:
+                        struct.pack_into("<e", raw, offset, float("inf"))
+                    with patch.object(w, "out", dict(issues=[]), create=True):
+                        w.numerical(
+                            io.BytesIO(raw), [(0, width, "x", t, [block], width)]
+                        )
+                        n = w.out["numeric"]
+                        self.assertEqual(
+                            (n["mode"], n["values"], n["scale_fields"]),
+                            ("FULL", block, len(offsets)),
+                        )
+                        bad = [x for x in w.out["issues"] if x[0] == "WGT-007"]
+                        if offset is None:
+                            self.assertFalse(bad)
+                        else:
+                            self.assertEqual(bad[0][2], f"x @ {offset}")
+
+    def test51_budget_reaches_last_tensor(self):
+        import worker as w
+
+        raw = struct.pack("<1000f", *([1] * 999 + [float("nan")]))
+        with patch.object(w, "out", dict(issues=[]), create=True):
+            w.numerical(
+                io.BytesIO(raw),
+                [(i * 400, (i + 1) * 400, str(i), "F32", [100], 0) for i in range(10)],
+                budget=60,
+            )
+            n = w.out["numeric"]
+            self.assertEqual(
+                (n["values"], n["sampled_tensors"], n["mode"]), (60, 10, "SAMPLED")
+            )
+            self.assertEqual(w.out["issues"][0][2], "9 @ 3996")
+
+    def test52_budget_gap_and_unknown_integer(self):
+        import worker as w
+
+        with patch.object(w, "out", dict(issues=[]), create=True):
+            w.numerical(
+                io.BytesIO(b"\xff" * 12),
+                [
+                    (0, 4, "a", "F32", [1], 0),
+                    (4, 8, "b", "U32", [1], 0),
+                    (8, 12, "c", "F32", [1], 0),
+                ],
+                budget=1,
+            )
+            n = w.out["numeric"]
+            self.assertEqual(n["skipped_tensors"], 1)
+            self.assertEqual(n["by_dtype"]["U32"]["mode"], "UNSUPPORTED")
+            self.assertEqual(sum(x[3] == "INCOMPLETE" for x in w.out["issues"]), 2)
+
+    def test53_late_block_survives_cap(self):
+        import worker as w
+
+        with patch.object(w, "out", dict(issues=[]), create=True):
+            for _ in range(105):
+                w.issue("WGT-001", "fixture")
+            w.issue("STR-001", "invalid", "file", "BLOCK")
+            self.assertEqual(
+                {x[3] for x in w.out["issues"]}, {"BLOCK", "REVIEW", "INCOMPLETE"}
+            )
+
+    def test54_empty_weight_file_is_not_approval(self):
+        self.put(data=struct.pack("<Q", 8) + b"{}      ", trust=True)
+        self.assertNotEqual(self.scan(), "PASS")
+
+    def test55_repeated_quick_does_not_clear_new_artifact(self):
+        p = self.put()
+        self.scan()
+        p.write_bytes(sf()[:-4] + struct.pack("<f", 3))
+        self.args.quick = True
+        for _ in range(2):
+            self.scan()
+            self.assertEqual(self.m["priority"], "BEFORE_USE")
+
+    def test56_online_without_reference_does_not_rehash(self):
+        self.put()
+        self.scan()
+        self.args.online = True
+        with patch.object(A, "online", side_effect=AssertionError):
+            self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(self.s["unchanged"], 1)
+        self.assertEqual(self.s["hashed_bytes"], 0)
+
+    def test57_configured_online_comparison_is_not_cached(self):
+        p = self.put(trust=True)
+        self.c["references"][str(p)].update(
+            repo="lab/toy", revision="a" * 40, filename=p.name
+        )
+        self.scan()
+        self.args.online = True
+        with patch.object(A, "online", return_value=A.sha(p.read_bytes())) as get:
+            self.scan()
+            self.assertEqual(self.s["unchanged"], 0)
+            get.assert_called_once()
+
+    def test58_transient_error_retried(self):
+        self.put(trust=True)
+        with patch.object(A, "worker", side_effect=TimeoutError):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+
+    def test59_deterministic_gap_preserves_incomplete(self):
+        self.put()
+        self.put("config.json", b'{"quantization":{"bits":4,"group_size":64}}')
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.s["cached_incomplete"], 1)
+        self.assertEqual(self.s["exit"], 30)
+        self.args.new = False
+        self.scan()
+        self.assertGreater(self.s["hashed_bytes"], 0)
+
+    def test60_targeted_runtime_change_forces_fresh_scan(self):
+        self.put(trust=True)
+        setting = self.b / "settings.json"
+        setting.write_text("{}")
+        with patch.object(D, "runtime", return_value=[(setting, False)]):
+            self.scan()
+            setting.write_text('{"template":"test"}')
+            self.scan()
+            self.assertEqual(self.s["inspected"], 1)
+            self.assertTrue(self.m["changes"]["policy_changed"])
 
 
 class RegistryTests(unittest.TestCase):

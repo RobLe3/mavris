@@ -47,8 +47,19 @@ test46_quick_signal (__main__.TestAudit.test46_quick_signal) ... ok
 test47_quick_sampling_blind_spot (__main__.TestAudit.test47_quick_sampling_blind_spot) ... ok
 test48_quick_preserves_block (__main__.TestAudit.test48_quick_preserves_block) ... ok
 test49_tokens_are_not_instructions (__main__.TestAudit.test49_tokens_are_not_instructions) ... ok
+test50_quantized_formats_and_scales (__main__.TestAudit.test50_quantized_formats_and_scales) ... ok
+test51_budget_reaches_last_tensor (__main__.TestAudit.test51_budget_reaches_last_tensor) ... ok
+test52_budget_gap_and_unknown_integer (__main__.TestAudit.test52_budget_gap_and_unknown_integer) ... ok
+test53_late_block_survives_cap (__main__.TestAudit.test53_late_block_survives_cap) ... ok
+test54_empty_weight_file_is_not_approval (__main__.TestAudit.test54_empty_weight_file_is_not_approval) ... ok
+test55_repeated_quick_does_not_clear_new_artifact (__main__.TestAudit.test55_repeated_quick_does_not_clear_new_artifact) ... ok
+test56_online_without_reference_does_not_rehash (__main__.TestAudit.test56_online_without_reference_does_not_rehash) ... ok
+test57_configured_online_comparison_is_not_cached (__main__.TestAudit.test57_configured_online_comparison_is_not_cached) ... ok
+test58_transient_error_retried (__main__.TestAudit.test58_transient_error_retried) ... ok
+test59_deterministic_gap_preserves_incomplete (__main__.TestAudit.test59_deterministic_gap_preserves_incomplete) ... ok
+test60_targeted_runtime_change_forces_fresh_scan (__main__.TestAudit.test60_targeted_runtime_change_forces_fresh_scan) ... ok
 
 ----------------------------------------------------------------------
-Ran 49 tests in 23.369s
+Ran 60 tests in 31.770s
 
 OK

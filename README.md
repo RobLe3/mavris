@@ -1,4 +1,4 @@
-# model-audit · LMSCA 1.0.0-rc2
+# model-audit · LMSCA 1.0.0-rc3
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
@@ -30,9 +30,11 @@ Use `model-audit --full --model "/path/to/package"` for escalation. Quick runs d
     model-audit --update-rules
 
 No arguments means a fresh scan. Inventory does not grant approval. After interruption
-use --new: committed complete models with matching metadata and policy are reused.
-This is **not** fresh integrity verification. Incomplete models, investigations and
-online requests are retried. --full rehashes and reruns the checks. Exit 40 means
+use --new: matching metadata and policy can reuse committed results, including
+unchanged format limitations (unsupported numerics, architecture or template selection).
+Cached gaps retain their original status and exit code. This is **not** fresh
+integrity verification. Read errors, scanner failures, timeouts, missing shards,
+explicit investigations and configured online checks are retried. --full rehashes and reruns the checks. Exit 40 means
 initialization or infrastructure failure, 20 block, 30 incomplete, 10 review, 0 pass
 or a successful administrative operation. A block can also have incomplete coverage.
 Check the gaps and source scope even when no suspicious records appear.
@@ -129,3 +131,19 @@ near load language. These references can be leads only. Structured execution
 confirmation requires explicitly configured trusted exports. Native shell,
 Git, endpoint security and unified logs need a relevant scoped export; the
 auditor does not collect them wholesale.
+
+
+## Numeric sampling
+
+For GGUF the worker calls the pinned gguf.quants block decoder for Q4_0, Q4_1,
+Q5_0, Q5_1, Q8_0 and Q2_K through Q6_K. It checks fp16 block scale and minimum
+fields directly as well as reconstructed values. It never interprets packed
+words as ordinary floats. For F16, BF16, F32 and F64 it checks the values directly.
+Each artifact has a budget of 16,777,216 decoded values. Tensors receive a share
+of the remaining budget in physical order, capped at 196,608 values per tensor,
+rounded down to aligned blocks. Long tensors use first, middle and last windows.
+See numeric.by_dtype for counts, numeric.supported_fraction for the fraction of
+supported values checked, and skipped_tensors and unsupported_tensors for gaps.
+Unrecognized packing, including MLX U32 words, is not dequantized by this path.
+MLX affine shape checks use per-layer overrides. Unsupported references and
+distribution comparisons are not evidence of ordinary or safe behavior.

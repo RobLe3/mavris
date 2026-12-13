@@ -25,6 +25,19 @@ def pairs(items):
 
 
 def issue(code, why, where="file", level="REVIEW"):
+    if (
+        level == "BLOCK"
+        and len(out["issues"]) >= 100
+        and not any(x[3] == "BLOCK" for x in out["issues"])
+    ):
+        out["issues"][-1] = [code, str(why)[:240], str(where)[:180], level]
+        if len(out["issues"]) > 100:
+            out["issues"][99] = [
+                "COV-010",
+                "finding limit reached",
+                "file",
+                "INCOMPLETE",
+            ]
     if len(out["issues"]) < 100:
         out["issues"].append([code, str(why)[:240], str(where)[:180], level])
     elif len(out["issues"]) == 100:
@@ -171,77 +184,165 @@ def inspect_data(v, key="$", depth=0):
         instructions(v, key)
 
 
-def numerical(f, regions):
-    # (start,end,name,dtype,shape,block bytes); sample fixed windows across each tensor
-    counts = {
-        "values": 0,
-        "total_supported": 0,
-        "unsupported_tensors": 0,
-        "sampled_tensors": 0,
-        "seed": 0,
-        "algorithm": "fixed first/middle/last windows, <= 65536 values each; zero seed (no RNG)",
-    }
-    out["numeric"] = counts
-    budget = 16_777_216
-    for a, b, name, t, shape, step in regions:
-        dtype = {"F16": "<f2", "F32": "<f4", "F64": "<f8", "BF16": "<u2"}.get(t)
-        if not dtype:
-            counts["unsupported_tensors"] += 1
+# fp16 scale / minimum fields per block in gguf.quants 0.19.0.
+# Negative offsets are relative to the end of each block.
+SCALE_FIELDS = {
+    "Q4_0": (0,),
+    "Q4_1": (0, 2),
+    "Q5_0": (0,),
+    "Q5_1": (0, 2),
+    "Q8_0": (0,),
+    "Q2_K": (-4, -2),
+    "Q3_K": (-2,),
+    "Q4_K": (0, 2),
+    "Q5_K": (0, 2),
+    "Q6_K": (-2,),
+}
+FLOAT_TYPES = {"F16": "<f2", "F32": "<f4", "F64": "<f8", "BF16": "<u2"}
+
+
+def windows(n, allowance):
+    """Sample whole blocks, never partial quantization records."""
+    if n <= allowance:
+        return [(0, n)] if n else []
+    if allowance < 3:
+        return [(0, 1), (n - 1, 1)][:allowance]
+    w = allowance // 3
+    return [(0, w), ((n - w) // 2, w), (n - w, w)]
+
+
+def numerical(f, regions, budget=16_777_216):
+    from gguf import GGMLQuantizationType as Type, GGML_QUANT_SIZES
+    from gguf.quants import dequantize
+
+    numeric = out["numeric"] = dict(
+        mode="NOT_PERFORMED",
+        values=0,
+        total_supported=0,
+        unsupported_tensors=0,
+        sampled_tensors=0,
+        skipped_tensors=0,
+        scale_fields=0,
+        seed=0,
+        algorithm="fair share of remaining decoded-value budget in file order; first/center/last aligned windows, no RNG",
+        budget=budget,
+        by_dtype={},
+        reference_distribution="NOT_PERFORMED",
+        packed="gguf.quants whole-block decode; other packed words never interpreted as floats",
+    )
+    supported = []
+    for a, b, name, t, shape, step in sorted(regions):
+        stats = numeric["by_dtype"].setdefault(
+            t, dict(tensors=0, values=0, total=0, scale_fields=0)
+        )
+        stats["tensors"] += 1
+        if step and t in SCALE_FIELDS:
+            block, unit = GGML_QUANT_SIZES[Type[t]]
+            require(unit == step and (b - a) % unit == 0, "quantization span mismatch")
+        elif t in FLOAT_TYPES and not step:
+            block, unit = 1, np.dtype(FLOAT_TYPES[t]).itemsize
+        else:
+            numeric["unsupported_tensors"] += 1
+            stats["mode"] = "UNSUPPORTED"
             continue
-        unit = step or np.dtype(dtype).itemsize
         n = (b - a) // unit
-        counts["total_supported"] += n
-        if not n:
+        stats["total"] += n * block
+        numeric["total_supported"] += n * block
+        if n:
+            supported.append((a, name, t, shape, block, unit, n))
+    for idx, (a, name, t, shape, block, unit, n) in enumerate(supported):
+        stats = numeric["by_dtype"][t]
+        share = budget // (len(supported) - idx)
+        allowance = min(196608, max(share, block)) // block if budget >= block else 0
+        spans = windows(n, allowance)
+        if not spans:
+            numeric["skipped_tensors"] += 1
             continue
-        w = min(65536, budget // 3)
-        if not w:
-            counts["sampled_tensors"] += 1
-            continue
-        spans = [(0, n)] if n <= w * 3 else [(0, w), ((n - w) // 2, w), (n - w, w)]
-        if len(spans) > 1:
-            counts["sampled_tensors"] += 1
+        if sum(k for _, k in spans) < n:
+            numeric["sampled_tensors"] += 1
         zero = True
         for i, k in spans:
-            f.seek(a + i * unit)
+            offset = a + i * unit
+            f.seek(offset)
             raw = f.read(k * unit)
             if len(raw) != k * unit:
                 raise Limit("short numerical read")
-            x = np.ndarray((k,), dtype=dtype, buffer=raw, strides=(unit,))
-            if t == "BF16":
-                x = (x.astype("<u4") << 16).view("<f4")
-            counts["values"] += k
-            budget -= k
+            if t in SCALE_FIELDS:
+                for pos in SCALE_FIELDS[t]:
+                    field = pos % unit
+                    factors = np.ndarray(
+                        (k,), dtype="<f2", buffer=raw, offset=field, strides=(unit,)
+                    )
+                    invalid = np.flatnonzero(~np.isfinite(factors))
+                    if invalid.size:
+                        issue(
+                            "WGT-007",
+                            "nonfinite quantization scale or minimum",
+                            f"{name} @ {offset + int(invalid[0]) * unit + field}",
+                        )
+                    numeric["scale_fields"] += k
+                    stats["scale_fields"] += k
+                with np.errstate(all="ignore"):
+                    x = dequantize(
+                        np.frombuffer(raw, dtype=np.uint8).reshape(k, unit), Type[t]
+                    ).reshape(-1)
+                if x.size != k * block:
+                    raise Limit("quantization decoder output mismatch")
+            else:
+                x = np.frombuffer(raw, dtype=FLOAT_TYPES[t])
+                if t == "BF16":
+                    x = (x.astype("<u4") << 16).view("<f4")
+            numeric["values"] += x.size
+            stats["values"] += x.size
+            budget -= x.size
             if not np.isfinite(x).all():
+                first = int(np.flatnonzero(~np.isfinite(x))[0])
                 issue(
                     "WGT-001",
                     f"nonfinite values: NaN {np.isnan(x).sum()}, +Inf {np.isposinf(x).sum()}, -Inf {np.isneginf(x).sum()}",
-                    f"{name} @ {a + i * unit}",
+                    f"{name} @ {offset + (first // block) * unit}",
                 )
             elif (
-                k >= 128
+                x.size >= 128
                 and x.max() == x.min()
                 and x[0] != 0
                 and name.endswith(".weight")
                 and len(shape) > 1
             ):
-                issue("WGT-004", "constant matrix window", f"{name} @ {a + i * unit}")
+                issue("WGT-004", "constant matrix window", f"{name} @ {offset}")
             if x.any():
                 zero = False
-        if zero and n >= 128 and (step or name.endswith((".weight", ".scales"))):
+        if (
+            zero
+            and n * block >= 128
+            and (block > 1 or name.endswith((".weight", ".scales")))
+        ):
             issue("WGT-003", "zero sampled weights/scales", name)
-    counts["mode"] = (
-        "SAMPLED"
-        if counts["sampled_tensors"]
-        else "FULL"
-        if counts["values"]
-        else "UNSUPPORTED"
-    )
-    if counts["unsupported_tensors"]:
+    for stats in numeric["by_dtype"].values():
+        if "mode" not in stats:
+            stats["mode"] = (
+                "NOT_PERFORMED"
+                if not stats["values"]
+                else "FULL"
+                if stats["values"] == stats["total"]
+                else "SAMPLED"
+            )
+    if numeric["unsupported_tensors"]:
         gap("unsupported numerical tensor representation")
-    counts["reference_distribution"] = "NOT_PERFORMED"
-    counts["packed"] = (
-        "scale only for Q4_0/Q4_1/Q5_0/Q5_1/Q8_0; no integer reinterpretation"
-    )
+    if numeric["skipped_tensors"]:
+        gap("sample budget did not reach every supported tensor")
+    if numeric["values"]:
+        numeric["mode"] = (
+            "SAMPLED"
+            if numeric["values"] < numeric["total_supported"]
+            or numeric["unsupported_tensors"]
+            else "FULL"
+        )
+        numeric["supported_fraction"] = numeric["values"] / numeric["total_supported"]
+    elif numeric["unsupported_tensors"]:
+        numeric["mode"] = "UNSUPPORTED"
+    elif regions:
+        gap("no nonempty numerical data")
 
 
 def structure(f, fmt, size, cap):
@@ -249,7 +350,7 @@ def structure(f, fmt, size, cap):
     align = 1
     if fmt == "gguf":
         from gguf_radar.parser import parse_gguf_file
-        from gguf import GGML_QUANT_SIZES
+        from gguf import GGML_QUANT_SIZES, GGMLQuantizationType
 
         h = f.read(24)
         require(len(h) == 24 and h[:4] == b"GGUF", "truncated or invalid GGUF header")
@@ -295,15 +396,15 @@ def structure(f, fmt, size, cap):
             )
             a = start + t.rel_offset
             require(a % align == 0, "unaligned tensor")
-            scale = t.type_name in ("Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q8_0")
+            type_name = GGMLQuantizationType(t.ggml_type).name
             regions.append(
                 (
                     a,
                     a + math.prod(t.dims) // block * width,
                     t.name,
-                    "F16" if scale else t.type_name,
+                    type_name,
                     t.dims,
-                    width if scale else 0,
+                    width if block > 1 else 0,
                 )
             )
     else:
@@ -368,7 +469,12 @@ def structure(f, fmt, size, cap):
             raise Invalid("official Safetensors parser rejected layout")
     out["tensors"] = {name: [t, shape] for _, _, name, t, shape, _ in regions}
     out["checks"]["structure"] = "validated regions"
-    numerical(f, regions)
+    if not regions and fmt == "safetensors":
+        gap("metadata-only Safetensors; no weights to inspect")
+    try:
+        numerical(f, regions)
+    except (NotImplementedError, Limit, ValueError, TypeError, ArithmeticError) as exc:
+        gap("numerical assessment stopped: " + type(exc).__name__)
 
 
 def scanners(fmt):

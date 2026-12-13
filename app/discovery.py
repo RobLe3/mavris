@@ -1,4 +1,4 @@
-import json, os, stat, subprocess, re, time
+import hashlib, json, os, stat, subprocess, re, time
 from pathlib import Path
 
 H = Path.home()
@@ -132,16 +132,21 @@ def discover(args, config, base):
     inventory = []
     context = {}
     roots = []
+    for p, isroot in runtime():
+        if isroot:
+            if not args.model:
+                roots.append(p)
+        else:
+            st = regular(p)
+            context[str(p)] = {
+                "prefix_sha256": hashlib.sha256(small(p)).hexdigest(),
+                "size": st.st_size,
+                "modified_ns": st.st_mtime_ns,
+                "changed_ns": st.st_ctime_ns,
+            }
     if args.model:
         roots = [Path(args.model).expanduser().absolute()]
     else:
-        import hashlib
-
-        for p, isroot in runtime():
-            if isroot:
-                roots.append(p)
-            else:
-                context[str(p)] = hashlib.sha256(small(p)).hexdigest()
         roots.extend(
             Path(p).expanduser().absolute() for p in config["roots"] + args.root
         )
