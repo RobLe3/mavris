@@ -615,3 +615,42 @@ native library in this test: filter creation, rule addition and loading
 were mocked. It is not a native x86-64 test. The complete evidence suite
 passed 23/23 on Debian ARM64, 22/22 applicable on macOS ARM64 (Linux
 resolver skipped). Windows and x86-64 isolation are not qualified.
+
+### Native offline dependency resolution
+
+At 2cc20ed, [lock_selection.py](../tests/lock_selection.py) gained a
+native mode. Run inside the approved development environment, with
+network denied and approved wheel directories for the host and build:
+
+    python3.12 -IB tests/lock_selection.py --native DIST RUNTIME_WHEELS BUILD_WHEELS
+
+Additional wheel directories are positional. The test verifies the staged
+files and rejects direct URL dependencies before pip runs. Native mode
+uses the current interpreter's supported tags, requests `mavris[scanners]`
+and enables dependency resolution with all hashes pinned, ignoring installed
+packages. It checks every selected local file URL and SHA-256 against the
+reviewed input list, without installation. A dry run is not an import or
+an ABI compatibility test. Only use reviewed wheels in a disposable host.
+
+| Native dev12 run | Runtime including application | Build |
+|---|---:|---:|
+| macOS 27.2.1 ARM64, CPython 3.12.8, pip 24.3.1, network-denied process | 90/90 | 8/8 |
+| Debian 13 ARM64, CPython 3.12.13, pip 25.0.1, network-disabled container | 90/90 | 8/8 |
+
+Without `--native`, the earlier explicit tag selection still uses
+`--no-deps`. On the Mac it matched all six file sets: 90 each for
+macOS ARM64, Linux ARM64 and candidate Linux x86-64, 91 for candidate
+Windows x86-64, eight Unix and nine Windows build wheels. Neither x86-64
+result is native resolution.
+
+Because listing every pin to pip can hide unnecessary dependencies,
+[release_evidence.py](../scripts/release_evidence.py) also checks that
+each included package is reachable from MAVRIS with its scanner extra,
+or from build and hatchling for build profiles. All six graphs passed;
+no disconnected pins were found. A negative fixture includes a pair
+of packages that depend only on each other on Linux, but have a valid
+incoming dependency on Windows. The 17 release tests, six XML validations
+and 199 evidence-only manifest checks passed. This does not establish
+whether each dependency's code actually runs, license clearance, or
+bit-for-bit reproducible builds. The existing installer archives were
+not replaced by this evidence-only rehearsal.
