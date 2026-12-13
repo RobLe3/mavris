@@ -1,0 +1,137 @@
+# Private setup rehearsal
+
+This is a test procedure for the development branch, not an upgrade path for
+the qualified rc15 source deployment. Use a disposable user account or the
+temporary-home test below. No release is signed, published or cleared for
+redistribution. The trust anchor is the independently reviewed private
+checkout, **not** a checksum supplied alongside an unknown installer.
+
+## Requirements
+
+* macOS ARM64 with sandbox-exec or Linux ARM64 with glibc 2.28+, procfs,
+  Landlock ABI 3+, libseccomp.so.2 and a recognized local state filesystem.
+  See [tested environments and restrictions](platform-support.md).
+* CPython 3.12 with venv and ensurepip. Use python.org on macOS or the
+  distribution's matching Python and venv packages on Linux. No root,
+  inference runtime, Homebrew or manual scanner installation is needed.
+* Allow at least 700 MiB free in the temporary and installation locations.
+  Each retained environment also consumes space. The installation prefix
+  must be inside the user's home. Use a private, canonical directory without
+  symlinks. Keep the same HOME and Linux XDG_DATA_HOME across invocations.
+
+## Private checkout
+
+From the checkout root, check the target without installing:
+
+    ./install.sh --dry-run
+
+Set MAVRIS_PYTHON to the absolute path of a trusted CPython 3.12 interpreter
+if python3.12 is not on PATH. The dry run does not download or validate the
+wheel set, execute scanner probes or certify installation.
+
+    ./install.sh
+
+After confirmation this mode uses only pinned files.pythonhosted.org wheel
+URLs for missing build and runtime wheels. It does not query a package index,
+follow redirects or fall back to source packages. Local builds require the
+reviewed MAVRIS source. The build environment uses eight universal wheels
+in the historically Mac-named build lock. Setup checks the resulting
+application wheel against its own approved SHA-256. A changed README, source,
+toolchain or resource can invalidate this pin. Stop and review the build;
+never substitute a locally computed digest just to bypass a mismatch.
+
+## Offline or prebuilt
+
+With approved local dependency wheels and a matching private application
+wheel, from the checkout root:
+
+    ./install.sh --yes --offline --wheelhouse /path/to/wheels \
+        --wheel /path/to/mavris-1.1.0.dev1-py3-none-any.whl
+
+Repeat --wheelhouse for separate directories. To build from source offline,
+omit --wheel and include the eight build dependencies in the wheelhouse.
+Missing local files stop offline setup. This mode requires a prepared
+checkout and compatible Python, not yet a self-contained offline archive.
+Do not place wheels or environments under version control.
+
+## Verification and maintenance
+
+The default prefix is ~/.local. Both commands point into one active
+environment under the prefix. Use --prefix with the same absolute prefix
+for every operation. Setup does not edit shell profiles. If the prefix's
+bin directory is not on PATH, invoke the absolute command it prints.
+
+    mavris --doctor
+    model-audit --history
+    mavris --quick --model "/path/to/a/model"
+
+Only the last command inspects a model. Quick screening cannot approve it.
+For maintenance, supply the same offline and wheel options when appropriate:
+
+    ./install.sh --upgrade
+    ./install.sh --repair
+    ./install.sh --uninstall
+
+Use --yes to suppress confirmation. Setup refuses unrelated commands and
+does not adopt the existing Mac source deployment. A new environment is
+staged at its permanent path. Setup runs doctor in a disposable home and
+then against the intended state before switching the current symlink
+under the registry lock. A failed pre-activation check leaves the previous
+command target in place. This is not a transaction over the database:
+doctor may initialize state. Old environments are retained on replacement.
+Repair reinstalls the environment and can restore missing managed commands;
+it cannot recover a missing registry, missing configuration or a broken
+management pointer. Do not remove the registry to resolve setup errors.
+
+Uninstall removes managed commands and matching application files, not
+audit records, user configuration, model files or a shared Python runtime.
+Changed and unrecognized files may remain. There is no automated history
+purge in this experimental implementation.
+
+## Reproduce the lifecycle test
+
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev1-py3-none-any.whl /path/to/wheels
+
+The test creates its own home, prefix and synthetic inputs. It does not
+exercise a previous-version migration. It needs room for three environments
+and temporary staging. Use only a reviewed candidate and approved wheel set.
+
+## Test record · 088a2e3
+
+Private 1.1.0.dev1 candidate from 0a9b904. The app wheel SHA-256 was
+`82ca9ba13ce49bd081cd78d066a4867caa76a1779aea43d4f7d363a38eb9f309`.
+Rebuilding on macOS at 088a2e3 gave identical bytes. The Linux source
+installer independently produced that digest using the same build pins.
+These observations concern this wheel, not future builds, installers or
+the reproducibility of the entire distribution.
+
+On macOS 27.2.1 arm64 CPython 3.12.8 and the unprivileged Debian 13
+arm64 CPython 3.12.13 container described in [platform support](platform-support.md):
+
+* tests/test_setup.py passed 4/4 on each. Unsupported interpreter/CPU,
+  offline missing and mismatched dependencies, redirect refusal and
+  managed-file removal boundaries were exercised with synthetic controls.
+* tests/setup_cli.py passed end to end on each. It used the real wheel
+  and local dependencies, Unicode and spaces, a disposable HOME and a
+  separate prefix. It checked non-interactive setup, dry run, rejection
+  of an altered application wheel and unrelated command, both entry points,
+  doctor and a synthetic QUICK run. An active audit lock stopped replacement
+  and removal. An intentionally invalid configuration prevented staged
+  activation and the old command worked after the fixture restored that
+  configuration. Same-version replacement retained the previous environment.
+  Repair restored a missing application entry point and missing legacy
+  link. Removal retained the fixture, report, configuration, registry and
+  unrelated marker.
+* The first Linux lifecycle trial hit a redundant 700 MiB free-space
+  requirement after staging. Setup now checks the budget before staging
+  and rechecks ownership, paths and binding before activation. The same
+  bounded container passed the repeat. A separate Linux source-mode
+  installation, doctor, history and removal passed with networking disabled.
+  Mac source-mode setup and doctor also passed during development.
+
+No earlier-version packaged migration, interactive confirmation flow,
+live download, complete data removal, native Windows or x86-64 setup
+has been qualified. Offline tests did not trace every child's network
+syscalls. Doctor intentionally probes loopback bind; a successful run
+without external connectivity is not evidence that no network calls
+were attempted. No real model or incident data was used.

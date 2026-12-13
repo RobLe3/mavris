@@ -67,17 +67,17 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
 | B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at 0a8a0f5; repeat on other targets |
 | B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
-| C01 | Validate prerequisites and diagnose failures without escalation | P setup 2,3,17 | IN_PROGRESS | Source checks only |
-| C02 | Install per-user from pinned artifacts automatically | M deploy.sh | IN_PROGRESS | Requires prepared venv |
+| C01 | Validate prerequisites and diagnose failures without escalation | 088a2e3 test_setup.py | IN_PROGRESS | Missing system prerequisite diagnostics need broader coverage |
+| C02 | Install per-user from pinned artifacts automatically | 088a2e3 [setup_cli.py](../experimental-setup.md#test-record--088a2e3) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | cde663f manual offline test | IN_PROGRESS | Automated bundle and network attempt tests outstanding |
-| C06 | Upgrade preserving state and refusing active audits | M deploy.py | IN_PROGRESS | Need packaged upgrade tests |
-| C07 | Repair damaged components without changing evidence | P setup 11 | NOT_STARTED | No repair mode |
-| C08 | Demonstrate rollback after failed upgrade | M source rollback notes | IN_PROGRESS | Failure injection required |
-| C09 | Verify uninstall retaining data and separate confirmed removal | P setup 12–13 | NOT_STARTED | No uninstall utility |
+| C05 | Install complete verified bundle without network attempts | 088a2e3 offline wheelhouse | IN_PROGRESS | Self-contained bundle and network attempt tests outstanding |
+| C06 | Upgrade preserving state and refusing active audits | 088a2e3 setup_cli.py | IN_PROGRESS | Active lock and same-version replacement verified; previous-version upgrade pending |
+| C07 | Repair damaged components without changing evidence | 088a2e3 setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
+| C08 | Demonstrate rollback after failed upgrade | 088a2e3 setup_cli.py | SATISFIED | Injected staging failure retained prior commands on both arm64 test targets; not database rollback |
+| C09 | Verify uninstall retaining data and separate confirmed removal | 088a2e3 setup_cli.py, test_setup.py | IN_PROGRESS | Default retention verified; explicit purge not implemented |
 | C10 | Run doctor including permissions, integrity and advertised formats after setup | M doctor | IN_PROGRESS | Not all installer checks covered |
-| C11 | Execute all 20 applicable setup scenarios per target | P setup matrix | IN_PROGRESS | Partial source testing only |
+| C11 | Execute all 20 applicable setup scenarios per target | 088a2e3 [setup evidence](../experimental-setup.md) | IN_PROGRESS | Limited to tested arm64 cases |
 | C12 | Verify rights and secure authorization for original license | M NOTICE | BLOCKED | Owner approval and rights review outstanding |
 | C13 | Verify third-party obligations and include texts | M NOTICE | IN_PROGRESS | Radar attribution alone insufficient |
 | C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | M sources.tsv | IN_PROGRESS | Transitive and binary review outstanding |
