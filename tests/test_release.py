@@ -12,6 +12,63 @@ import native_links
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_archive_import_repeats_are_not_deduplicated(self):
+        names = b"fixture.pyd\n" * 2
+        obj = (
+            b"File: <stdin>(fixture.pyd)\nFormat: COFF-x86-64\n"
+            b"Arch: x86_64\nAddressSize: 64bit"
+        )
+        stub = (
+            b"File: fixture.pyd\nFormat: COFF-import-file-x86-64\n"
+            b"Type: code\nName type: name\nExport name: PyInit_fixture\n"
+            b"Symbol: __imp_PyInit_fixture\nSymbol: PyInit_fixture"
+        )
+        headers = obj + b"\n\n" + stub
+        target = native_links.PROFILES["windows-x86_64"][1:]
+        rows = native_links.archive_headers(names, headers, *target)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[1]["symbol"], "PyInit_fixture")
+        # A compiled extension can export ordinary functions as well.
+        extra = stub.replace(b"PyInit_fixture", b"fixture_math")
+        members = native_links.archive_headers(
+            names + b"fixture.pyd\n", headers + b"\n\n" + extra, *target
+        )
+        pe = (
+            b"File: <stdin>\nFormat: COFF-x86-64\nArch: x86_64\nAddressSize: 64bit\n"
+            b"Export {\n  Ordinal: 1\n  Name: PyInit_fixture\n  RVA: 0x10\n}\n"
+            b"Export {\n  Ordinal: 2\n  Name: fixture_math\n  RVA: 0x20\n}\n"
+        )
+        self.assertEqual(native_links.check_exports(pe, members, "fixture.pyd"), 2)
+        for bad in (
+            pe.replace(b"fixture_math", b"other"),
+            pe[:-5],
+            pe.replace(b"fixture_math", b"PyInit_fixture"),
+        ):
+            with self.assertRaises(RuntimeError):
+                native_links.check_exports(bad, members, "fixture.pyd")
+        with self.assertRaises(RuntimeError):
+            native_links.check_exports(pe, members, "other.pyd")
+        for bad in (
+            obj,
+            headers.replace(b"__imp_", b"bad"),
+            headers.replace(b"Arch: x86_64", b"Arch: aarch64"),
+        ):
+            with self.assertRaises(RuntimeError):
+                native_links.archive_headers(names, bad, *target)
+
+    def test_archive_headers_must_match_order(self):
+        names = b"a.o\nb.o\n"
+        headers = b"\n\n".join(
+            b"File: <stdin>(" + item + b")\nFormat: elf64-littleaarch64\n"
+            b"Arch: aarch64\nAddressSize: 64bit\nLoadName: <Not found>"
+            for item in names.splitlines()
+        )
+        target = native_links.PROFILES["linux-arm64"][1:]
+        self.assertEqual(len(native_links.archive_headers(names, headers, *target)), 2)
+        for bad in (b"", b"b.o\na.o\n", names + b"c.o\n"):
+            with self.assertRaises(RuntimeError):
+                native_links.archive_headers(bad, headers, *target)
+
     def test_native_architecture_and_complete_import_table(self):
         blob = (
             b"File: <stdin>\nFormat: elf64-x86-64\nArch: x86_64\n"

@@ -444,3 +444,37 @@ remain open. Neither the installed baseline nor scanner pins changed.
 
 Local run: Homebrew LLVM 23.1.7. JSON SHA-256
 `664c0339701b420ee9887935cf0b44a70173db421f466ee7afc742b556aa912c`.
+
+### Archive header follow-up · dev6
+
+Run the native import command above with llvm-ar alongside llvm-readobj
+and llvm-objdump (same trusted LLVM release, Unix review host with
+/dev/stdin). This supersedes ARCHIVE_UNINSPECTED for the 133 containers
+in that run. It does **not** establish licensing or vulnerability clearance.
+
+The review compared the ordered llvm-ar member list against the LLVM
+object headers, preserving duplicate names. It refused thin archives
+before dispatch. The Windows comparison initially left four NumPy import
+libraries unresolved because they also exported ordinary functions. The
+revised check requires matching names and symbols in the companion .pyd
+export table, not a Python initializer prefix. All 209 short import records
+matched 19 adjacent extensions. A missing, extra or renamed export fails
+that comparison. No archive member was extracted or run.
+
+| Target | Archives | Ordinary headers | Short import records |
+|---|---:|---:|---:|
+| macOS ARM64 | 2 | 9 | 0 |
+| Linux ARM64 | 2 | 9 | 0 |
+| Linux x86-64 | 2 | 9 | 0 |
+| Windows x86-64 | 127 | 384 | 209 |
+
+All 620 member records reconciled. The 766 parent identities and all 633
+dynamic import results matched the preceding run. Release tests: 11/11
+passed, including changed order, missing objects, wrong architecture and
+COFF symbol/target mismatches. JSON SHA-256:
+`92dd7fc9fb3f76d98cfc62c82c6da0abfde1914c0ba3f2bbee8441ba50349576`.
+
+Ordinary object headers do not reveal all statically linked components.
+The COFF comparison covers short import records, not the contents of
+ordinary objects or runtime behavior. Supplier provenance, redistribution
+rights, patch state and target execution still require separate evidence.

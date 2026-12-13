@@ -1,4 +1,4 @@
-"""Private packaging review: read direct imports, never load wheel binaries."""
+"""Private packaging review: read imports and archive headers without loading binaries."""
 
 import argparse
 import hashlib
@@ -69,6 +69,72 @@ def mac_imports(data):
     return names
 
 
+def archive_headers(listing, headers, fmt, arch):
+    """Reconcile archive order, including repeated Windows import names."""
+    names = listing.decode("ascii").splitlines()
+    blocks = headers.decode("ascii").strip().split("\n\n")
+    setup.require(0 < len(names) == len(blocks) <= 4096, "Archive entry count mismatch")
+    members = []
+    for name, block in zip(names, blocks, strict=True):
+        setup.require(
+            re.fullmatch(r"[a-zA-Z0-9_./\\+-]{1,512}", name),
+            "Unexpected archive member",
+        )
+        lines = block.splitlines()
+        if fmt == "COFF-x86-64" and lines[:2] == [
+            "File: " + name,
+            "Format: COFF-import-file-x86-64",
+        ]:
+            setup.require(
+                len(lines) == 7
+                and lines[2:4] == ["Type: code", "Name type: name"]
+                and re.fullmatch(r"Export name: [A-Za-z_]\w{0,255}", lines[4]),
+                "Unexpected short import record",
+            )
+            symbol = lines[4].split(": ")[1]
+            setup.require(
+                lines[5:] == ["Symbol: __imp_" + symbol, "Symbol: " + symbol],
+                "Unexpected short import symbols",
+            )
+            members.append(
+                dict(name=name, format="COFF-import-file-x86-64", symbol=symbol)
+            )
+        else:
+            expected = [
+                f"File: <stdin>({name})",
+                "Format: " + fmt,
+                "Arch: " + arch,
+                "AddressSize: 64bit",
+            ]
+            if fmt.startswith("elf"):
+                expected.append("LoadName: <Not found>")
+            setup.require(lines == expected, "Missing or unexpected archive object")
+            members.append(dict(name=name, format=fmt))
+    return members
+
+
+def check_exports(data, members, filename):
+    """Require a one-to-one pairing with the adjacent extension's named exports."""
+    header = "File: <stdin>\nFormat: COFF-x86-64\nArch: x86_64\nAddressSize: 64bit\n"
+    text = data.decode("ascii").lstrip()
+    setup.require(text.startswith(header), "Wrong export target")
+    pattern = re.compile(
+        r"Export \{\n  Ordinal: \d+\n  Name: ([A-Za-z_]\w{0,255})\n  RVA: 0x[0-9A-Fa-f]+\n\}\n"
+    )
+    body = text[len(header) :]
+    exports = pattern.findall(body)
+    symbols = [m["symbol"] for m in members if "symbol" in m]
+    setup.require(
+        exports
+        and not pattern.sub("", body)
+        and len(exports) == len(set(exports))
+        and all(m["name"] == filename for m in members)
+        and sorted(exports) == sorted(symbols),
+        "Mismatched COFF exports",
+    )
+    return len(symbols)
+
+
 def invoke(tool, args, data):
     result = subprocess.run(
         [tool, *args], input=data, capture_output=True, env={"LC_ALL": "C"}, timeout=15
@@ -103,16 +169,50 @@ def inspect(tool, wheels, target):
                         continue
                     setup.require(i.file_size <= 128 << 20, "Oversized native member")
                     data = z.read(i)
+                    setup.require(
+                        not data.startswith(b"!<thin>\n"), "Thin archive refused"
+                    )
                     row = dict(
                         wheel=name,
                         wheel_sha256=checksum,
                         member=i.filename,
                         sha256=hashlib.sha256(data).hexdigest(),
                     )
-                    if i.filename.lower().endswith((".a", ".lib")) and data.startswith(
-                        b"!<arch>\n"
-                    ):
-                        row.update(status="ARCHIVE_UNINSPECTED")
+                    if i.filename.lower().endswith((".a", ".lib")):
+                        # Never let LLVM resolve a thin archive's external files.
+                        setup.require(
+                            data.startswith(b"!<arch>\n"), "Not a regular archive"
+                        )
+                        try:
+                            members = archive_headers(
+                                invoke(
+                                    tool.with_name("llvm-ar"), ["t", "/dev/stdin"], data
+                                ),
+                                invoke(tool, ["-"], data),
+                                fmt,
+                                arch,
+                            )
+                            if any("symbol" in m for m in members):
+                                sibling = i.filename.removesuffix(".lib") + ".pyd"
+                                setup.require(
+                                    sibling in z.namelist()
+                                    and z.getinfo(sibling).file_size <= 128 << 20,
+                                    "Missing or oversized extension",
+                                )
+                                library = z.read(sibling)
+                                setup.require(
+                                    library.startswith(b"MZ"), "Not a PE extension"
+                                )
+                                row["paired_exports"] = check_exports(
+                                    invoke(tool, ["--coff-exports", "-"], library),
+                                    members,
+                                    Path(sibling).name,
+                                )
+                                del library
+                        except (RuntimeError, UnicodeError, subprocess.TimeoutExpired):
+                            row.update(status="UNRESOLVED")
+                        else:
+                            row.update(status="ARCHIVE_HEADERS", members=members)
                     else:
                         try:
                             if target == "macos-arm64":
@@ -155,6 +255,11 @@ if __name__ == "__main__":
     )
     version = invoke(tool, ["--version"], b"").decode("ascii").splitlines()[0]
     objdump = tool.with_name("llvm-objdump")
+    ar = tool.with_name("llvm-ar")
+    setup.require(
+        version in invoke(ar, ["--version"], b"").decode("ascii").splitlines(),
+        "LLVM archive tool must match",
+    )
     setup.require(
         invoke(objdump, ["--version"], b"").decode("ascii").splitlines()[0] == version,
         "LLVM tools must match",
@@ -166,6 +271,7 @@ if __name__ == "__main__":
                 tool=version,
                 tool_sha256=setup.digest(tool),
                 objdump_sha256=setup.digest(objdump),
+                ar_sha256=setup.digest(ar),
                 targets=results,
             ),
             indent=2,
