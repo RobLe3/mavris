@@ -31,7 +31,7 @@ def state_dir(code):
 
 
 BASE = state_dir(CODE)
-APP = "1.0.0-rc14"
+APP = "1.0.0-rc15"
 WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1014,6 +1014,37 @@ def can_reuse(old, files, c, args):
         return False
 
 
+def label_findings(model, previous, reused):
+    """Compare occurrence counts, not timestamps. Absence is not resolution."""
+    from collections import Counter
+
+    def key(item):
+        history = item.get("history")
+        return (
+            item["id"], item["artifact"], item["location"], item["explanation"],
+            item["level"], item["severity"], item["confidence"],
+            history.get("status") if isinstance(history, dict) else history,
+        )
+
+    prior = Counter(key(x) for x in previous["findings"]) if previous else Counter()
+    new = 0
+    for finding in model["findings"]:
+        identity = key(finding)
+        if reused:
+            finding["observation"] = "reused"
+        elif prior[identity]:
+            prior[identity] -= 1
+            finding["observation"] = "repeated"
+        else:
+            new += 1
+            finding["observation"] = "new"
+    model["finding_delta"] = dict(
+        new=new, not_reobserved=None if reused else sum(prior.values()),
+        comparison="metadata reuse" if reused else "prior assessment" if previous else "initial",
+    )
+    return new
+
+
 def fingerprint_changes(before, after):
     """Compare only stable SHA-256 pairs at the same logical path."""
 
@@ -1147,6 +1178,8 @@ def run(base, args, c, versions, rules, db):
     report = dict(
         run=rid, started=stamp, mode=mode, models=[], summary=counts, **context
     )
+    if scanning:
+        counts["new_findings"] = 0
     if quick:
         counts.update(screened_artifacts=0, sampled_bytes=0)
     cache = {}
@@ -1284,8 +1317,11 @@ def run(base, args, c, versions, rules, db):
                 "lost",
                 len(delta["fingerprint_lost"]),
             )
+        if scanning:
+            counts["new_findings"] += label_findings(m, old, m is old)
         for x in m["findings"]:
-            say(" ", x["id"], x["location"], x["explanation"])
+            tag = "[" + x["observation"] + "]" if scanning else " "
+            say(tag, x["id"], x["severity"], x["confidence"], x["location"], x["explanation"])
             if x["id"] == "LMSCA-INC-001":
                 counts["incidents"] += 1
         states.append(EXIT[m["decision"]])
@@ -1295,6 +1331,12 @@ def run(base, args, c, versions, rules, db):
         else:
             say(label)
         say(m.get("reuse", "not assessed"))
+        say(
+            "Progress", f"{n}/{len(groups)}", f"packages remaining: {len(groups) - n}",
+            "elapsed seconds", round(time.monotonic() - start, 1),
+            "sampled bytes" if quick else "fingerprint bytes",
+            counts["sampled_bytes"] if quick else counts["hashed_bytes"],
+        )
         report["models"].append(m)
         db.execute(
             "INSERT INTO audits VALUES(?,?,?,?)", (rid, key, policy, json.dumps(m))

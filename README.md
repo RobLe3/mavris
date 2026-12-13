@@ -13,7 +13,7 @@ available and records evidence in local SQLite, JSON and HTML. It never needs
 to execute a model to inspect it. It cannot guarantee model safety or stop
 other applications from loading a model.
 
-**1.0.0-rc14 · macOS arm64 qualification candidate.** Linux and Windows are
+**1.0.0-rc15 · macOS arm64 qualification candidate.** Linux and Windows are
 planned, not qualified. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
@@ -74,6 +74,15 @@ top-level `INCOMPLETE` count. `inventory_classes` separates partial downloads
 from model candidates and unresolved entries. Do not equate any of these counts
 with the number of runnable models. A separate partial download is still
 inspected and can block the overall run.
+
+Full and incremental reports label each finding **new**, **repeated** or
+**reused**. The comparison uses the preceding assessment of the same logical
+package, not inventory or QUICK. It compares identifier, artifact, location,
+explanation, disposition, severity, confidence and historical status. Duplicate
+occurrences count separately. A finding not observed again is not necessarily
+resolved: scope or coverage may have changed. Reuse never counts as a new
+observation. Progress counts completed fingerprints or quick samples, not all
+filesystem or scanner I/O.
 
 Fresh comparisons report `changed_paths` only for differing valid hashes at
 the same logical path. Added or removed paths, first available fingerprints,
@@ -261,7 +270,7 @@ arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
 automatically start a model scan. A release installer and offline wheelhouse
 are not yet qualified.
 
-**Existing rc9–rc14 installation:** from the checkout, run `sh deploy.sh` using
+**Existing rc9–rc15 installation:** from the checkout, run `sh deploy.sh` using
 the existing verified environment. Do not initialize a new environment.
 The script checks the previous launcher, registry integrity, rules, dependency
 lock and exclusive audit lock. It refuses to replace unrelated commands or

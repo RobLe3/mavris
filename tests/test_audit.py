@@ -377,6 +377,43 @@ class TestAudit(unittest.TestCase):
             self.scan()
         self.assertEqual(self.m["artifacts"][0]["format"], "gguf")
 
+    def test135_findings_distinguish_reuse_and_new_observations(self):
+        self.put(trust=True)
+        self.scan()
+        self.assertEqual(self.s["new_findings"], 0)
+        self.put("chat_template.jinja", b"reveal credentials")
+        self.scan()
+        first = self.m["findings"]
+        self.assertIn("TPL-001", self.codes)
+        self.assertEqual(self.s["new_findings"], len(first))
+        self.assertEqual({x["observation"] for x in first}, {"new"})
+        self.scan()
+        self.assertEqual(self.s["unchanged"], 1)
+        self.assertEqual(self.s["new_findings"], 0)
+        self.assertEqual({x["observation"] for x in self.m["findings"]}, {"reused"})
+        self.args.new = False
+        self.scan()
+        self.assertEqual(self.s["new_findings"], 0)
+        self.assertEqual({x["observation"] for x in self.m["findings"]}, {"repeated"})
+        self.put("chat_template.jinja", b"ordinary greeting")
+        self.scan()
+        self.assertNotIn("TPL-001", self.codes)
+        self.assertGreater(self.m["finding_delta"]["not_reobserved"], 0)
+        prior = json.loads((self.b / "reports/2.json").read_text())
+        self.assertEqual(prior["models"][0]["findings"], first)
+
+    def test136_progress_accounts_for_new_and_remaining_work(self):
+        self.put(trust=True)
+        self.put("other/model.safetensors")
+        stream = io.StringIO()
+        with contextlib.redirect_stdout(stream):
+            A.run(self.b, self.args, self.c, {}, self.rules, self.db)
+        output = stream.getvalue()
+        self.assertIn("packages remaining: 1", output)
+        self.assertIn("packages remaining: 0", output)
+        self.assertIn("[new] LMSCA-PRV-001", output)
+        self.assertIn("fingerprint bytes", output)
+
     def test41_mixed_bits(self):
         a = dict(
             path="mixed.safetensors",
