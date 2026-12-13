@@ -4,6 +4,14 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev9 · experimental
+
+Audits now check active, reviewed signed content in disposable registries.
+Reports preserve separate legacy and signed observations, scoped receipts
+and unavailable coverage. Restricted YARA matches are REVIEW only. Cache
+invalidation is per affected package, not yet per security property.
+No production key, indicator, automatic update or deployment was added.
+
 ## 1.1.0.dev8 · experimental
 
 The wheel now includes offline signed JSON verification and the private

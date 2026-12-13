@@ -490,3 +490,17 @@ This supports retaining the glibc 2.28 prerequisite. It does not test an
 actual 2.28 host, dynamically requested libraries, CPU features, musl,
 sandbox enforcement or native x86-64 operation. No lock or support status
 changed.
+
+### dev9 signed assessment
+
+Source f298f9c, supplemental control eaaabfb. macOS ARM64 CPython 3.12.8
+and local Debian 13 ARM64 CPython 3.12.13 (network-disabled container)
+each passed the 149 shared tests (99.362 s and 142.169 s respectively),
+19 evidence tests, worker controls and 31 distinct signed-content cases
+from both source and installed wheel. The eight normalized CLI control
+results matched exactly. These are suite durations, not model throughput.
+The Mac also passed 15 release, 13 setup and 3 historical candidate tests.
+See [signed assessment controls](../signatures/README.md#signed-assessment-controls)
+and [archive checksums](licensing.md#signed-assessment-build--f298f9c).
+Neither environment establishes native Intel, Windows or other Linux
+distribution support. No change to the installed macOS rc15 baseline.

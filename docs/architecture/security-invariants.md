@@ -11,7 +11,7 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | INV-005 | Scanner failure is not negative threat evidence. | VERIFIED T25–26,101 and X T120–121 including simultaneous BLOCK and zero checks. |
 | INV-006 | Absence of detections is not proof of safety. | VERIFIED counterexample T47 and unverified origin T15. |
 | INV-007 | QUICK cannot confer fresh full PASS. | VERIFIED T45–48,55. |
-| INV-008 | TARGETED cannot renew stale or uninspected properties. | VERIFIED 0afd7f3 T138–142 and disposable CLI, macOS development source only. |
+| INV-008 | TARGETED cannot renew stale or uninspected properties. | VERIFIED 0afd7f3 T138–142 and disposable CLI, development controls; see dev9 below. |
 | INV-009 | Local hashes never replace independent references. | VERIFIED T14–15,34,56. |
 | INV-010 | Severity and confidence are independent. | VERIFIED T76 and X T123: changing the disposition does not increase evidence confidence. |
 | INV-011 | Instructions do not establish execution. | VERIFIED T28–29,78. |
@@ -22,7 +22,17 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | INV-016 | Changes during inspection invalidate affected results. | VERIFIED T20,147 (dispatch and open-file checks; no continuous monitoring). |
 | INV-017 | Mandatory isolation failure prevents unrestricted scanning. | VERIFIED controls.py and T114–115,130 on tested ARM64 hosts; [dev5](../platform-support.md#worker-identity-controls). |
 | INV-018 | Reports cannot grant stronger assurance than recorded evidence. | VERIFIED R, T27,90,106 for tested paths. Reconcile each release. |
-| INV-019 | Publication must not expose private workstation or incident data. | BLOCKED pending E06–07 release and full-history review; T77,87 are local controls only. |
-| INV-020 | Software qualification is independent of model approval. | VERIFIED by comparing F assessments and M test results; A18 remains open. |
+| INV-019 | Publication must not expose private workstation or incident data. | BLOCKED pending E07 and repeat E06 at publication; T77,87 are local controls only. |
+| INV-020 | Software qualification is independent of model approval. | VERIFIED by comparing F assessments and M test results; A18 closed for rc15 macOS ARM64 only. |
 
 Classify gaps using [coverage evidence](../../results/COVERAGE.md). An external trust dependency, upstream limitation, unsupported format, incomplete package, environmental restriction or intrinsic detection limit does not excuse a defect in how MAVRIS records or reports it.
+
+### dev9 regression scope
+
+At f298f9c both local ARM64 test environments passed T01–149,
+19 evidence tests and the controls.py positive and denial checks.
+This adds Linux container evidence for INV-008 and INV-015. The
+[signed controls](../../signatures/README.md#signed-assessment-controls)
+also exercise current dispositions, withdrawal, prior-report preservation,
+worker failure and changed cache scope. This is not a publication review
+or proof that a cross-host cache transfer is valid. INV-019 remains open.

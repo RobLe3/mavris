@@ -618,3 +618,19 @@ modified and external wheels, passed doctor, CLI scope and inert scan
 checks, and removed the disposable installation. The local Debian ARM64
 monitor observed the control events and no covered outbound attempts.
 Equivalent whole-process observation on macOS remains unresolved.
+
+## Signed assessment build · f298f9c
+
+Unsigned private dev9 build. Both ARM64 installers passed the offline
+archive exercise, including 214 checksums each, missing, altered and
+external wheel controls, doctor, inert scans and removal. The Debian
+container observed the positive controls and no covered network attempts.
+Mac process-tree egress observation remains incomplete. Six CycloneDX XML
+documents validated and all 199 manifest entries verified. No new dependency
+or third-party rule. Redistribution is still blocked.
+
+    source    f36cf37a9c2579c4e9ea7859963365d6333244ebe356894ee6f61a4782d15f93
+    wheel     d767c1c8bbf232a1378ebd40202e92c2929cafb27d526b04d50847aaa7d90626
+    macOS ARM64 archive   b560982c9bd59061fecbfafe05848283eb255f3c4e738caa31d5e6a388a61020
+    Linux ARM64 archive   7f9a67b8829d22dd835114ddb1914188f91809db6e8b81803c99ca24b84f971f
+    SHA256SUMS            e0410eb46dc6878f81bcdf3b377bfb38566b22979d44bbaf569e5d56b1f03c72

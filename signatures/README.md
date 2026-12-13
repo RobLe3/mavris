@@ -245,8 +245,8 @@ calls for the indicated follow-up. Gaps in the pack snapshot remain visible.
 
 The output is a change list, not a coverage summary. An empty stream is
 not an approval. If SQLite or parsing fails, discard the partial comparison.
-The installed application's cache policy remains unchanged; connecting
-the change list to its cache and reports is still outstanding.
+At 529dc07 the installed application did not consume these packs.
+See [dev9 assessment controls](#signed-assessment-controls) for the later integration.
 
 At 529dc07 both ARM64 test environments passed 5/5 tests in
 `tests/test_reassess.py`, 6 verifier and 13 registry tests. The
@@ -396,4 +396,71 @@ Both source CLI coexistence exercises passed. The macOS wheel also passed
 the three-entry-point workflow and 19 evidence checks ran successfully
 from source. The Linux wheel passed doctor. These runs used synthetic
 data. They provide no additional real-world detection or approval evidence.
-Signed-pack effects on the production cache and audit decisions remain open.
+This dev8 test did not cover signed-pack effects on application decisions.
+
+## Signed assessment controls
+
+Experimental dev9 (f298f9c) consumes signed releases in a **disposable
+audit registry**. It ships no approved publisher, pack or candidate. Do
+not initialize pack tables in an older deployment: rc15 does not know
+about these controls and cannot enforce them. Neither the review command
+nor legacy --update-rules manages signed activation.
+
+* Existing registries without pack tables retain the legacy path. When
+  pack tables exist and the dependencies match, the auditor authenticates
+  the active snapshot, checks local approval history and filters withdrawn
+  predicates. Partial table sets, orphaned releases or corrupt signatures
+  fail initialization. A pinned scope without a valid active release adds
+  an explicit coverage gap. BLOCK still takes precedence.
+* The run records receipts, not YARA source or private keys. Each package
+  records the applicable subset. Signed JSON uses the same seven predicates
+  as legacy imports. A signed finding includes the manifest digest, version,
+  publisher and license. Matching identities and declared runtime versions
+  remain leads, not blocking evidence. QUICK uses only complete file hashes
+  for signed leads and never returns approval.
+* Restricted YARA runs on the complete source or configuration member
+  (text, index or manifest), not weight tensors. Before checking a sidecar,
+  the auditor compares a bounded reread with the inspected SHA-256. A
+  partial, oversized, binary, non-UTF-8 or failed check cannot count as a
+  negative. Only a complete match produces REVIEW. Bytes read again here
+  are not part of the fingerprint byte counter.
+* A changed applicable pack invalidates the package cache. A configuration
+  pack does not invalidate a weights-only GGUF package. A gap with unknown
+  scope applies conservatively to all packages. --new can still rehash
+  **all** weights in an affected package, including after a broadly scoped
+  JSON update. Use the read-only historical comparison for triage and
+  --targeted for sidecars. Neither renews full approval. Automatic
+  property-level scheduling is not implemented.
+* An external registry commit or an expired active snapshot detected at
+  the per-package check aborts the run. Review the current trust state
+  before retrying. Do not remove pack tables or lower isolation controls
+  to avoid a gap. As before, trust depends on intact private SQLite state
+  and a trustworthy clock, not on protection against a local administrator
+  restoring or deleting the entire database.
+
+In both local ARM64 test environments, tests/rules_cli.py --coexist
+verified independent findings for a shared ID, preservation of legacy
+history, scoped reuse, positive and negative YARA sidecars, a 524,289-byte
+over-limit case, targeted bytes, QUICK escalation, withdrawal and a missing
+key. The changed fourth run now performs a fresh check and therefore
+contributes a third historical match in the synthetic replay. The prior
+two-match record above describes the older implementation.
+
+Run tests/wheel_cli.py DISPOSABLE_VENV --signed with the locked test
+interpreter. The Mac and Debian wheel tests produced the same eight
+normalized control results and then exercised PASS on a trusted inert
+fixture, INCOMPLETE with a pinned but pending pack, BLOCK on activation,
+reuse of that BLOCK, and INCOMPLETE after withdrawal. The original BLOCK
+report remained unchanged. No production trust or model state was used.
+
+At eaaabfb, tests/test_reassess.py added a current-decision control to
+the five historical cases. All six passed in both source and installed
+modes on both ARM64 environments. The test supplied synthetic observations
+to the decision path, not files to parsers. All seven low-confidence
+indicators remained REVIEW. At HIGH confidence only the three exact
+digests blocked. Context alone stayed REVIEW, unrelated inputs gave no
+findings and a GGUF-only payload predicate did not match a source member.
+Together with the other three suites this is 31 distinct pack tests.
+The restricted YARA cases include a missing suffix, a binary member,
+invalid UTF-8, unavailable isolation, failed controls and a timed-out
+worker. These are bounded contract tests, not detection-rate estimates.
