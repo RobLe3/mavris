@@ -83,6 +83,46 @@ class TestAudit(unittest.TestCase):
         self.codes = {x["id"][6:] for x in self.m["findings"]}
         return self.m["decision"]
 
+    def test150_explain_package_load_roles(self):
+        self.put(trust=True)
+        self.put(
+            "tokenizer_config.json",
+            b'{"auto_map":{"AutoTokenizer":["tokenization_demo.Demo",null]}}',
+            True,
+        )
+        self.put("tokenization_demo.py", b"from .encoding_demo import Demo", True)
+        self.put("encoding_demo.py", b"# inert")
+        self.put("benchmark.py", b"# lexical marker only: subprocess.run(")
+        self.scan()
+        summary = self.m["assessment"]
+        roles = {Path(x["path"]).name: x for x in summary["source_roles"]}
+        self.assertEqual(roles["tokenization_demo.py"]["role"], "DIRECT_MAPPING")
+        self.assertTrue(roles["tokenization_demo.py"]["reference_match"])
+        self.assertEqual(roles["encoding_demo.py"]["role"], "RELATIVE_IMPORT_MARKER")
+        self.assertEqual(roles["benchmark.py"]["role"], "NO_LINK_OBSERVED")
+        self.assertTrue(roles["benchmark.py"]["process_or_dynamic_marker"])
+        self.assertFalse(summary["execution_chain_recorded"])
+        self.assertEqual(summary["reference_matches"], 3)
+        self.assertIn(
+            "Mapped by configuration", (self.b / "reports/1.html").read_text()
+        )
+        self.assertNotEqual(self.m["decision"], "PASS")
+
+    def test151_unresolved_mapping_never_selects_path(self):
+        self.put(trust=True)
+        self.put(
+            "config.json",
+            b'{"model_file":"../outside.py","auto_map":{"AutoModel":"missing.Model"}}',
+        )
+        (self.b / "outside.py").write_text("# outside target root")
+        self.args.targeted = True
+        self.args.new = False
+        self.scan()
+        self.assertEqual(len(self.m["assessment"]["unresolved"]), 2)
+        self.assertFalse(self.m["assessment"]["source_roles"])
+        self.assertEqual(self.m["decision"], "INCOMPLETE")
+        self.assertNotIn("outside.py", json.dumps(self.m["assessment"]))
+
     def test147_dispatch_identity_must_match_open_input(self):
         self.put(trust=True)
         self.assertEqual(self.scan(), "PASS")

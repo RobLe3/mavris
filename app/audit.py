@@ -4,20 +4,20 @@ from importlib.metadata import version
 
 MODULE = Path(__file__).resolve().parent
 if __package__:
-    from . import host, indicators, incidents, isolation, targeted
+    from . import host, indicators, incidents, isolation, targeted, explain
     from .discovery import discover, regular
     from .host import runtime_logs, state_dir
     from .triage import screen
 else:
     sys.path.insert(0, str(MODULE))
-    import host, indicators, incidents, isolation, targeted
+    import host, indicators, incidents, isolation, targeted, explain
     from discovery import discover, regular
     from host import runtime_logs, state_dir
     from triage import screen
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev11"
+APP = "1.1.0.dev12"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -84,7 +84,16 @@ def reports(base, r):
         if "reasons" in m:
             headline += " — " + "; ".join(m["reasons"])
         body += (
-            "<details><summary>"
+            (
+                "<h2>" + html.escape(clean(headline)) + "</h2>"
+                if "assessment" in m
+                else ""
+            )
+            + "".join(
+                "<p>" + html.escape(clean(line)) + "</p>"
+                for line in m.get("assessment", {}).get("lines", [])
+            )
+            + "<details><summary>"
             + html.escape(clean(headline))
             + "</summary><pre>"
             + html.escape(json.dumps(m, indent=2))
@@ -1515,6 +1524,10 @@ def run(base, args, c, versions, rules, db):
                 else "applicable checks attempted"
             )
         m["inventory_class"] = inventory_class(m["artifacts"])
+        if scanning:
+            m["assessment"] = explain.describe(m, mode)
+            for line in m["assessment"]["lines"]:
+                say("  ", line)
         if isinstance(m.get("changes"), dict) and "changed_paths" in m["changes"]:
             delta = m["changes"]
             say(
@@ -1638,6 +1651,7 @@ def check_package():
             "__main__",
             "audit",
             "discovery",
+            "explain",
             "host",
             "incidents",
             "indicators",

@@ -118,7 +118,8 @@ def instructions(s, key):
 def packing_fields(spec):
     """Only explicit MLX parameters; never coerce foreign packing to affine."""
     fields = {
-        k: spec[k] for k in ("bits", "group_size", "mode")
+        k: spec[k]
+        for k in ("bits", "group_size", "mode")
         if k in spec and isinstance(spec[k], (int, str))
     }
     if "quant_method" in spec or not isinstance(spec.get("mode", "affine"), str):
@@ -138,6 +139,37 @@ def layer_options(spec):
     }
 
 
+def loader_links(field, value, location):
+    """Keep only simple sibling module names, never arbitrary paths or expressions."""
+    links = out["checks"].setdefault("loader_links", [])
+
+    def add(target):
+        if len(links) >= 64:
+            raise Limit("loader link budget")
+        member = None
+        if isinstance(target, str):
+            pattern = (
+                r"([A-Za-z_]\w{0,95})\.py"
+                if field == "model_file"
+                else r"([A-Za-z_]\w{0,95})\.[A-Za-z_]\w{0,95}"
+            )
+            match = re.fullmatch(pattern, target, re.ASCII)
+            if match:
+                member = match[1] + ".py"
+        links.append(dict(member=member, location=location[:180]))
+
+    if field == "auto_map" and type(value) is dict:
+        for entry in value.values():
+            if isinstance(entry, list):
+                for candidate in entry:
+                    if candidate is not None:
+                        add(candidate)
+            else:
+                add(entry)
+    else:
+        add(value if field == "model_file" else None)
+
+
 def inspect_data(v, key="$", depth=0):
     if depth > 40:
         raise Limit("metadata depth")
@@ -155,6 +187,8 @@ def inspect_data(v, key="$", depth=0):
                 and x
             ):
                 issue("COD-001", "custom code loading reference", key + "." + k)
+                if fmt == "text" and k != "trust_remote_code":
+                    loader_links(k, x, key + "." + k)
             if k in (
                 "model_type",
                 "general.architecture",
@@ -241,7 +275,9 @@ def affine_triplets(regions, config):
         if dtype != "U32" or not name.endswith(".weight") or not shape:
             continue
         prefix = name[:-7]
-        q = config.get("layer_overrides", {}).get(prefix, config.get("quantization", {}))
+        q = config.get("layer_overrides", {}).get(
+            prefix, config.get("quantization", {})
+        )
         bits, group = q.get("bits"), q.get("group_size")
         if (
             type(bits) != int
@@ -1045,6 +1081,16 @@ def run(f, fmt, cap):
         s = f.read().decode()
         if fmt == "source":
             issue("COD-003", "executable source present")
+            if sys.argv[5] == ".py":
+                imports = out["checks"]["relative_imports"] = []
+                for marker in re.finditer(
+                    r"(?m)^[ \t]*from[ \t]+\.([A-Za-z_]\w{0,95})[ \t]+import\b",
+                    s,
+                    re.ASCII,
+                ):
+                    if len(imports) >= 64:
+                        raise Limit("relative import budget")
+                    imports.append(marker[1] + ".py")
             for m in re.finditer(
                 r"\b(?:__import__|eval|exec|import_module|subprocess\.\w+|os\.system)\s*\(",
                 s,

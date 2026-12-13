@@ -14,6 +14,7 @@ modules = {
     "__main__",
     "audit",
     "discovery",
+    "explain",
     "host",
     "incidents",
     "indicators",

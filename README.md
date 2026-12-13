@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev11 experimental source**. The installed
+The checkout now contains **1.1.0.dev12 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev11
+## Private installation · 1.1.0.dev12
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev11-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev12-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev11-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev12-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev11-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev12-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -282,14 +282,31 @@ and incident records. Views: artifacts, findings. A started run without a finish
 record is not a successful audit. Hash byte counts cover completed worker fingerprints,
 not reads by separate parsers, discovery or the OS.
 
+### Understanding custom model code
+
+In dev12 the terminal, JSON assessment and HTML report explain the existing
+decision. They distinguish simple configuration references to sibling
+Python files, one hop of relative import markers, and files with no observed
+link. The last category can include independent utilities but is not proof
+that a file is unreachable. These are lexical observations, not an import
+graph or a record of what ran. Computed and nested references can be missed.
+Only an independent matching reference supports byte identity. A model
+name, including labels such as abliterated, is not a detection rule.
+
+Use `mavris --targeted --model /absolute/path/to/package` to review
+sidecars. Check the recorded source roles and unresolved references,
+then compare the specific files to a reviewed immutable upstream revision.
+Keep tool access disabled while the evidence is incomplete. A targeted
+report does not verify weights, package completeness or behavior.
+
 ## Configuration and trust
 
 Set roots to an array of absolute local paths. Home discovery is best effort;
 see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.
-The dev11 wheel includes an offline JSON pack verifier. Run
+The dev12 wheel includes an offline JSON pack verifier. Run
 `python -IB -m mavris.verify --help` with the locked environment’s Python.
 Verification does not import content, grant trust or change audit decisions.
-In dev11, if a test registry already contains explicitly approved, active
+In dev12, if a test registry already contains explicitly approved, active
 packs, the auditor verifies them before use. QUICK checks signed whole-file
 digests only when it reads the entire file. FULL and TARGETED check applicable
 JSON indicators and restricted YARA rules on complete sidecars in scope.
@@ -338,7 +355,7 @@ applicable sidecars when no previous YARA hit needs review. Use
 `--full` to rehash.
 Keep development registries separate from installed state.
 
-Development dev11 checks macOS ARM64 mount flags before accepting roots and
+Development dev12 checks macOS ARM64 mount flags before accepting roots and
 rejects indirect cache links. This snapshot cannot prevent a mount change
 during discovery or guarantee that filesystem metadata never triggers I/O.
 Missing or excluded explicit roots count as coverage errors even when another
