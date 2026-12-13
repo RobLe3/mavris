@@ -51,8 +51,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
 | B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | b8056d8 host.py, T137 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
-| B03 | Build sdist and wheel, verify both console names and python -m mavris | P §4 | NOT_STARTED | No qualified package |
-| B04 | Reproduce resolution with approved target and build locks | M requirements.lock | IN_PROGRESS | One runtime lock, no build locks |
+| B03 | Build sdist and wheel, verify both console names and python -m mavris | cde663f package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS build only |
+| B04 | Reproduce resolution with approved target and build locks | cde663f runtime and build locks | IN_PROGRESS | macOS arm64 tested, other locks outstanding |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | M sources.tsv | IN_PROGRESS | Missing cross-target evidence |
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
 | B07 | Run native Linux suite on claimed targets | P platform states | NOT_STARTED | No Linux evidence |
@@ -67,7 +67,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C02 | Install per-user from pinned artifacts automatically | M deploy.sh | IN_PROGRESS | Requires prepared venv |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | P setup 14,19 | NOT_STARTED | Wheelhouse and offline controls missing |
+| C05 | Install complete verified bundle without network attempts | cde663f manual offline test | IN_PROGRESS | Automated bundle and network attempt tests outstanding |
 | C06 | Upgrade preserving state and refusing active audits | M deploy.py | IN_PROGRESS | Need packaged upgrade tests |
 | C07 | Repair damaged components without changing evidence | P setup 11 | NOT_STARTED | No repair mode |
 | C08 | Demonstrate rollback after failed upgrade | M source rollback notes | IN_PROGRESS | Failure injection required |
@@ -82,7 +82,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C17 | Verify independent installation, CLI, configuration and operation from README | M README | IN_PROGRESS | Release commands missing |
 | C18 | Document security, limitations and supported platforms | M README | IN_PROGRESS | Per-target evidence missing |
 | C19 | Test troubleshooting and recovery instructions | M README | IN_PROGRESS | Setup failure paths missing |
-| C20 | Verify qualified artifacts match one release and contain only approved files | P §5–7 | NOT_STARTED | Build and qualification required |
+| C20 | Verify qualified artifacts match one release and contain only approved files | cde663f package_contents.py | IN_PROGRESS | Private candidate only |
 | D01 | Freeze independently labeled inert cases and applicable capabilities | M T01–30; protocol below | NOT_STARTED | Labels not frozen |
 | D02 | Execute four matched conditions with versions and configurations | M adapters | NOT_STARTED | No matched run |
 | D03 | Calculate category-specific detection and coverage metrics | M protocol below | NOT_STARTED | Await D02 |

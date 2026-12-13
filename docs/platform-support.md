@@ -64,3 +64,58 @@ The disposable CLI used an inert GGUF, a Unicode directory and a template.
 It hashed only the changed sidecar during TARGETED; the prior block remained
 visible and --new ran fresh checks. These are inspection-scope controls,
 not a performance comparison. No changes were deployed to rc15.
+
+## Private development build
+
+This is a test procedure for macOS arm64 with CPython 3.12.8, not a
+redistributable installer. Use fresh environments and an empty output
+directory. Do not use the installed scanner environment for build tooling.
+Review build wheel URLs in requirements/build-sources.tsv and runtime URLs
+in sources.tsv. Stage only those wheels in the corresponding local directories.
+Installation refuses source archives and hashes outside the reviewed locks.
+
+    python3.12 -IB -m venv evidence/build-env
+    evidence/build-env/bin/python -Im pip --isolated --disable-pip-version-check install \
+      --no-index --only-binary=:all: --find-links evidence/build-wheels \
+      --require-hashes -r requirements/build-cp312-macos-arm64.lock
+    evidence/build-env/bin/python -IB -m build --no-isolation --outdir evidence/build2
+    python3.12 -IB tests/package_contents.py evidence/build2
+    shasum -a 256 evidence/build2/*
+
+The frontend builds a wheel from the sdist. Compare the output against the
+reviewed build before installing. For the specific experimental artifact
+below, create evidence/build2.lock with exactly this line:
+
+    mavris==1.1.0.dev1 --hash=sha256:9aeeb075f821959125c110846c79e284ed993fb6ae101df1847d02cf53216ab4
+
+Do not replace a failed hash with the local value. A different revision
+requires its own reviewed manifest. For an isolated, offline test:
+
+    python3.12 -IB -m venv "evidence/offline β/venv"
+    runner="evidence/offline β/venv/bin/python"
+    "$runner" -Im pip --isolated --disable-pip-version-check install \
+      --no-index --only-binary=:all: --find-links evidence/runtime-wheels \
+      --find-links evidence/build2 --require-hashes \
+      -r requirements.lock -r evidence/build2.lock
+    "$runner" -Im pip --isolated --disable-pip-version-check check
+    python3.12 -IB tests/wheel_cli.py "$PWD/evidence/offline β/venv"
+
+The CLI test substitutes a temporary home. Do not invoke development builds
+directly against production state. A normal invocation uses the existing
+registry where present. Third-party notices and redistribution rights are
+not yet cleared. No signing identity or release authorization is implied.
+
+### Build evidence · cde663f
+
+On the same macOS host two consecutive local builds produced matching SHA-256
+digests. This is a same-environment observation, not a reproducibility claim
+across toolchains. Wheel digest above; sdist digest:
+`ffdce792e0629c68528916cfab644b07a0b2139926226e8d453b5f5cfd78a9a3`.
+Both archives passed the file and resource checks. Verified eight build
+and 89 runtime wheel hashes. Created a clean Unicode-path venv and installed
+the wheel and runtime pins with --no-index under a deny-network profile.
+pip check passed. All three entry points agreed on help, doctor and history.
+The temporary-home test also verified trusted inert GGUF inspection, metadata
+reuse, QUICK, TARGETED, legacy selection and ambiguity refusal. Shared suite
+142/142, host/report tests 11/11 and both standalone controls passed. No
+automated setup or native Windows or Linux qualification follows from this.
