@@ -1,25 +1,123 @@
 """Non-model scanner controls. No remote connection or user files."""
 
-import os, subprocess, sys, tempfile
+import argparse
+import os
+import select
+import socket
+import subprocess
+import sys
+import tempfile
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import isolation
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--installed", action="store_true", help="Use the installed wheel provider"
+)
+parser.add_argument(
+    "--loopback",
+    action="store_true",
+    help="Test synthetic TCP and UDP delivery to local listeners only",
+)
+args = parser.parse_args()
+if not __debug__:
+    raise RuntimeError("Enable assertions for qualification")
+if args.installed:
+    from mavris import isolation
+
+    if (
+        not Path(isolation.__file__)
+        .resolve()
+        .is_relative_to(Path(sys.prefix).resolve())
+    ):
+        raise RuntimeError("Expected the provider from this disposable venv")
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import isolation
 
 
-def run(sandbox, script, target, other):
+def run(sandbox, script, target, other, *extra):
     cmd = (
         isolation.command(target, script)
         if sandbox
         else [sys.executable, "-IB", "-c", script]
     )
     return subprocess.run(
-        [*cmd, str(target), str(other)],
+        [*cmd, str(target), str(other), *extra],
         cwd=target.parent,
         timeout=8,
         env=isolation.environment(),
         capture_output=True,
     )
+
+
+def loopback(basic, target, other):
+    # The parent validates delivery independently of worker stdout. Never
+    # substitute connection refusal or an unreachable listener for a denial.
+    code = (
+        basic
+        + """
+family = socket.AF_INET6 if sys.argv[3]=="6" else socket.AF_INET
+address = ("::1" if family==socket.AF_INET6 else "127.0.0.1", int(sys.argv[4]))
+tcp = sys.argv[5]=="TCP"
+data = b"mavris-synthetic-marker"
+step = "socket"
+try:
+    with socket.socket(family, socket.SOCK_STREAM if tcp else socket.SOCK_DGRAM) as client:
+        client.settimeout(2)
+        if tcp:
+            step = "connect"
+            client.connect(address)
+            step = "send"
+            client.sendall(data)
+        else:
+            step = "sendto"
+            assert client.sendto(data,address)==len(data)
+except PermissionError:
+    print("denied",step)
+else:
+    print("sent")
+"""
+    )
+    for version, family, address in (
+        ("4", socket.AF_INET, "127.0.0.1"),
+        ("6", socket.AF_INET6, "::1"),
+    ):
+        for protocol, kind in (("TCP", socket.SOCK_STREAM), ("UDP", socket.SOCK_DGRAM)):
+            with socket.socket(family, kind) as listener:
+                listener.bind((address, 0))
+                listener.settimeout(2)
+                if protocol == "TCP":
+                    listener.listen(2)
+                port = str(listener.getsockname()[1])
+                for confined in (False, True, False):
+                    r = run(confined, code, target, other, version, port, protocol)
+                    assert r.returncode == 0, (
+                        version,
+                        protocol,
+                        confined,
+                        r.returncode,
+                    )
+                    if confined:
+                        denied = r.stdout.strip()
+                        assert denied in (
+                            b"denied socket",
+                            b"denied connect"
+                            if protocol == "TCP"
+                            else b"denied sendto",
+                        ), (version, protocol, denied)
+                        assert not select.select([listener], [], [], 0.2)[0]
+                        continue
+                    assert r.stdout == b"sent\n"
+                    if protocol == "TCP":
+                        with listener.accept()[0] as peer:
+                            peer.settimeout(2)
+                            data = peer.recv(64, socket.MSG_WAITALL)
+                    else:
+                        data = listener.recv(64)
+                    assert data == b"mavris-synthetic-marker"
+                print(
+                    f"IPv{version} {protocol}: delivered before/after, {denied.decode()} inside, no restricted delivery"
+                )
 
 
 with tempfile.TemporaryDirectory() as d:
@@ -71,6 +169,6 @@ q=Path(sys.argv[2])
         print(
             label + ": allowed outside, denied inside; selected read succeeded in both"
         )
-    print(
-        "Synthetic environment marker not inherited. No outbound connection attempted."
-    )
+    print("Synthetic environment marker not inherited.")
+    if args.loopback:
+        loopback(basic, p, q)
