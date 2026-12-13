@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#dev14-path-filter-build)
+The two [reviewed ARM64 archives](licensing.md#dev15-component-evidence)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev14-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev14-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev15-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev15-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -108,7 +108,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev14-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev15-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -192,7 +192,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev14-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev15-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -608,3 +608,13 @@ The Mac check does not observe every process's network attempts. On a
 disposable Mac installation, the dev13 → dev14 upgrade recovered from
 activation failure and interruption, rejected an active lock, completed
 repair, and preserved history and user files on removal.
+
+### dev15 rehearsal
+
+Both [ARM64 offline bundles](licensing.md#dev15-component-evidence) at
+f6dcc64 passed the 215-entry and 90-wheel checks, damaged dependency rejection,
+two doctor calls, inert inspection and removal. The local Debian container
+observer saw its controls and no covered connection attempt during setup.
+Mac whole-tree observation remains open. On the Mac the disposable dev14
+to dev15 upgrade passed lock refusal, failed activation, interrupted staging,
+repair, history preservation and uninstall checks.

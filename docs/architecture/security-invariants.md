@@ -36,3 +36,21 @@ This adds Linux container evidence for INV-008 and INV-015. The
 also exercise current dispositions, withdrawal, prior-report preservation,
 worker failure and changed cache scope. This is not a publication review
 or proof that a cross-host cache transfer is valid. INV-019 remains open.
+
+### dev15 reference and scope controls
+
+At f6dcc64, T155 separates unverified model files from matched configuration,
+then checks historical reuse and a change to the effective reference policy
+(INV-009, INV-015). T156 supplies a simulated LFS digest different from a
+matching configured pin. The result requires review. Targeted provenance
+remains unverified and the model file is out of scope. T141 checks that an
+earlier integrity block appears as historical evidence, not as a new
+targeted observation (INV-008, INV-018). Existing stored results are not
+rewritten. The wheel CLI also tests a numerical anomaly despite a matching
+digest. No live registry request was required.
+
+Mac and local Debian ARM64: 156/156 shared tests passed on each. Host and
+report controls: 25 passed plus one Linux-only skip on Mac, 26 passed on
+Debian. Each passed 32 pack tests in source and installed forms. The 23
+normalized wheel cases matched one another and dev14. These checks do
+not establish model behavior or publication clearance.

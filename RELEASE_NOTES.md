@@ -1,9 +1,15 @@
-# MAVRIS 1.1.0.dev14 · private engineering build
+# MAVRIS 1.1.0.dev15 · private engineering build
 
 **Unsigned. Not a stable release. Do not redistribute.** Application
-source: [9aeda25](https://github.com/RobLe3/mavris/commit/9aeda25).
+source: [f6dcc64](https://github.com/RobLe3/mavris/commit/f6dcc64).
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
+
+Dev15 [explains reference coverage by component](README.md#reading-the-evidence-for-a-modified-model)
+and separates earlier findings from targeted results. A matching local
+pin and a different online LFS digest produce a conflict, not a verified
+reference. An actual local file mismatch still blocks. The cache key now
+includes the parsed configuration. No change to prior records.
 
 The [Windows path filter](docs/platform-support.md#windows-discovery-preflight)
 is development code only. No Windows scanner or installer is enabled.
@@ -47,7 +53,7 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Offline setup passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#dev14-path-filter-build).
+and [archive checksums](docs/licensing.md#dev15-component-evidence).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

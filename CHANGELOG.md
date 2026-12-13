@@ -4,6 +4,16 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev15 · experimental
+
+- Separate model, code and sidecar reference evidence. Show numerical
+  scope and previous finding IDs without attributing old observations
+  to a new targeted scan.
+- Record conflicting online LFS digests. A local reference match no longer
+  counts as verified when the configured online comparison disagrees.
+- Bind cache reuse to the parsed settings and the exact configuration
+  bytes read at startup, rather than reopening the file after discovery.
+
 ## 1.1.0.dev14 · experimental
 
 - Added Windows application directory candidates and a discovery filter
