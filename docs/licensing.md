@@ -267,3 +267,17 @@ use these **unsigned** values only for the corresponding review17 files:
 
 Verified 147/147 outer entries, 212/212 entries per archive and all three
 XML inventories. The same attribution and redistribution limitations apply.
+
+### Host adapter build · 0a2c5ee
+
+For the private dev3 run use build18 and review18 with --offline-bundles.
+Compared with the preceding wheel, only audit, discovery, host, incidents,
+indicators, triage, METADATA and RECORD changed after directory version
+normalization. Three XML inventories, 147 outer checksums and 212 checksums
+per archive verified. Unsigned, private, not cleared for redistribution:
+
+* Wheel: `10e41cd2524eb396d211b4751d470ca44713071cfb86f22a0deeebe15b56aeb6`
+* Source: `0651a68fc273372f0383b8e7f53109bba9f2f348e4d77d30ae930fcbd6802d60`
+* SHA256SUMS: `aaeebf7cedf1033aec6255efe3bfd008a13aa3682db9a708ce27d8098f603d38`
+* mavris-1.1.0.dev3-macos-arm64-experimental.tar.gz: `d9508efe91bf4ce1dd387ff4c748c3fb9fee7f29486299c7792cc54d7fbfd505`
+* mavris-1.1.0.dev3-linux-arm64-experimental.tar.gz: `e07362d907b64691f3e51e3292068e8925e74e78542aa666588e80011f7f6a42`

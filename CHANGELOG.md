@@ -4,6 +4,12 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev3 · experimental
+
+* Moved inventory commands, volume checks, common reads and worker supervision
+  into the host adapter. Enforce timeout and memory sampling after pipe EOF.
+  No additional OS is qualified. Scanner pins and the registry schema are unchanged.
+
 ## 1.1.0.dev2 · experimental
 
 * Installed-wheel doctor checks the 25 expected MAVRIS package files against

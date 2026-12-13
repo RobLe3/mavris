@@ -32,23 +32,24 @@ test is not native execution.
   locking, process limits and RSS query now live in host.py. The installed
   legacy state location must never be selected by guessing from a new path.
   Keep a single registry. The source-test fallback is not a wheel state path.
-* **Discovery:** host.locations supplies default caches, configuration and
-  extended roots. Discovery still handles the LM Studio invocation, macOS
-  volume checks, exclusions and package-specific cache links. Windows
-  needs native path and filesystem handling before enabling the CLI.
-* **Files:** discovery, incidents, indicators, triage and worker use no-follow
-  descriptors, POSIX file identities, flags and positional reads. Validate
-  local volumes, Windows reparse points, ACLs and unreliable identities
-  before sharing cached work on another host.
-* **Supervision:** app/audit.py still coordinates POSIX pipes, selectors and
-  pre-exec limits. app/isolation.py implements the macOS profile; worker.py
-  supplies a nonwritable lexical ZIP base. Keep reviewed scanner APIs.
-  Linux uses the worker restrictions below. Windows still requires native
-  isolation and supervision, not a retry without a profile.
-* **Delivery:** deploy.sh, scripts/deploy.py and the launchers assume a Mac
-  venv, Unix permissions and symlinks. The current lock and its pinned digest
-  are for one environment. Build and runtime pins, packaged resources and
-  installation paths must be selected by target before enabling distribution.
+* **Discovery:** host.py supplies scoped roots and exclusions, validates
+  external Mac volumes, reads Linux mount metadata and invokes the LM Studio
+  inventory command. Discovery retains package grouping, index reconciliation
+  and validated cache link boundaries.
+* **Files:** common no-follow reads, placeholder flags, identity snapshots and
+  positional sampling are behind host.py. A missing inode prevents assurance
+  reuse. The restricted standalone worker still opens its approved input with
+  POSIX descriptors and performs positional reads directly. It cannot import
+  arbitrary neighboring application files under the Mac profile. Native
+  reparse point, ACL, separator and unreliable filesystem identity handling
+  remain open. No Windows support is inferred.
+* **Supervision:** host.supervised_output owns the process, pipe, resource
+  limits, output cap, deadline and termination. audit.worker retains evidence
+  normalization and mandatory-check policy. isolation.py selects the restricted
+  worker. The LM Studio inventory uses bounded supervision but not the model
+  worker sandbox. Its output remains untrusted.
+* **Delivery:** the source deployment still assumes a Mac venv. The private
+  wheel installer uses distinct ARM64 runtime locks. See [setup](experimental-setup.md).
 
 No change to the installed rc15 executable is needed to run development
 tests in the prepared environment. Do not deploy the experimental branch
@@ -214,3 +215,21 @@ fixtures. A mount snapshot is not protection against concurrent remounts.
 The deny cases used synthetic mount records and a simulated inaccessible
 mount, not a live network share. Other distributions, bare hosts, Linux
 x86-64 and Windows still need their own evidence.
+
+## Development evidence · 0a2c5ee
+
+For 1.1.0.dev3, the same source passed 143/143 audit and 17/17
+host/reporting tests plus the rule CLI checks on macOS ARM64 and in the
+unprivileged offline Debian ARM64 container above. New controls exercised
+a normal child, a child that closed stdout before sleeping, a simulated
+over-budget RSS sample, missing file identity, no-follow handling and
+simulated mount and inventory boundaries. The previous post-EOF wait
+could exceed the configured deadline by allowing another five seconds.
+The host supervisor now uses the remaining time and continues RSS sampling.
+This is supervision of a direct child, not a general process-tree guarantee.
+
+The private wheel and sdist passed archive allowlists; the macOS setup and
+release controls passed 9/9 and 4/4 respectively. Both dev3 archives passed
+the default offline CLI exercise. Linux ran with the additional egress
+control. The LM Studio boundary test used a stub; it did not rescan the
+workstation or requalify a live LM Studio installation.

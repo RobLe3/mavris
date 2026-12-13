@@ -53,8 +53,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A16 | Record final build-specific qualification and required targeted rechecks | F through [RC15 results](../../results/STATUS.md) | SATISFIED | RC15 only; reopen for material candidate changes |
 | A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
-| B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |
-| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | b8056d8 host.py, T137 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
+| B01 | Run one OS-neutral security core without host commands in policy | 0a2c5ee [shared policy](../platform-support.md#development-evidence--0a2c5ee) | SATISFIED | Native target qualification separate |
+| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 0a2c5ee host.py, T137, test_evidence.py | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | 0a8a0f5 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
 | B04 | Reproduce resolution with approved target and build locks | cde663f build, 086a1a1 runtime | IN_PROGRESS | Linux arm64 runtime installed offline; build and other target installs pending |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
