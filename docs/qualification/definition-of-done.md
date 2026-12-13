@@ -56,7 +56,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B01 | Run one OS-neutral security core without host commands in policy | 0a2c5ee [shared policy](../platform-support.md#development-evidence--0a2c5ee) | SATISFIED | Native target qualification separate |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 8516ef5 [mount policy](../platform-support.md#mount-policy-and-cache-links), T137, T149 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | 0a8a0f5 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
-| B04 | Reproduce resolution with approved target and build locks | 4187629 [candidate build and runtime graphs](../platform-support.md#candidate-lock-validation) | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--36179d0); other targets pending |
+| B04 | Reproduce resolution with approved target and build locks | 26f828c [offline selection](../platform-support.md#portable-wheel-layout-and-offline-selection) | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--36179d0); other targets pending |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
 | B07 | Run native Linux suite on claimed targets | 0a8a0f5, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
@@ -86,7 +86,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C17 | Verify independent installation, CLI, configuration and operation from README | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Both experimental ARM64 archives; repeat for new targets |
 | C18 | Document security, limitations and supported platforms | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | No native Windows or x86-64 claims |
 | C19 | Test troubleshooting and recovery instructions | 36179d0 [recovery controls](../experimental-setup.md#recovery-controls) | SATISFIED | Mac and Debian container ARM64 setup only; repeat for each additional target |
-| C20 | Verify qualified artifacts match one release and contain only approved files | cde663f package_contents.py | IN_PROGRESS | Private candidate only |
+| C20 | Verify qualified artifacts match one release and contain only approved files | cde663f package_contents.py, 26f828c test_release.py | IN_PROGRESS | Private candidate only |
 | D01 | Freeze independently labeled inert cases and applicable capabilities | 711115f [D01 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
 | D02 | Execute four matched conditions with versions and configurations | 0247726 [D02 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
 | D03 | Calculate category-specific detection and coverage metrics | 0247726 [D03 evidence](../../results/comparison-dev1.md) | SATISFIED | — |

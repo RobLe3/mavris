@@ -407,3 +407,50 @@ Windows or x86-64 qualification. Mac release controls passed 11/11.
 The 149 shared audit tests passed without skips on each ARM64 environment
 (93.961 s macOS, 133.547 s Debian). These are suite durations, not scan
 speed comparisons. No full workstation rescan was performed.
+
+## Portable wheel layout and offline selection
+
+26f828c, private dev7 application wheel from 8516ef5. Local macOS ARM64,
+CPython 3.12.8 and pip 24.3.1. In the locked review environment, use the
+same preverified wheel directories as the [release review](licensing.md):
+
+    python3.12 -IB scripts/release_evidence.py --review-x86 \
+        evidence/build23 evidence/review24b evidence/runtime-wheels \
+        evidence/build-wheels evidence/linux-aarch64 evidence/linux-x86_64 \
+        evidence/windows-amd64
+    python3.12 -IB tests/lock_selection.py evidence/build23 \
+        evidence/runtime-wheels evidence/build-wheels evidence/linux-aarch64 \
+        evidence/linux-x86_64 evidence/windows-amd64
+
+Choose a new output directory for each release review. The second command
+was run under a Mac deny-network profile. It stages one lock at a time
+and compares every local wheel filename and SHA-256 from pip's dry-run
+report with the approved inputs. Runtime rows include MAVRIS for comparison
+even when the target is unqualified. The candidate SBOMs still contain
+only the candidate dependencies, not an installed application.
+
+| Profile | Selected / expected | File destinations including command slots | Command slots |
+|---|---:|---:|---:|
+| macOS ARM64 | 90/90 | 8,849 | 25 |
+| Linux ARM64 | 90/90 | 8,851 | 25 |
+| Linux x86-64 candidate | 90/90 | 8,853 | 25 |
+| Windows x86-64 candidate | 91/91 | 8,997 | 25 |
+| Unix build | 8/8 | 214 | 3 |
+| Windows build candidate | 9/9 | 231 | 3 |
+
+The release check reconciles each ZIP file with RECORD, projects the
+approved wheel schemes into a common namespace and checks both MAVRIS
+commands point to mavris.audit:entry. No file or command collisions were
+observed. The conservative comparison folds case and Unicode composition
+and rejects ambiguous names, startup hooks and unreviewed installation
+schemes. Thirteen release tests passed, including bad internal hashes,
+unlisted files, path/command aliases and namespace shadowing. Six XML
+SBOMs validated. All 197 manifest entries verified; SHA256SUMS digest
+`7e71a77688bffa06cffd4977ecdd8beed6efff90fe950514b6e64d481ba064d3`.
+
+These are candidate selection and layout checks. The pip rehearsal uses
+--no-deps to avoid substituting host markers for the target; the release
+review separately evaluates the pinned dependency graph. Neither simulates
+every filesystem alias, generated file, installer action or runtime import.
+No target code ran in the dry run. This does not qualify Windows or Linux
+x86-64, approve extra installers or clear the native dependency review.
