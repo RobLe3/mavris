@@ -430,3 +430,51 @@ and dependencies as rc13. Repeated inventory took 195.37 seconds, exit 30.
 All 148 group records including associations and metadata matched rc12,
 as did all five access errors. All seven LM Studio entries were mapped.
 There was no evidence of changed membership requiring a broad weight rescan.
+
+## MAVRIS 1.0.0-rc15 · macOS candidate evidence · 15e8509
+
+Scope: macOS 27.2.1 arm64, CPython 3.12.8, per-user source deployment.
+The installed launcher, seven Python modules, bundled seed, YARA rules and
+dependency lock matched the checkout byte for byte. Audit policy code digest
+(SHA-256 of concatenated app/*.py in sorted path order):
+`705dd50e75d67e933f967585d2b07c20dfc51afdf6a3c6fe62858f0d951bbad7`.
+The [89 dependency pins](../requirements.lock) were unchanged. Doctor reported
+GGUF Radar 0.2.0, Promptfoo ModelAudit 0.3.0, Safetensors 0.8.0, gguf 0.19.0,
+NumPy 2.5.5, ONNX 1.23.2 and yara-python 4.5.4. No inference runtime required.
+
+**Controls.** [136 shared cases](acceptance-rc15.txt) and all nine report
+and installation-binding tests passed; zero failed or skipped. T135–136
+reproduce and verify the missing finding comparison and remaining-work
+display. Disposable rule activation, rejection, dependency lock drift and
+recovery passed. With sandbox-exec the selected marker remained readable
+and sibling read, write, loopback bind and fork were denied. All five
+operations worked outside the sandbox. The synthetic environment marker
+was not inherited. No outbound connection was attempted by the control.
+This is not proof of total network, file or IPC containment.
+
+**Installation.** From outside the checkout, both commands returned zero
+and identical doctor, history, findings and help output. Before additional
+checks, the legacy snapshot matched across deployment (46 runs, 1,695
+assessments, 92 reports). SQLite integrity returned ok after rechecks.
+
+**Revalidation scope.** Preserve rc7 as the broad scan. The latest discovery
+code was exercised in the rc14 inventory above, unchanged in rc15. The
+rc15 changes affect finding comparisons and progress, not the detectors.
+Rechecked the same GGUF and MLX cases as rc13. Across two full assessments
+all six fingerprints, issue IDs, dispositions and exit codes agreed. GGUF:
+84,106,624 fingerprint bytes, REVIEW (10), then zero bytes with explicit
+metadata reuse via the old launcher. MLX: 314,671,521 bytes, INCOMPLETE (30),
+then a fresh incremental retry of the same extent. Reports labeled existing
+observations repeated versus reused, with no new findings. SQLite, JSON
+and HTML agreed on all four assessments. This does not reapprove other models.
+
+Two subsequent QUICK runs over known stores each sampled 27,873,471 bytes
+across 56 groups. Internal elapsed time was 6.32 s then 1.06 s. Both returned
+30 with 11 NOW, 44 BEFORE_USE and one NO_NEW_SIGNAL, zero PASS. All seven
+LM Studio inventory entries mapped in the first run. These figures are not
+comparable to full inspection times or measures of end-to-end process I/O.
+No model execution, new comprehensive scan or incident investigation.
+
+A16 records this revision's evidence. Reopen for material changes to the
+candidate. A18 remains a distinct requirement review, not a model approval
+quota or authorization to release.

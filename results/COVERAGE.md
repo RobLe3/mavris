@@ -105,3 +105,8 @@ extensionless discovery below explicit roots were IMPLEMENTATION_DEFECTs.
 T131–134 and two reconciled inventories distinguish corrected synthetic
 failures from unchanged workstation records. Use the package root for
 ancestor configuration; a child-only request does not expand beyond it.
+
+rc15: missing explicit new-versus-reused finding labels and remaining-work
+counts were reporting IMPLEMENTATION_DEFECTs (T135–136). The installed
+rechecks in STATUS.md compare full and incremental reports. A finding
+absent from a later result is not necessarily resolved.
