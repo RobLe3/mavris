@@ -4,6 +4,14 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev4 · experimental
+
+* Retain likely custom-loader packages without weights and include adjacent
+  archives, generic binary sidecars and selected extensionless executable
+  candidates in package inspection. Unknown formats remain incomplete.
+  These are discovery changes, not new malware verdicts. No intelligence
+  candidate is bundled or activated. No schema or dependency changes.
+
 ## 1.1.0.dev3 · experimental
 
 * Moved inventory commands, volume checks, common reads and worker supervision

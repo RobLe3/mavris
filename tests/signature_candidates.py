@@ -87,6 +87,23 @@ def check_json():
             )
         )
         assert A.indicators.current(db) is None
+        # Exercise only this ephemeral database. The pin is a test input,
+        # not independent evidence of publisher identity or approval.
+        path = CANDIDATES / "supplement-v1.pending.json"
+        pin = hashlib.sha256(raw).hexdigest()
+        for _ in range(2):
+            assert A.indicators.install(db, path, pin, A.now()) == {
+                **pack,
+                "digest": pin,
+            }
+        assert db.execute("SELECT COUNT(*) FROM indicator_updates").fetchone()[0] == 1
+        try:
+            A.indicators.install(db, path, "0" * 64, A.now())
+        except A.indicators.RuleError:
+            pass
+        else:
+            raise AssertionError("incorrect digest accepted")
+        assert A.indicators.current(db) == {**pack, "digest": pin}
 
 
 def main():

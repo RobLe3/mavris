@@ -42,11 +42,18 @@ zero approved REVIEW and zero activated**. A repository does not establish
 revision identity. Isolated matcher controls exercised all 23 cases with
 synthetic records and one unrelated digest, not a production import.
 
-Discovery follow-up: app/discovery.py can discard source/config-only
-directories without an index or recognized weight. Generic archives,
-extensionless executables and arbitrary binary sidecars can also escape
-grouping. Add scoped tests before claiming these detections end to end.
-Do not classify every .bin or tokenizer-only directory as a model threat.
+In dev4, T144–146 retain a weightless custom-loader example, exclude
+ordinary configuration and tokenizer-only controls, and fingerprint adjacent
+source, generic binary, archive and ELF-marker fixtures. A separate synthetic
+whole-file indicator produced BLOCK **with** incomplete format coverage.
+The marker alone did not block. These tests cover scoped layouts, not
+arbitrary disguised files, nested archives or every source-only repository.
+See [discovery limits](../../README.md#packages-without-weights-11-development-only).
+
+The candidate test now checks the legacy import function in an in-memory
+SQLite database only. Two identical test imports produced one row. A wrong
+digest was rejected with the same prior data intact. The test-generated pin
+checks plumbing, not authenticity. No production state is read or updated.
 
 ## External rule assessment
 

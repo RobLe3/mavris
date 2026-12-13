@@ -16,9 +16,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev3"
+VERSION = "1.1.0.dev4"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "10e41cd2524eb396d211b4751d470ca44713071cfb86f22a0deeebe15b56aeb6"
+DIGEST = "4d377ba68c6a62c01db28e694a61711a7dfd63c4a4308b35852e5ceff27b5eb9"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",

@@ -83,6 +83,47 @@ class TestAudit(unittest.TestCase):
         self.codes = {x["id"][6:] for x in self.m["findings"]}
         return self.m["decision"]
 
+    def test144_loader_without_weights(self):
+        self.put(
+            "config.json", b'{"auto_map":{"AutoModel":"modeling_demo.Demo"}}', True
+        )
+        self.put("modeling_demo.py", b"# inert source", True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertTrue({"COD-001", "COD-003"} <= self.codes)
+        self.assertEqual(len(self.m["artifacts"]), 2)
+        self.assertEqual(self.m["inventory_class"], "UNRESOLVED")
+
+    def test145_ordinary_unweighted_directories(self):
+        self.put("config.json", b'{"theme":"blue"}')
+        self.put("utility.py", b"# inert")
+        self.put("syscore.bin", b"data")
+        self.put("tokenizer/tokenizer_config.json", b'{"tokenizer_class":"Example"}')
+        self.assertFalse(D.discover(self.args, self.c, self.b)[0])
+
+    def test146_binary_package_members(self):
+        self.put(trust=True)
+        self.put("config.json", b"{}", True)
+        fixtures = {
+            "helper": b"\x7fELF inert",
+            "bundle.tgz": b"inert archive placeholder",
+            "syscore.bin": b"inert bytes",
+            "setup.sh": b"# inert",
+        }
+        for n, data in fixtures.items():
+            self.put(n, data, True)
+        self.put("notes", b"not a binary")
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(len(self.ms), 1)
+        hashes = {Path(a["path"]).name: a.get("sha256") for a in self.m["artifacts"]}
+        self.assertNotIn("notes", hashes)
+        for n, data in fixtures.items():
+            self.assertEqual(hashes[n], A.sha(data))
+        # A synthetic exact whole-file match must survive unsupported format.
+        self.activate(self.rule("artifact_sha256", A.sha(fixtures["helper"])))
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertIn("IOC-003", self.codes)
+        self.assertTrue(any(code.startswith("COV-") for code in self.codes))
+
     def test143_unverified_mount_never_enters_worker(self):
         self.put(trust=True)
         self.assertEqual(self.scan(), "PASS")

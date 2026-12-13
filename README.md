@@ -19,7 +19,7 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev3 experimental source**. The installed
+The checkout now contains **1.1.0.dev4 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
@@ -58,6 +58,20 @@ Start with `mavris --quick` for triage. It searches known application stores and
 The HTML report puts NOW first and shows the reason next to each package. A changed window, a small-file digest mismatch or a failed read stays urgent across repeat screens and forces a fresh attempt with `--new`, even if the filesystem metadata still matches. Other leads, such as a source file, may recur after review. Read the previous full decision separately.
 
 Use `mavris --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
+
+### Packages without weights (1.1 development only)
+
+In a snapshot, an explicit model directory or a configured root, discovery
+looks for literal custom loader keys in the first MiB of config.json and
+tokenizer_config.json. Elsewhere it requires a neighboring modeling_,
+configuration_ or tokenization_ Python module. Escaped keys, late keys and
+other layouts can be missed. The worker checks the configuration and local
+source as data. A loader reference without weights cannot earn PASS.
+
+In recognized package directories, full inspection also fingerprints
+adjacent common archives, generic .bin files and selected extensionless
+executable candidates. A header marker selects a file, not a verdict.
+Unknown formats stay incomplete; no archive contents are implied checked.
 
 ### Targeted sidecar inspection (1.1 development only)
 

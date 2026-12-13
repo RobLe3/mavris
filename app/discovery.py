@@ -232,13 +232,49 @@ def discover(args, config, base):
             or "snapshots" in d.parts
             or any(x.endswith(".index.json") for x in names)
         )
+        # Select candidates only. The restricted worker interprets JSON and
+        # decides whether these keys actually refer to custom code.
+        loader_candidate = False
+        if (
+            not only
+            and package_dir
+            and (
+                "snapshots" in d.parts
+                or any(d.is_relative_to(r) for r in required)
+                or any(
+                    n.startswith(("modeling_", "configuration_", "tokenization_"))
+                    and n.endswith(".py")
+                    for n in names
+                )
+            )
+        ):
+            for name in ("config.json", "tokenizer_config.json"):
+                cfg = d / name
+                if name not in names or not local(cfg):
+                    continue
+                try:
+                    prefix = small(target(cfg))
+                except (OSError, RuntimeError, StopIteration):
+                    errors.append(str(cfg) + " loader check unavailable")
+                    continue
+                if re.search(
+                    rb'"(?:auto_map|model_file|custom_pipelines|_auto_class)"\s*:',
+                    prefix,
+                ):
+                    loader_candidate = True
+                    break
+        inspect_helpers = loader_candidate or (
+            package_dir and any(x.endswith((".gguf", ".safetensors")) for x in names)
+        )
         files = []
         extras = []
         indices = []
         for n in names:
             ext = n.rpartition(".")[-1].lower() if "." in n else ""
+            archive = ext in ("zip", "tgz", "tar", "gz", "xz", "bz2", "7z")
             if (
                 ext
+                and not (archive and package_dir)
                 and ext not in WEIGHTS
                 and ext not in CODE
                 and ext
@@ -343,6 +379,9 @@ def discover(args, config, base):
             ):
                 pending.append(p)
                 continue
+            if archive and package_dir and p != only:
+                extras.append((p, "unknown"))
+                continue
             if (
                 ext in CODE
                 or ext
@@ -396,6 +435,7 @@ def discover(args, config, base):
                     ext
                     or not (
                         only
+                        or inspect_helpers
                         or any(
                             x.lower()
                             in ("models", "model", "mlx", "llama.cpp", "weights")
@@ -416,6 +456,24 @@ def discover(args, config, base):
                 fmt = identify(real, p, p == only or partial)
                 if fmt:
                     files.append((p, real, fmt))
+                elif package_dir and (
+                    ext == "bin"
+                    or (
+                        not ext
+                        and small(real, 4).startswith(
+                            (
+                                b"\x7fELF",
+                                b"MZ",
+                                b"\xcf\xfa\xed\xfe",
+                                b"\xfe\xed\xfa\xcf",
+                                b"\xce\xfa\xed\xfe",
+                                b"\xfe\xed\xfa\xce",
+                            )
+                        )
+                    )
+                ):
+                    # Membership, not executable identification or a verdict.
+                    extras.append((p, "unknown"))
             except (OSError, RuntimeError, StopIteration):
                 if ext in WEIGHTS or p == only or partial:
                     files.append((p, p, "unknown"))
@@ -436,7 +494,7 @@ def discover(args, config, base):
         indexed = not only and any(
             n.endswith((".safetensors.index.json", ".bin.index.json")) for n in indices
         )
-        if not files and not indexed:
+        if not files and not indexed and not loader_candidate:
             return
         td = d / "additional_chat_templates"
         inaccessible_templates = False
@@ -493,6 +551,8 @@ def discover(args, config, base):
                 continue
             keys.add(key)
             add(key, p, q, fmt)
+        if loader_candidate and not keys:
+            keys.add(d)
         for key in keys:
             if inaccessible_templates:
                 add(key, td, td, "unknown")
