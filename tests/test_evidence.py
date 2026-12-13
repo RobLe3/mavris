@@ -11,6 +11,46 @@ from evidence_check import Discrepancy, reconcile
 
 
 class HostIdentity(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "requires Linux libseccomp")
+    def test_linux_worker_rule_resolution(self):
+        """Check vocabulary only. Do not load a foreign ABI filter."""
+        import ctypes as c
+        from unittest.mock import Mock
+        import linux_guard
+
+        lib = c.CDLL("libseccomp.so.2")
+        architecture = lib.seccomp_arch_resolve_name
+        architecture.argtypes = [c.c_char_p]
+        architecture.restype = c.c_uint32
+        resolve = lib.seccomp_syscall_resolve_name_arch
+        resolve.argtypes = [c.c_uint32, c.c_char_p]
+        resolve.restype = c.c_int
+        for machine, expected in (("aarch64", 41), ("x86_64", 49)):
+            with (
+                self.subTest(machine=machine),
+                patch.object(linux_guard.platform, "machine", return_value=machine),
+            ):
+                arch = architecture(machine.encode("ascii"))
+                self.assertNotEqual(arch, 0)
+                api = Mock()
+                api.seccomp_rule_add.return_value = api.seccomp_load.return_value = 0
+                api.seccomp_syscall_resolve_name.side_effect = lambda name: resolve(
+                    arch, name
+                )
+                linux_guard.filter_syscalls(api)
+                calls = api.seccomp_rule_add.call_args_list
+                self.assertEqual(len(calls), expected)
+                self.assertEqual(len({call.args[2] for call in calls}), expected)
+                for call in calls:
+                    self.assertEqual(call.args[1], linux_guard.DENY)
+                    self.assertGreaterEqual(call.args[2], 0)
+                api.seccomp_load.assert_called_once()
+                api.seccomp_syscall_resolve_name.side_effect = lambda name: -1
+                api.seccomp_load.reset_mock()
+                with self.assertRaisesRegex(OSError, "rule unavailable"):
+                    linux_guard.filter_syscalls(api)
+                api.seccomp_load.assert_not_called()
+
     def test_normalize_without_claiming_support(self):
         for kernel, family in (
             ("darwin", "macos"),
