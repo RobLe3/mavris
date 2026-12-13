@@ -118,6 +118,125 @@ class RuleTests(unittest.TestCase):
                         check(write(**bad))
                 launch.assert_not_called()
 
+    def test_scoped_yara_registry(self):
+        import sqlite3
+        import tempfile
+
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        import test_signature_pack as fixtures
+        import registry as R
+        import reassess as replay
+        from contextlib import closing
+
+        f = fixtures.PackTests()
+        f.setUp()
+        scope = ("lab", "test")
+        credit = dict(
+            region="source",
+            author="Fixture",
+            modified=False,
+            source="https://example.invalid/rule.yar",
+            revision="a" * 40,
+            license="LicenseRef-Fixture",
+        )
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            path = base / "review"
+            path.mkdir()
+            db = base / "test.sqlite3"
+
+            def write(version=1, previous=None):
+                m = json.loads(f.pack()["manifest.json"])
+                m.update(
+                    **credit,
+                    schema=2,
+                    version=version,
+                    previous=previous,
+                    contents={"rule.yar": dict(size=len(RULE), sha256=sha(RULE))},
+                )
+                raw = json.dumps(m).encode()
+                (path / "manifest.json").write_bytes(raw)
+                (path / "manifest.sig").write_bytes(f.signer.sign(raw))
+                (path / "rule.yar").write_bytes(RULE)
+                return sha(raw)
+
+            digest = write()
+
+            def stage(pin, metadata=credit, negative=NO):
+                return store.stage_yara(
+                    *scope,
+                    path,
+                    reviewed_manifest=pin,
+                    credit=metadata,
+                    positive=YES,
+                    negative=negative,
+                )
+
+            def scan(region="source"):
+                return store.inspect_yara(
+                    *scope, 1, digest, region=region, data=YES, size=len(YES)
+                )
+
+            with closing(sqlite3.connect(db)) as conn:
+                store = R.PackRegistry(conn, Y.A.APP, lambda: f.now)
+                store.pin(*scope, f.key)
+                with self.assertRaises(ValueError):
+                    store.stage(*scope, Y.read_pack(path))
+                with self.assertRaises(ValueError):
+                    stage(digest, dict(credit, license="MIT"))
+                with self.assertRaises(ValueError):
+                    stage(digest, negative=YES + b" more")
+                self.assertEqual(stage(digest)["status"], "PENDING_REVIEW")
+                for state in ("VALIDATED", "APPROVED", "ACTIVE"):
+                    with self.assertRaises(ValueError):
+                        scan()
+                    store.transition(*scope, 1, digest, state, "fixture review")
+                with self.assertRaises(ValueError):
+                    store.stage(*scope, f.pack(version=2, previous=digest))
+                with self.assertRaises(ValueError):
+                    stage(write(2, digest), negative=YES + b" more")
+                self.assertEqual(
+                    conn.execute(
+                        "SELECT COUNT(*) FROM pack_events WHERE event='REJECTED'"
+                    ).fetchone()[0],
+                    5,
+                )
+                path.rename(base / "removed")
+            with closing(sqlite3.connect(db)) as conn:
+                store = R.PackRegistry(conn, Y.A.APP, lambda: f.now)
+                snap = store.snapshot()
+                self.assertFalse(snap["releases"])
+                self.assertEqual(snap["yara"][0]["manifest_sha256"], digest)
+                (gap,) = replay.reassess(conn, dict(releases=[], gaps=[]), snap)
+                self.assertEqual(gap["status"], "INSUFFICIENT_EVIDENCE")
+                self.assertEqual(gap["recheck"], "TARGETED")
+                self.assertEqual(scan()["disposition"], "REVIEW")
+                with self.assertRaises(ValueError):
+                    scan("configuration")
+                self.assertEqual(
+                    store.history_report(*scope, 1)["yara_controls"]["positive"],
+                    sha(YES),
+                )
+                real = Y.review
+
+                def withdraw(*a, **kw):
+                    result = real(*a, **kw)
+                    store.transition(*scope, 1, digest, "REVOKED", "owner withdrawal")
+                    return result
+
+                with patch.object(Y, "review", withdraw), self.assertRaises(ValueError):
+                    scan()
+                self.assertTrue(store.snapshot()["gaps"])
+                with self.assertRaises(ValueError):
+                    scan()
+                self.assertEqual(
+                    store.history_report(*scope, 1)["last_recorded_state"], "REVOKED"
+                )
+                with conn:
+                    conn.execute("UPDATE pack_yara SET positive=?", (NO,))
+                with self.assertRaises(ValueError):
+                    store.history_report(*scope, 1)
+
     def test_strict_profile(self):
         self.assertEqual(Y.profile(RULE, sha(RULE))[1], "MAVRIS_Fixture")
         with self.assertRaises(ValueError):

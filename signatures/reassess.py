@@ -200,6 +200,29 @@ def reassess(db, before, after, configs=()):
     """Yield a local impact stream. Caller supplies trusted snapshots and SQLite."""
     changes = list(delta(before, after))
     runtime = declarations(configs)
+    # No historical JSON digest establishes whether a new literal rule hit.
+    for source, other, action in (
+        (before, after, "withdraw"),
+        (after, before, "evaluate"),
+    ):
+        retained = {r["manifest_sha256"] for r in other.get("yara", [])}
+        for rule in source.get("yara", []):
+            if rule["manifest_sha256"] not in retained:
+                yield dict(
+                    status="INSUFFICIENT_EVIDENCE",
+                    property="yara",
+                    action=action,
+                    publisher=rule["publisher"],
+                    pack=rule["pack"],
+                    version=rule["version"],
+                    manifest=rule["manifest_sha256"],
+                    region=rule["region"],
+                    rule=rule["rule"],
+                    recheck="TARGETED"
+                    if action == "evaluate"
+                    else "RECONCILE_PRIOR_FINDINGS",
+                    verification="CURRENT_VERIFICATION_REQUIRED",
+                )
     for gap in after["gaps"]:
         yield dict(status="INSUFFICIENT_EVIDENCE", gap=gap)
     if not changes:

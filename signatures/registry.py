@@ -10,6 +10,8 @@ from indicators import require, matches
 
 # Same connection as the audit registry; no default path, network or key discovery.
 TABLES = (
+    """CREATE TABLE IF NOT EXISTS pack_yara(
+        digest TEXT PRIMARY KEY,positive BLOB NOT NULL,negative BLOB NOT NULL,receipt TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS pack_receipts(
         event_id INTEGER PRIMARY KEY, public_key BLOB NOT NULL, app_version TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS pack_keys(
@@ -35,6 +37,43 @@ def sha(data):
 
 def veto_key(rule):
     return "RULE_REVOKED:" + rule["type"] + ":" + sha(rule["value"].encode("ascii"))
+
+
+def members(manifest, signature, content):
+    field = "rule.yar" if json.loads(manifest)["schema"] == 2 else "indicators.json"
+    return {"manifest.json": manifest, "manifest.sig": signature, field: content}
+
+
+def authenticate(files, **kwargs):
+    if "rule.yar" in files:
+        import yara_review as Y
+
+        return Y.verify(files, **kwargs)
+    return V.verify(files, **kwargs)
+
+
+def decoded(manifest, content):
+    m = json.loads(manifest)
+    if m["schema"] == 1:
+        return V.indicators.validate(
+            content, m["contents"]["indicators.json"]["sha256"]
+        )
+    import yara_review as Y
+
+    checksum = m["contents"]["rule.yar"]["sha256"]
+    _, name = Y.profile(content, checksum)
+    return dict(
+        version=m["version"],
+        indicators=[
+            dict(
+                id=name,
+                type="yara",
+                value=checksum,
+                format=m["region"],
+                confidence="MEDIUM",
+            )
+        ],
+    )
 
 
 class PackRegistry:
@@ -139,7 +178,7 @@ class PackRegistry:
         return tuple(row) if row else None
 
     def verify(self, scope, files, prior):
-        return V.verify(
+        return authenticate(
             files,
             publisher=scope[0],
             pack=scope[1],
@@ -149,25 +188,138 @@ class PackRegistry:
             previous=prior,
         )
 
+    def stage_yara(
+        self, publisher, pack, path, *, reviewed_manifest, credit, positive, negative
+    ):
+        """Review signed source with local controls. Staging never authorizes use."""
+        import yara_review as Y
+
+        scope = publisher, pack
+        with self.record_rejection(scope, "YARA review or intake failed"):
+            files = Y.read_pack(path)
+            require(
+                sha(files["manifest.json"]) == reviewed_manifest, "unreviewed manifest"
+            )
+            with self.transaction():
+                prior = self.prior(scope, 2**63 - 1)
+                receipt = self.verify(scope, files, prior)
+            expected = {k: receipt[k] for k in Y.CREDIT}
+            require(
+                credit == expected and type(credit["modified"]) is bool,
+                "source review mismatch",
+            )
+            # No DB write lock while the sandbox and worker are running.
+            check = Y.review(
+                files["rule.yar"],
+                receipt["rule_sha256"],
+                positive,
+                negative,
+                region=receipt["region"],
+                data=positive,
+                size=len(positive),
+            )
+            require(
+                check["coverage"] == "FULL_MEMBER" and check["disposition"] == "REVIEW",
+                "YARA controls failed",
+            )
+            tested = dict(
+                manifest=reviewed_manifest,
+                positive=sha(positive),
+                negative=sha(negative),
+                metrics=check["metrics"],
+                provider=check["isolation"]["provider"],
+            )
+            # _stage rechecks current key, predecessor and expiry under the lock.
+            return self._stage(
+                scope, files, (positive, negative, json.dumps(tested, sort_keys=True))
+            )
+
+    def inspect_yara(self, publisher, pack, version, digest, *, region, data, size):
+        """Only for an exact, currently active schema-2 release."""
+        import yara_review as Y
+
+        scope = publisher, pack
+        with self.transaction():
+            receipt, state, content = self.checked(scope, version, digest)
+            require(
+                state == "ACTIVE"
+                and receipt.get("region") == region
+                and self._effective(scope, content["indicators"]),
+                "inactive or out-of-scope YARA rule",
+            )
+            source = self.db.execute(
+                "SELECT content FROM pack_releases WHERE digest=?", (digest,)
+            ).fetchone()[0]
+            positive, negative, _ = self.controls(digest)
+        result = Y.review(
+            source,
+            receipt["rule_sha256"],
+            positive,
+            negative,
+            region=region,
+            data=data,
+            size=size,
+        )
+        with self.transaction():
+            _, state, content = self.checked(scope, version, digest)
+            require(
+                state == "ACTIVE" and self._effective(scope, content["indicators"]),
+                "YARA release changed during inspection",
+            )
+        return dict(result, receipt=dict(receipt, status="ACTIVE"))
+
+    def controls(self, digest):
+        row = self.db.execute(
+            "SELECT positive,negative,receipt FROM pack_yara WHERE digest=?", (digest,)
+        ).fetchone()
+        require(row is not None, "missing YARA controls")
+        positive, negative, raw = row
+        tested = json.loads(raw)
+        require(
+            tested["manifest"] == digest
+            and tested["positive"] == sha(positive)
+            and tested["negative"] == sha(negative),
+            "invalid YARA controls",
+        )
+        return positive, negative, tested
+
     def stage(self, publisher, pack, files):
         scope = publisher, pack
-        try:
+        with self.record_rejection(scope, "unverified release or history"):
             return self._stage(scope, dict(files))
-        except V.RuleError:
+
+    @contextmanager
+    def record_rejection(self, scope, note):
+        try:
+            yield
+        except (ValueError, OSError):
             if all(type(s) is str and re.fullmatch(V.ID, s) for s in scope):
                 with self.transaction():
-                    self.event(
-                        scope, None, None, "REJECTED", "unverified release or history"
-                    )
+                    self.event(scope, None, None, "REJECTED", note)
             raise
 
-    def _stage(self, scope, files):
+    def _stage(self, scope, files, controls=None):
+        require(
+            ("rule.yar" in files) == (controls is not None),
+            "use the reviewed YARA staging path",
+        )
         with self.transaction():
             previous = self.db.execute(
                 "SELECT version,digest FROM pack_releases WHERE publisher=? AND pack=? ORDER BY version DESC LIMIT 1",
                 scope,
             ).fetchone()
             release = self.verify(scope, files, previous)
+            if previous:
+                prior = self.db.execute(
+                    "SELECT manifest FROM pack_releases WHERE publisher=? AND pack=? AND version=?",
+                    (*scope, previous[0]),
+                ).fetchone()[0]
+                require(
+                    sha(prior) == previous[1]
+                    and json.loads(prior)["schema"]
+                    == json.loads(files["manifest.json"])["schema"],
+                    "scope schema mismatch",
+                )
             identity = (*scope, release["version"], release["manifest_sha256"])
             self.db.execute(
                 "INSERT INTO pack_releases VALUES(?,?,?,?,?,?,?,?)",
@@ -175,7 +327,7 @@ class PackRegistry:
                     *identity,
                     files["manifest.json"],
                     files["manifest.sig"],
-                    files["indicators.json"],
+                    files["rule.yar" if controls else "indicators.json"],
                     "PENDING_REVIEW",
                 ),
             )
@@ -186,6 +338,10 @@ class PackRegistry:
                 "INSERT INTO pack_receipts VALUES(?,?,?)",
                 (intake, self.key(scope), self.app_version),
             )
+            if controls:
+                self.db.execute(
+                    "INSERT INTO pack_yara VALUES(?,?,?,?)", (identity[-1], *controls)
+                )
             return release
 
     def _change(self, scope, version, digest, state, note):
@@ -201,20 +357,17 @@ class PackRegistry:
                 if active:
                     try:
                         require(sha(active[3]) == active[1])
-                        member = json.loads(active[3])["contents"]["indicators.json"]
-                        old = V.indicators.validate(active[2], member["sha256"])[
-                            "indicators"
-                        ]
+                        old = decoded(active[3], active[2])["indicators"]
                     except (ValueError, TypeError, KeyError, RecursionError):
                         # Broken prior evidence must not prevent a withdrawal.
                         uncertain = True
                 new = []
                 if state == "ACTIVE":
-                    new = json.loads(
-                        self.db.execute(
-                            "SELECT content FROM pack_releases WHERE publisher=? AND pack=? AND version=?",
+                    new = decoded(
+                        *self.db.execute(
+                            "SELECT manifest,content FROM pack_releases WHERE publisher=? AND pack=? AND version=?",
                             (*scope, version),
-                        ).fetchone()[0]
+                        ).fetchone()
                     )["indicators"]
                 impact = changes(self._effective(scope, old), new)
                 impact["prior_unverified"] = uncertain
@@ -251,11 +404,11 @@ class PackRegistry:
         self._history(scope, version)
         release = self.verify(
             scope,
-            dict(zip(("manifest.json", "manifest.sig", "indicators.json"), raw[:3])),
+            members(*raw[:3]),
             self.prior(scope, version),
         )
         require(release["version"] == version, "stored version mismatch")
-        return release, raw[3], json.loads(raw[2])
+        return release, raw[3], decoded(raw[0], raw[2])
 
     def _effective(self, scope, rules):
         # The local veto follows an exact predicate, even if a later signed
@@ -378,12 +531,8 @@ class PackRegistry:
             (*scope, seq),
         ).fetchone()
         require(pin and pin[0] == sha(key), "historical trust mismatch")
-        result = V.verify(
-            {
-                "manifest.json": manifest,
-                "manifest.sig": signature,
-                "indicators.json": content,
-            },
+        result = authenticate(
+            members(manifest, signature, content),
             publisher=publisher,
             pack=pack,
             public_key=key,
@@ -392,7 +541,7 @@ class PackRegistry:
             previous=self.prior(scope, version),
         )
         require(result["version"] == version, "historical version mismatch")
-        rules = json.loads(content)["indicators"]
+        rules = decoded(manifest, content)["indicators"]
         grouped = {}
         for rule in rules:
             grouped.setdefault(veto_key(rule), []).append(rule["id"])
@@ -417,6 +566,7 @@ class PackRegistry:
             )
             withdrawals.append(dict(seq=i, stamp=t, removed=grouped.pop(key), note=n))
         return dict(
+            yara_controls=self.controls(digest)[2] if "rule_sha256" in result else None,
             withdrawals=withdrawals,
             scope="HISTORICAL_ONLY",
             app_version=app,
@@ -457,6 +607,11 @@ class PackRegistry:
                                 )
                             )
                         if not effective:
+                            continue
+                        if "rule_sha256" in release:
+                            result.setdefault("yara", []).append(
+                                dict(release, status="ACTIVE")
+                            )
                             continue
                         content["indicators"] = effective
                         release["effective_indicators"] = len(effective)

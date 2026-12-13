@@ -192,29 +192,62 @@ def review_directory(
     timeout=10,
 ):
     """Authenticate schema 2 for testing only. Never hand a rule to the JSON registry."""
-    import verify as V
-
-    limits = {"manifest.json": 16384, "manifest.sig": 64, "rule.yar": 8192}
-    files = V._read_pack(path, limits)
+    files = read_pack(path)
     require(
         hashlib.sha256(files["manifest.json"]).hexdigest() == reviewed_manifest,
         "manifest does not match local review pin",
     )
+    receipt = verify(
+        files,
+        publisher=publisher,
+        pack=pack,
+        public_key=public_key,
+        current_version=A.APP,
+        now=now,
+        previous=previous,
+    )
+    require(receipt["region"] == region, "region mismatch")
+    result = review(
+        files["rule.yar"],
+        receipt["rule_sha256"],
+        positive,
+        negative,
+        region=region,
+        data=data,
+        size=size,
+        timeout=timeout,
+    )
+    return dict(result, receipt=receipt)
+
+
+LIMITS = {"manifest.json": 16384, "manifest.sig": 64, "rule.yar": 8192}
+CREDIT = ("author", "modified", "revision", "source", "region", "license")
+
+
+def read_pack(path):
+    import verify as V
+
+    return V._read_pack(path, LIMITS)
+
+
+def verify(files, *, publisher, pack, public_key, current_version, now, previous):
+    import verify as V
+
     m, receipt = V._envelope(
         files,
         publisher,
         pack,
         public_key,
-        A.APP,
+        current_version,
         now,
         previous,
         schema=2,
         fields=V.FIELDS | {"region", "source", "revision", "author", "modified"},
-        limits=limits,
+        limits=LIMITS,
         member="rule.yar",
     )
     require(
-        m["region"] == region
+        m["region"] in ("source", "configuration")
         and isinstance(m["source"], str)
         and re.fullmatch(
             r"https://[A-Za-z0-9.-]{1,128}/[A-Za-z0-9._~/#%:+-]{1,256}", m["source"]
@@ -228,20 +261,11 @@ def review_directory(
         and type(m["modified"]) is bool,
         "missing source record or wrong region",
     )
-    result = review(
-        files["rule.yar"],
-        m["contents"]["rule.yar"]["sha256"],
-        positive,
-        negative,
-        region=region,
-        data=data,
-        size=size,
-        timeout=timeout,
-    )
-    return dict(
-        result,
-        receipt=dict(
-            receipt,
-            **{k: m[k] for k in ("author", "modified", "revision", "source", "region")},
-        ),
-    )
+    checksum = m["contents"]["rule.yar"]["sha256"]
+    _, rule_id = profile(files["rule.yar"], checksum)
+    return {
+        **receipt,
+        **{k: m[k] for k in CREDIT},
+        "rule_sha256": checksum,
+        "rule": rule_id,
+    }
