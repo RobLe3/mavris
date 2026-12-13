@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev10 experimental source**. The installed
+The checkout now contains **1.1.0.dev11 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev10
+## Private installation · 1.1.0.dev11
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev10-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev11-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev10-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev11-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev10-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev11-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -286,14 +286,48 @@ not reads by separate parsers, discovery or the OS.
 
 Set roots to an array of absolute local paths. Home discovery is best effort;
 see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.
-The dev10 wheel includes an offline JSON pack verifier. Run
+The dev11 wheel includes an offline JSON pack verifier. Run
 `python -IB -m mavris.verify --help` with the locked environment’s Python.
 Verification does not import content, grant trust or change audit decisions.
-In dev10, if a test registry already contains explicitly approved, active
+In dev11, if a test registry already contains explicitly approved, active
 packs, the auditor verifies them before use. QUICK checks signed whole-file
 digests only when it reads the entire file. FULL and TARGETED check applicable
 JSON indicators and restricted YARA rules on complete sidecars in scope.
-No candidate pack, trust key or signed-pack activation command is bundled.
+No candidate pack or trust key is bundled. The experimental wheel provides
+`mavris signatures --help` for offline administration on a fresh isolated
+installation. Never use development packs with the rc15 registry.
+
+After `mavris --doctor`, use `mavris signatures list` for active receipts
+and gaps. `mavris signatures reassess` compares active rules with local
+history, not current files. Only use independently authenticated public
+keys. Never supply a private key. Pinning a scope with no active release
+adds a coverage gap. No command fetches a key or activates a staged pack
+automatically. Keep the reviewed directory and the independently approved
+manifest digest separate. For synthetic test content only:
+
+    mavris signatures pin PUBLISHER PACK PUBLIC_KEY_HEX
+    mavris signatures stage PUBLISHER PACK /absolute/path/to/pack
+    mavris signatures history PUBLISHER PACK VERSION
+
+Stop and review content, scope, controls, rights and provenance. The
+following commands record distinct owner decisions. They do not perform
+the human review. Bind each to the exact manifest SHA-256:
+
+    mavris signatures validate PUBLISHER PACK VERSION MANIFEST_SHA256
+    mavris signatures approve PUBLISHER PACK VERSION MANIFEST_SHA256
+    mavris signatures activate PUBLISHER PACK VERSION MANIFEST_SHA256
+
+Use `revoke PUBLISHER PACK VERSION MANIFEST_SHA256` under the same prefix
+to withdraw the release, or `withdraw` with the same arguments and an
+additional indicator ID to veto one predicate. Neither restores a previous
+version. Use `rotate PUBLISHER PACK NEW_PUBLIC_KEY_HEX OLD_KEY_SHA256` only
+after independent key verification. Rotation revokes outstanding content.
+For restricted YARA, `stage-yara PUBLISHER PACK DIRECTORY MANIFEST_SHA256
+CONTROLS` requires separate attribution and inert controls. See the
+[operator guide](signatures/README.md#offline-management) before use.
+The command returns 0 for administrative success, not model approval;
+invalid syntax returns 2, rejected operations 40. Recheck history after
+an interruption before repeating a transition.
 
 After an applicable signed JSON update, `--new` can compare new predicates
 against existing evidence. A complete non-match can retain an earlier
@@ -304,7 +338,7 @@ applicable sidecars when no previous YARA hit needs review. Use
 `--full` to rehash.
 Keep development registries separate from installed state.
 
-Development dev10 checks macOS ARM64 mount flags before accepting roots and
+Development dev11 checks macOS ARM64 mount flags before accepting roots and
 rejects indirect cache links. This snapshot cannot prevent a mount change
 during discovery or guarantee that filesystem metadata never triggers I/O.
 Missing or excluded explicit roots count as coverage errors even when another

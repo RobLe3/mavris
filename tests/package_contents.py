@@ -19,6 +19,7 @@ modules = {
     "indicators",
     "isolation",
     "linux_guard",
+    "packs",
     "targeted",
     "triage",
     "worker",

@@ -17,9 +17,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev10"
+VERSION = "1.1.0.dev11"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "e5d81950ff0458c95c746cf8e7e5694db9c7ca97829c908145bdf88b6fc5517a"
+DIGEST = "704f429f68170e1135ec0531f2791d606d1f6a97b366b47b9f3cc25c4e86f938"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",

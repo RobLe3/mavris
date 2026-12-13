@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev10"
+APP = "1.1.0.dev11"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -906,6 +906,9 @@ def cli():
     p = argparse.ArgumentParser(
         prog="mavris",
         allow_abbrev=False,
+        epilog="Installed wheels: mavris signatures --help for offline pack management."
+        if __package__
+        else None,
         description="MAVRIS · Model Artifact Verification, Risk and Integrity Scanner. Verify before you infer. Read-only static inspection. Recommendations only.",
     )
     modes = p.add_mutually_exclusive_group()
@@ -1645,6 +1648,7 @@ def check_package():
             "worker",
             "verify",
             "registry",
+            "packs",
             "reassess",
             "yara_review",
         )
@@ -1700,6 +1704,11 @@ def check_package():
 def main():
     global BASE
     os.umask(0o077)
+    if __package__ and sys.argv[1:2] == ["signatures"]:
+        from . import packs
+
+        print(json.dumps(packs.main(sys.argv[2:]), ensure_ascii=True, sort_keys=True))
+        return 0
     args = cli()
     try:
         info = host.environment()
