@@ -1,6 +1,8 @@
 """Offline release evidence controls. Run with the locked development venv."""
 
 from pathlib import Path
+import base64
+import hashlib
 import sys
 import tempfile
 import unittest
@@ -11,7 +13,87 @@ import release_evidence as release
 import native_links
 
 
+def record(archive, corrupt=False):
+    rows = []
+    for member in archive.namelist():
+        data = archive.read(member)
+        digest = (
+            base64.urlsafe_b64encode(hashlib.sha256(data).digest()).decode().rstrip("=")
+        )
+        rows.append(f"{member},sha256={digest},{len(data)}\n")
+    path = "toy-1.dist-info/RECORD"
+    if corrupt:
+        rows[0] = rows[0].replace("sha256=", "sha256=incorrect")
+    archive.writestr(path, "".join(rows) + path + ",,\n")
+
+
 class EvidenceTests(unittest.TestCase):
+    def test_portable_layout(self):
+        layout = {}
+        for path in ("toy/Café.py", "toy.data/scripts/mavris", "toy/regular.py"):
+            release.register(layout, release.destination(path))
+        for path in (
+            "toy.data/purelib/TOY/CAFE\u0301.PY",
+            "toy.data/scripts/MAVRIS.exe",
+            "toy/regular.py/nested",
+            "toy",
+            "toy.data/scripts/python",
+            "toy.data/headers/a.h",
+            "../file",
+            "a//b",
+            "/root",
+            "toy/COM1.txt",
+            "toy/trailing. ",
+            "x:stream",
+            "toy\\nested",
+            "sitecustomize.py",
+            "toy.data/platlib/fixture.pth",
+        ):
+            with self.subTest(path=path), self.assertRaises(RuntimeError):
+                release.register(layout.copy(), release.destination(path))
+
+    def test_record_and_command_ownership(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "toy-1-py3-none-any.whl"
+
+            def fixture(command="tool", extra=None, corrupt=False):
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr(
+                        "toy-1.dist-info/METADATA", "Name: toy\nVersion: 1\n"
+                    )
+                    archive.writestr(
+                        "toy-1.dist-info/entry_points.txt",
+                        f"[console_scripts]\n{command}=toy:main\n",
+                    )
+                    if extra:
+                        archive.writestr(extra, b"inert")
+                    record(archive, corrupt)
+
+            def inspect():
+                layout = {}
+                release.register(layout, "bin/model-audit")
+                release.wheel(
+                    path, release.digest(path), "test", Path(temp), layout=layout
+                )
+                return layout
+
+            fixture()
+            self.assertIn("command/tool", inspect())
+            fixture("Model-Audit")
+            with self.assertRaisesRegex(RuntimeError, "Colliding"):
+                inspect()
+            fixture(extra="mavris/injected.py")
+            with self.assertRaisesRegex(RuntimeError, "shadows"):
+                inspect()
+            fixture()
+            with zipfile.ZipFile(path, "a") as archive:
+                archive.writestr("unrecorded.py", b"inert")
+            with self.assertRaisesRegex(RuntimeError, "missing from RECORD"):
+                inspect()
+            fixture(corrupt=True)
+            with self.assertRaisesRegex(RuntimeError, "RECORD mismatch"):
+                inspect()
+
     def test_archive_import_repeats_are_not_deduplicated(self):
         names = b"fixture.pyd\n" * 2
         obj = (
@@ -126,6 +208,7 @@ class EvidenceTests(unittest.TestCase):
                     )
                     archive.writestr("toy-1.dist-info/WHEEL", f"Tag: {tag}\n")
                     archive.writestr("toy/example.LIB", b"inert")
+                    record(archive)
 
             def inspect(target):
                 return release.wheel(

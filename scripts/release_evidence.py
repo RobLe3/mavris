@@ -1,6 +1,12 @@
 """Private, offline evidence for reviewed wheel sets. Never import scanned packages."""
 
 import argparse
+import base64
+import configparser
+import csv
+import io
+import stat
+import unicodedata
 import email
 import gzip
 import tarfile
@@ -119,7 +125,125 @@ def declaration(meta):
         return None
 
 
-def wheel(path, expected, source, out, *, target=None, allowed=None):
+def destination(member):
+    """Conservative portable subset for the pinned wheels, not a general installer."""
+    parts = unicodedata.normalize("NFD", member).casefold().split("/")
+    for part in parts:
+        require(
+            part
+            and not part.endswith((".", " "))
+            and not re.search(r'[\\:*?"<>|\x00-\x1f]', part)
+            and not re.fullmatch(
+                r"con|prn|aux|nul|com[1-9¹²³]|lpt[1-9¹²³]", part.split(".")[0].rstrip()
+            ),
+            "Unsafe portable wheel path",
+        )
+    if parts[0].endswith(".data"):
+        require(
+            len(parts) >= 3 and parts[1] in ("scripts", "purelib", "platlib"),
+            "Unreviewed wheel scheme",
+        )
+        if parts[1] == "scripts":
+            require(len(parts) == 3, "Nested wheel script")
+            return "bin/" + parts[2]
+        parts = parts[2:]
+    require(
+        not parts[0].endswith(".pth")
+        and parts[0].split(".")[0] not in ("sitecustomize", "usercustomize"),
+        "Unreviewed Python startup hook",
+    )
+    return "site/" + "/".join(parts)
+
+
+def register(layout, key):
+    parts = key.split("/")
+    for i in range(1, len(parts)):
+        parent = "/".join(parts[:i])
+        require(
+            layout.setdefault(parent, "dir") == "dir", "Wheel file shadows directory"
+        )
+    require(key not in layout, "Colliding wheel destination: " + key)
+    if key.startswith("bin/"):
+        command = re.sub(r"\.(exe|com|bat|cmd)$", "", parts[-1])
+        require(
+            command
+            not in (
+                "python",
+                "python3",
+                "python3.12",
+                "pip",
+                "pip3",
+                "pip3.12",
+                "activate",
+                "activate.ps1",
+            )
+            and "command/" + command not in layout,
+            "Conflicting installed command",
+        )
+        layout["command/" + command] = "command"
+    layout[key] = "file"
+
+
+def verify_layout(archive, metadata, layout, application):
+    folder = metadata.filename.rsplit("/", 1)[0]
+    record = folder + "/RECORD"
+    files = {i.filename: i for i in archive.infolist() if not i.is_dir()}
+    require(
+        record in files and files[record].file_size <= 4 << 20,
+        "Missing or oversized RECORD",
+    )
+    rows = csv.reader(
+        io.StringIO(archive.read(record).decode("utf-8"), newline=""), strict=True
+    )
+    for row in rows:
+        require(
+            len(row) == 3 and row[0] in files, "Unexpected or repeated RECORD entry"
+        )
+        name, checksum, size = row
+        item = files.pop(name)
+        require(
+            stat.S_IFMT(item.external_attr >> 16) in (0, stat.S_IFREG),
+            "Nonregular wheel member",
+        )
+        key = destination(name)
+        if not application:
+            require(
+                key.split("/")[1].split(".")[0] != "mavris", "Dependency shadows MAVRIS"
+            )
+        register(layout, key)
+        if name == record:
+            require(not checksum and not size, "Unexpected RECORD self-reference")
+            continue
+        with archive.open(item) as f:
+            value = hashlib.file_digest(f, "sha256").digest()
+        require(
+            size == str(item.file_size)
+            and checksum
+            == "sha256=" + base64.urlsafe_b64encode(value).decode().rstrip("="),
+            "Wheel RECORD mismatch",
+        )
+        if name == folder + "/entry_points.txt":
+            require(item.file_size <= 65536, "Oversized command metadata")
+            entries = configparser.ConfigParser(interpolation=None)
+            entries.optionxform = str
+            entries.read_string(archive.read(item).decode())
+            for group in ("console_scripts", "gui_scripts"):
+                if group not in entries:
+                    continue
+                for cmd, entry in entries[group].items():
+                    require(re.fullmatch(r"[a-zA-Z0-9._+-]+", cmd), "Invalid command")
+                    if application:
+                        require(
+                            group == "console_scripts"
+                            and cmd in ("mavris", "model-audit")
+                            and entry == "mavris.audit:entry",
+                            "Unexpected MAVRIS entry point",
+                        )
+                    register(layout, destination("wheel.data/scripts/" + cmd))
+    require(not files, "Wheel member missing from RECORD")
+
+
+def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None):
     require(
         path.is_file() and not path.is_symlink() and digest(path) == expected,
         "Missing or unapproved wheel: " + path.name,
@@ -161,6 +285,13 @@ def wheel(path, expected, source, out, *, target=None, allowed=None):
                 HOSTS[target][3] in SpecifierSet(meta.get("Requires-Python", "")),
                 "Unsupported Python version: " + path.name,
             )
+        for item in infos:
+            require(item.orig_filename == item.filename, "Ambiguous ZIP path")
+            if item.is_dir():
+                destination(item.filename[:-1])
+        verify_layout(
+            archive, metadata, layout if layout is not None else {}, name == "mavris"
+        )
         native, notices = {}, {}
         for i in infos:
             if i.is_dir():
@@ -474,8 +605,18 @@ def generate(args, out):
     require(all(version(k) == v for k, v in TOOLS.items()), "Unexpected evidence tools")
     (out / "LICENSES").mkdir()
     dist = args.dist
+    app_layout = {}
     app = wheel(
-        dist / setup.WHEEL, setup.DIGEST, "https://github.com/RobLe3/mavris", out
+        dist / setup.WHEEL,
+        setup.DIGEST,
+        "https://github.com/RobLe3/mavris",
+        out,
+        layout=app_layout,
+    )
+    require(
+        {k for k in app_layout if k.startswith("command/")}
+        == {"command/mavris", "command/model-audit"},
+        "Unexpected application commands",
     )
     sdist = dist / f"mavris-{setup.VERSION}.tar.gz"
     require(digest(sdist) == SDIST_HASH, "Unexpected sdist")
@@ -511,6 +652,7 @@ def generate(args, out):
         allowed = target_tags(target)
         pinned = (ROOT / profile[0]).read_text().splitlines()
         rows = {}
+        layout = {} if system.startswith("build") else app_layout.copy()
         for pin, (filename, checksum, url) in zip(
             pinned, setup.pins(profile), strict=True
         ):
@@ -523,7 +665,9 @@ def generate(args, out):
                 None,
             )
             require(path is not None, "Missing wheel: " + filename)
-            row = wheel(path, checksum, url, out, target=target, allowed=allowed)
+            row = wheel(
+                path, checksum, url, out, target=target, allowed=allowed, layout=layout
+            )
             package, ver = pin.split()[0].split("==")
             require(
                 (canonicalize_name(package), ver) == (row["name"], row["version"]),
@@ -531,6 +675,14 @@ def generate(args, out):
             )
             require(row["name"] not in rows, "Duplicate package")
             rows[row["name"]] = row
+        print(
+            system,
+            "layout:",
+            list(layout.values()).count("file"),
+            "destinations;",
+            list(layout.values()).count("command"),
+            "commands",
+        )
         if system in CANDIDATES:
             # Check the app's dependency constraints but do not describe the
             # application as installed, or produce an installer for this target.
