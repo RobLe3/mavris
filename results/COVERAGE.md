@@ -17,7 +17,7 @@ not waived merely because the implementation calls them incomplete.
 | Incidents | Scoped native log leads and per-finding trace linkage with denial, session, source and ordering controls. | No historical investigation on this workstation. Some native stores need explicit exports. Authorization, causality and past permissions remain unresolved. |
 | Security, resource limits and evidence | Lock, interrupted run reuse, sandbox controls, SQLite history, terminal/JSON/HTML reports, metadata-only reuse marked. | A child process is not a complete isolation boundary. Scanner read scope, memory enforcement, discovery cost and unusual metadata still need review. |
 | Thorough versus quick | Separate modes, escalation, cache invalidation and blind-spot tests. | No rapid scan can establish full integrity. |
-| Final acceptance | All original scenarios executed, targeted integration reruns recorded. | A current full inventory-wide reassessment and closure of remaining mandatory implementation gaps are outstanding. |
+| Final acceptance | All original scenarios executed; rc7 full reassessment and evidence reconciliation completed. | Mandatory implementation gaps remain. Later source changes require separate verification. |
 
 The initial full run used an earlier release. Read corrections and later targeted
 rechecks in chronological order. A clean retest of one format cannot be applied

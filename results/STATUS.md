@@ -158,3 +158,50 @@ was rejected as ineligible. This compares the recorded decisions, coverage,
 fingerprint extents, registry rows and report contents. It does not open model
 files, independently verify hashes, attest to detector accuracy, or remove
 the known limitations of those historical assessments.
+
+## rc7 · completed broad offline audit, 13 December 2026
+
+Scanner source: 839a7674077a0aa1684477af7c4fd0d99ef5ed96. The recorded
+application digest matched the checkout. macOS 27.2.1 arm64, Python 3.12.8,
+GGUF Radar 0.2.0, ModelAudit 0.3.0, Safetensors 0.8.0, gguf 0.19.0, NumPy
+2.5.5, ONNX 1.23.2, yara-python 4.5.4. No registry network checks,
+inference or historical investigation. The sandbox controls described above
+test specific restrictions, not read isolation or complete containment.
+
+The full run visited 1,583,368 directories, recorded 9,888 exclusions, resolved
+7/7 LM Studio inventory entries and recorded no discovery errors. These are
+candidates, not a census of installed runnable models. 148/148 groups received
+fresh attempts: 422 artifact associations, 411 worker fingerprints, 254,740,584,394
+bytes hashed in 4,257.62 s including discovery. This is not total I/O. Peak memory
+and storage-specific timings were not measured. The earlier and current broad
+runs differ in inventory and code; do not infer a matched speedup.
+
+| Primary decision | Groups | With coverage gaps |
+| --- | ---: | ---: |
+| BLOCK | 6 | 6 |
+| INCOMPLETE | 122 | 122 |
+| REVIEW | 20 | 0 |
+| PASS | 0 | 0 |
+
+Exit 20. The legacy summary counts 128 groups with gaps, including six blocks.
+All six blocks were incomplete downloads with out-of-bounds tensor spans. No
+PAY, IOC, WGT or INT findings were recorded. Four groups had 11 Radar template
+warnings (seven hardcoded URLs and four syntax anomalies); two had source
+or custom loader findings. These are not evidence of execution. All groups
+lacked independent digests. The 20 REVIEW groups had only provenance findings.
+
+Of 422 paths also present in the first broad run, all 419 with usable hashes on
+both sides matched. Two formerly unhashed ONNX files acquired fingerprints;
+one artifact remained inaccessible. Acquiring a first fingerprint is not a
+content change, despite the old report's changed_paths field. All 40 ONNX
+files used file-backed structural inspection, not full numerical validation.
+57 groups had inconclusive ModelAudit results. Of 24 GGUF files, 16 were
+metadata-only, seven returned Radar CLEAN, and one used an unsupported tensor
+layout. A bounded recheck found type ID 36 in 210 of its 333 tensors. The
+pinned size table has no entry for that ID. Do not assign a guessed block size.
+Other overlapping limitations included four missing index targets, unresolved
+template selection, packed layouts, and a NumPy archive exceeding budget.
+
+Full-run reconciliation passed for the registry, restricted reports, decisions
+and exit code. This is evidence for an experimental macOS baseline, not a release
+qualification or a finding that the models are safe.
