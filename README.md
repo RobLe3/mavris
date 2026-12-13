@@ -1,9 +1,19 @@
-# model-audit · LMSCA 1.0.0-rc1
+# model-audit · LMSCA 1.0.0-rc2
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
 A trusted digest confirms byte identity with that release, not training safety or
 equivalence between a quantization and its base model.
+
+## Choose the inspection depth
+
+Start with `model-audit --quick` for triage. It searches known application stores and configured roots, not all of home. For a single package use `model-audit --quick --model "/path/to/package"`. The fast path reads the first and last 64 KiB of a weight file; for text the prefix expands to 512 KiB. It checks simple file and executable signatures, selected instruction patterns, known full-file digests only when every byte fits, and compares metadata and window hashes when available. It cannot see interior changes outside those windows or replace structural analysis. Sampled fingerprints are not trusted reference hashes.
+
+* **NOW**: prioritize full inspection of a changed window, suspicious pattern, source, unsafe format, inaccessible artifact, or previously blocked package. A lead is not a diagnosis.
+* **BEFORE_USE**: new or changed package without a signature alert. Run a full audit before first use or reuse after changes.
+* **NO_NEW_SIGNAL**: no new quick lead. Prior restrictions remain, including unresolved coverage. Never use this as permission to connect tools.
+
+Use `model-audit --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
 
 ## Run
 

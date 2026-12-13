@@ -1,3 +1,8 @@
+test34_lfs_only (__main__.RegistryTests.test34_lfs_only) ... ok
+test35_refuse_arbitrary_endpoint (__main__.RegistryTests.test35_refuse_arbitrary_endpoint) ... ok
+test36_immutable_template (__main__.RegistryTests.test36_immutable_template) ... ok
+test37_no_redirect (__main__.RegistryTests.test37_no_redirect) ... ok
+test38_malformed_response (__main__.RegistryTests.test38_malformed_response) ... ok
 test01_valid_gguf (__main__.TestAudit.test01_valid_gguf) ... ok
 test02_valid_safetensors (__main__.TestAudit.test02_valid_safetensors) ... ok
 test03_truncated (__main__.TestAudit.test03_truncated) ... ok
@@ -31,8 +36,19 @@ test30_precedence (__main__.TestAudit.test30_precedence) ... ok
 test31_ollama (__main__.TestAudit.test31_ollama) ... ok
 test32_mlx (__main__.TestAudit.test32_mlx) ... ok
 test33_nan (__main__.TestAudit.test33_nan) ... ok
+test39_no_exist_marker (__main__.TestAudit.test39_no_exist_marker) ... ok
+test40_nested_shard (__main__.TestAudit.test40_nested_shard) ... ok
+test41_mixed_bits (__main__.TestAudit.test41_mixed_bits) ... ok
+test42_metadata_only (__main__.TestAudit.test42_metadata_only) ... ok
+test43_cross_scope_link (__main__.TestAudit.test43_cross_scope_link) ... ok
+test44_generic_bin (__main__.TestAudit.test44_generic_bin) ... ok
+test45_quick_is_not_approval (__main__.TestAudit.test45_quick_is_not_approval) ... ok
+test46_quick_signal (__main__.TestAudit.test46_quick_signal) ... ok
+test47_quick_sampling_blind_spot (__main__.TestAudit.test47_quick_sampling_blind_spot) ... ok
+test48_quick_preserves_block (__main__.TestAudit.test48_quick_preserves_block) ... ok
+test49_tokens_are_not_instructions (__main__.TestAudit.test49_tokens_are_not_instructions) ... ok
 
 ----------------------------------------------------------------------
-Ran 33 tests in 20.687s
+Ran 49 tests in 23.369s
 
 OK

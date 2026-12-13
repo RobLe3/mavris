@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular, H
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc1"
+APP = "1.0.0-rc2"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -742,6 +742,7 @@ def cli():
         "history": "list audit runs",
         "findings": "latest unresolved findings",
         "update-rules": "activate bundled verified indicators",
+        "quick": "sample signatures in known stores only; never approval",
         "doctor": "check dependencies and scanner sandbox",
         "inventory": "discover only; no security verdict",
         "new": "reuse unchanged complete metadata matches",
@@ -768,6 +769,8 @@ def cli():
         help="correlate suspicious findings with configured logs",
     )
     args = p.parse_args()
+    if args.quick and (args.online or args.investigate or args.all_local):
+        p.error("--quick is offline, scoped and not investigative")
     if args.model and (args.root or args.all_local):
         p.error("--model restricts scope; do not combine with extra roots")
     return args
@@ -800,6 +803,9 @@ def run(base, args, c, versions, rules, db):
         ).encode()
     )
     mode = "inventory" if args.inventory else "incremental" if args.new else "full"
+    quick = getattr(args, "quick", False)
+    if quick:
+        mode = "quick"
     stamp = now()
     rid = db.execute(
         "INSERT INTO runs(started,mode,status,context) VALUES(?,?,?,?)",
@@ -818,6 +824,8 @@ def run(base, args, c, versions, rules, db):
     report = dict(
         run=rid, started=stamp, mode=mode, models=[], summary=counts, **context
     )
+    if quick:
+        counts.update(screened_artifacts=0, sampled_bytes=0)
     cache = {}
     states = []
     for row in scope.get("lms", []):
@@ -834,7 +842,7 @@ def run(base, args, c, versions, rules, db):
             except OSError:
                 a["identity"] = None
         row = db.execute(
-            "SELECT policy,result,run FROM audits WHERE model=? AND json_extract(result,'$.decision')!='INVENTORY' ORDER BY run DESC LIMIT 1",
+            "SELECT policy,result,run FROM audits WHERE model=? AND run IN (SELECT id FROM runs WHERE mode IN ('full','incremental')) ORDER BY run DESC LIMIT 1",
             (key,),
         ).fetchone()
         old = json.loads(row[1]) if row else None
@@ -851,7 +859,26 @@ def run(base, args, c, versions, rules, db):
             }
 
         same = old and meta(files) == meta(old["artifacts"]) and row[0] == policy
-        if args.inventory:
+        if quick:
+            from triage import screen
+
+            qrow = db.execute(
+                "SELECT result FROM audits WHERE model=? AND run IN (SELECT id FROM runs WHERE mode='quick') ORDER BY run DESC LIMIT 1",
+                (key,),
+            ).fetchone()
+            m = screen(
+                key,
+                files,
+                old,
+                json.loads(qrow[0]) if qrow else None,
+                identity,
+                record,
+                counts,
+                rules,
+                c.get("references", {}),
+            )
+            say(m["priority"], "previous full:", m["previous_full_decision"])
+        elif args.inventory:
             m = dict(
                 model=key,
                 artifacts=files,
@@ -921,6 +948,10 @@ def run(base, args, c, versions, rules, db):
         (json.dumps(counts), rid),
     )
     db.commit()
+    if quick:
+        say(
+            "Triage only. NOW = investigate signals promptly; BEFORE_USE = full scan before use; NO_NEW_SIGNAL preserves prior restrictions. Run model-audit --full --model PATH"
+        )
     say(counts)
     return counts["exit"]
 
@@ -939,7 +970,7 @@ def main():
         return 0
     if args.findings:
         for key, data in db.execute(
-            "SELECT model,result FROM audits WHERE run IN (SELECT max(run) FROM audits WHERE json_extract(result,'$.decision')!='INVENTORY' GROUP BY model)"
+            "SELECT model,result FROM audits WHERE run IN (SELECT max(run) FROM audits WHERE run IN (SELECT id FROM runs WHERE mode IN ('full','incremental')) GROUP BY model)"
         ):
             for x in json.loads(data)["findings"]:
                 say(key, x["id"], x["explanation"])

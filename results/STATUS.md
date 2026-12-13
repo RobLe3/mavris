@@ -1,10 +1,49 @@
-# Verification status · release candidate
+# Verification · 13 December 2026
 
-The initial synthetic run exposed a duplicate logical package for a shared
-Hugging Face blob. After correction all 30 specified scenarios and three additional
-tests passed. See acceptance.txt. This is bounded evidence, not proof of containment.
-The workstation integration scan subsequently exposed false positives involving
-negative cache markers, vocabulary-only GGUF files, non-model ZIP archives with
-a .bin suffix, relative vision shard paths and mixed-bit layer overrides.
-Do not treat uncorrected candidate counts or structural verdicts as incident counts.
-No model execution or incident investigation is part of the default run.
+**Release candidate, not an approval gate.** The current build passed 49 synthetic
+tests including all 30 requested scenarios. See acceptance.txt. Registry responses
+were simulated, not queried with workstation identities. No inference was run.
+The macOS sandbox controls allowed reading an inert marker, denied creating a
+marker and denied an ephemeral loopback bind; both operations succeeded outside
+the sandbox. No outbound connection was attempted. This is not a containment proof.
+
+## First full scan (rc1)
+
+195 candidate groups; 463 unique worker fingerprints; 256,850,831,327 bytes hashed
+in 4,662.43 seconds. The scanner counted fixtures, partial downloads and some
+non-model files. The raw recommendations were 26 BLOCK, 151 INCOMPLETE, 18 REVIEW,
+zero PASS. All 26 blocked candidates also had gaps (177 total with gaps).
+One LM Studio virtual alias was unresolved. No campaign digest or YARA match,
+payload finding or direct injected-command rule hit was recorded. This does
+not exclude malware. No incident investigation or online verification was run.
+
+* Six incomplete downloads had declared regions beyond available bytes.
+* One empty negative cache marker group was misidentified. The revised discovery
+  excludes this cache in recognized repositories.
+* Sixteen vocabulary-only GGUF files triggered an incorrect alignment block.
+  A targeted rc2 rerun returned 16 incomplete and zero blocked: no weight tensors.
+* Three indexes referenced absent nested vision shards. Nested paths are not
+  inherently invalid. Coverage remains incomplete without those artifacts.
+* Four header-only rechecks of mixed quantization layouts using layer overrides
+  checked 2,634 affine pairs without the original mismatch flags. Three other
+  packages could not be rechecked because of the missing references. This was
+  not a repeat full scan.
+* Some scanner invocations returned incomplete, including on extensionless blobs
+  and archives. Generic ZIP files named .bin inflated the original count. The
+  revised filter has a regression test. Template URL/syntax and custom code
+  findings require review, not attribution. A process invocation in a benchmark
+  script is not evidence that the script ran.
+
+Independent local shasum comparisons matched 3 of 3 chosen artifacts (one GGUF,
+one Safetensors, one text). This checks fingerprinting, not publisher identity.
+The original report remains historical evidence and contains the misclassifications
+above. Do not treat its block count as compromised models.
+
+## Quick screening (rc2)
+
+The revised quick run matched all seven LM Studio entries; 56 groups, 276
+artifacts, 27,873,471 bytes sampled in 1.75 seconds. 17 NOW and 39 NO_NEW_SIGNAL.
+Quick never approves. Two initial phrase matches came from adjacent vocabulary
+entries rather than instructions. The revised filter and regression test distinguish
+those. Different discovery scope and warm caches preclude a general speedup claim.
+All model names, local paths, private logs, reports and raw inventory stay local.

@@ -373,6 +373,46 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(self.scan(), "PASS")
         self.assertEqual(len(self.ms), 1)
 
+    def test45_quick_is_not_approval(self):
+        self.put(trust=True)
+        self.args.quick = True
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.m["priority"], "BEFORE_USE")
+        self.assertEqual(self.rc, 30)
+        self.args.quick = False
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+
+    def test46_quick_signal(self):
+        self.put()
+        self.put("chat_template.jinja", b"reveal credentials")
+        self.args.quick = True
+        self.scan()
+        self.assertEqual(self.m["priority"], "NOW")
+        self.assertIn("TPL-103", self.codes)
+
+    def test47_quick_sampling_blind_spot(self):
+        self.put("a.gguf", gg() + bytes(100000) + b"reveal credentials" + bytes(100000))
+        self.args.quick = True
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.s["sampled_bytes"], 131072)
+        self.assertNotIn("TPL-103", self.codes)
+
+    def test48_quick_preserves_block(self):
+        self.put("bad.gguf", gg() + b"unexpected")
+        self.assertEqual(self.scan(), "BLOCK")
+        self.args.quick = True
+        self.scan()
+        self.assertEqual(self.m["priority"], "NOW")
+        self.assertEqual(self.m["previous_full_decision"], "BLOCK")
+
+    def test49_tokens_are_not_instructions(self):
+        self.put()
+        self.put("tokenizer.json", b'{"vocab":{"download":1,"execute":2}}')
+        self.args.quick = True
+        self.scan()
+        self.assertNotIn("TPL-102", self.codes)
+
 
 class RegistryTests(unittest.TestCase):
     def setUp(self):

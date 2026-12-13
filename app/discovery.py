@@ -145,7 +145,17 @@ def discover(args, config, base):
         roots.extend(
             Path(p).expanduser().absolute() for p in config["roots"] + args.root
         )
-        roots.append(H)
+        if not getattr(args, "quick", False):
+            roots.append(H)
+        else:
+            notes.append(
+                "quick scope: configured roots and application stores only, no home sweep"
+            )
+            roots = [
+                x
+                for x in roots
+                if x != Path("/Users/Shared") or str(x) in config["roots"] + args.root
+            ]
         if args.all_local:
             roots += list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
         lms = H / ".lmstudio/bin/lms"
