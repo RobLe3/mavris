@@ -97,11 +97,58 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E03 | Verify all third-party attribution | M NOTICE | IN_PROGRESS | C13–14 |
 | E04 | Resolve redistribution rights for each deliverable | P | BLOCKED | C12–14 |
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
-| E06 | Review repository and full history for sensitive content | M staged checks | NOT_STARTED | Not a full-history review |
-| E07 | Confirm no private data in release, history, logs or examples | M sanitized results | IN_PROGRESS | E06 and final artifact review |
+| E06 | Review repository and full history for sensitive content | 5e0afa8 [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
+| E07 | Confirm no private data in release, history, logs or examples | 5e0afa8 [identity review](#private-release-review) | IN_PROGRESS | Owner decision on Git contact metadata and final artifact review required |
 | E08 | Validate README, threat model and prominent unsupported scope | M README | IN_PROGRESS | Final claims unverified |
-| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | P | NOT_STARTED | Publication documents missing |
+| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev5 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | P | BLOCKED | No authorization; readiness does not execute publication |
+
+## Private release review
+
+**E06 · 5e0afa8, 13 December 2026.** The non-shallow checkout had one
+branch, main, no tags and one corresponding advertised remote ref.
+Git object integrity passed. Enumerated 76 reachable commits, 269 trees
+and 414 unique blobs, including prior versions. Gitleaks 8.30.1 reported
+no matches over all 76 commits. The separate object and index pass checked
+paths, modes, UTF-8 content, the two reviewed config defaults, commit text
+and local home-path markers. The only approved link is the compatibility
+launcher. Both disposable controls passed, including detection of a
+synthetic token staged but not in the working file and one removed in a
+later commit. No working credentials were used as fixtures.
+
+The additional path review found documentation examples, test locations,
+shared storage defaults and an upstream rule literal, not a local model
+inventory. The tracked config defaults have empty roots and log lists.
+Never edit them with private settings. Keep personal configuration and
+reports outside Git. No private model bytes, raw reports or registry files
+were identified. This is a review result, not a guarantee of absence.
+
+**E07 stays open.** One distinct author/committer address is not a GitHub
+no-reply address. The owner must review publication of the name and contact
+metadata. Do not copy it into evidence, rewrite history or change Git
+identity automatically. No release authorization is implied. Unreachable
+objects, untracked data, host-side logs, private release directories,
+issues and external copies are not covered by the Git checks.
+
+From a trusted checkout, stage only reviewed files. Check the index and
+all local refs before pushing; confirm the latest remote ref set before
+release. Never upload scan reports. The script does not read unstaged
+file contents, install a hook, or authorize publication.
+
+    git rev-parse --is-shallow-repository
+    git fsck --full --no-reflogs --no-dangling
+    git diff --cached --check
+    python3.12 -IB tests/test_private_review.py
+    python3.12 -IB scripts/private_review.py
+    gitleaks git --log-opts='--all --full-history' --ignore-gitleaks-allow --redact=100 --no-banner --no-color .
+
+**E09 · 5e0afa8.** Confirmed the repository was private, issues enabled
+and owner matched [SECURITY.md](../../SECURITY.md). No issue was sent.
+That route is for sanitized collaborator reports only, not a confidential
+mailbox. Checked internal links and 1.1.0.dev5 in the application, setup,
+project metadata, README, changelog, [release notes](../../RELEASE_NOTES.md),
+wheel METADATA and source PKG-INFO. This verifies consistency, not a stable
+release, response time or external reporting channel.
 
 ## Comparative protocol · D only
 
