@@ -61,7 +61,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
 | B07 | Run native Linux suite on claimed targets | 0a8a0f5, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
 | B08 | Run native Windows suite on claimed targets | P platform states | NOT_STARTED | No native Windows evidence |
-| B09 | Compare normalized equivalent evidence on shared fixtures | 0a8a0f5 [matched cases](../platform-support.md#private-arm64-wheel-comparison--0a8a0f5) | IN_PROGRESS | Five matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
+| B09 | Compare normalized equivalent evidence on shared fixtures | 6d1ae26 [matched cases](../platform-support.md#dev4-wheel-comparison) | IN_PROGRESS | Eight matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
 | B10 | Independently exercise every target's isolation properties | M, 2cb4211 controls; P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
@@ -71,7 +71,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C02 | Install per-user from pinned artifacts automatically | 088a2e3 [setup_cli.py](../experimental-setup.md#test-record--088a2e3) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | cd8dd51 [ARM64 archives](../experimental-setup.md#offline-archive-tests) | IN_PROGRESS | Both installs passed; Linux egress controls only, no complete network-attempt evidence |
+| C05 | Install complete verified bundle without network attempts | 6d1ae26 [connection checks](../experimental-setup.md#dev4-offline-connection-checks) | IN_PROGRESS | No covered Linux attempts observed; Mac outer sandbox conflicts with doctor, additional targets untested |
 | C06 | Upgrade preserving state and refusing active audits | b123e01 [dev1 to dev2](../experimental-setup.md#dev2-upgrade) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
 | C07 | Repair damaged components without changing evidence | 088a2e3 setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
 | C08 | Demonstrate rollback after failed upgrade | 088a2e3 setup_cli.py | SATISFIED | Injected staging failure retained prior commands on both arm64 test targets; not database rollback |

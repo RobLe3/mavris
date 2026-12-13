@@ -253,3 +253,32 @@ passed the existing archive controls. Linux used the additional egress
 filter; the Mac run does not establish absence of network attempts. The
 four release tests and package allowlist checks also passed on macOS.
 These are private development results, not native x86 or Windows evidence.
+
+## Dev4 wheel comparison
+
+Installed the independently pinned dev4 wheel from 36179d0 in clean
+CPython 3.12 environments with each host's runtime lock. Ran
+`tests/wheel_cli.py /absolute/path/to/disposable/venv` from 6d1ae26 on the
+two ARM64 hosts above. The three entry points agreed on help, doctor and
+history. Mac legacy-state selection and conflicting-state refusal passed;
+Linux XDG cache discovery and inventory-only checks passed separately.
+
+All eight normalized rows matched byte for byte. To reproduce, compare the
+ordered stdout lines beginning with `normalized ` including LF terminators.
+SHA-256: `d1d94b9e24cee7a45fbf0be09eed07c603de8d555822d8a39db6868b3c4fc84e`.
+The comparison covers mode, exit, primary decision, incomplete flag,
+prior full decision and sorted finding IDs, levels, severities, confidences
+and coverage classifications. It does not compare the underlying OS controls.
+
+The original five cases covered a pinned valid file, reuse, quick triage,
+targeted template inspection and integrity mismatch. In three new cases:
+
+1. A custom-loader package without weights returned INCOMPLETE (30) with
+   both source and configuration review findings.
+2. Adding an extensionless inert ELF marker retained INCOMPLETE (30),
+   not a malware verdict.
+3. After a disposable synthetic exact-digest update, --new reported
+   BLOCK (20) with IOC-003 while retaining the unsupported-format gap.
+   No candidate intelligence, live registry or actual model was used.
+
+See also the [separate offline connection controls](experimental-setup.md#dev4-offline-connection-checks).

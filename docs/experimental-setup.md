@@ -383,3 +383,37 @@ and a modified notice. After restoring the test inputs, both preserved the
 earlier history across upgrade and repair. Default uninstall retained the
 configuration, registry, prior report, synthetic model and unmanaged marker.
 See [platform results](platform-support.md#discovery-and-setup--36179d0).
+
+### Dev4 offline connection checks
+
+Run only in the disposable, unprivileged, network-disabled ARM64 Linux
+container described in [platform support](platform-support.md). Use the
+verified archive and digest from the [dev4 record](licensing.md#discovery-build--36179d0).
+With core dumps disabled, run each control in a fresh container:
+
+    python3.12 -IB tests/offline_cli.py --linux-egress-observe ARCHIVE SHA256
+    python3.12 -IB tests/offline_cli.py --linux-egress-control ARCHIVE SHA256
+
+The first test requires seccomp user notifications. A synthetic loopback
+connection worked without the filter. With the inherited filter, the
+observer saw a blocked grandchild connect both before and after the
+rehearsal. It never authorizes a request. Any notification during the
+rehearsal fails the test, even if a subprocess would ignore the error.
+The second test independently terminates callers on the same five syscalls.
+
+Both tests completed with the dev4 archive. No notification was observed
+during manifest and tamper checks, installation, doctor, history, synthetic
+quick scan or default removal. Coverage: connect, sendto, sendmsg, sendmmsg
+and io_uring_setup in the filtered tree. This is not a packet capture or a
+complete syscall trace. A stricter inner filter can reject calls before the
+listener sees them. It does not cover services outside that tree. The doctor
+control deliberately binds a loopback socket; it does not contact a server.
+
+**Mac limitation.** In an independent disposable test an outer sandbox-exec
+profile denying outbound IP connections blocked a loopback connect that
+worked without the profile. Setup passed the archive checks, then stopped at
+doctor with exit 40. An isolated nested sandbox-exec invocation also failed
+at sandbox_apply (exit 71). This configuration cannot verify an installation
+with the required worker controls. It is not evidence of an attempted
+download. Do not disable doctor or the worker sandbox to make the test pass.
+C05 remains open pending independent Mac observation and target coverage.
