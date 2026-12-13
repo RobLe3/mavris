@@ -140,3 +140,21 @@ and returned INCOMPLETE. The sandbox marker and bind controls and the
 disposable rule-update CLI regression also passed. Installation matched
 source bytes, preserved the existing registry file and config digest, and
 passed doctor from outside the checkout. This does not qualify a release.
+
+## Full-run report reconciliation
+
+Run the following with the project Python 3.12 environment. The second command
+takes a finished full run number from local history; do not supply a model path.
+
+    python -IB tests/test_evidence.py
+    python -IB tests/evidence_check.py RUN_NUMBER
+
+Seven separate reporting controls passed: one consistent synthetic run and
+six rejected cases (registry drift, HTML drift, unverified PASS, hidden gap,
+incorrect exit precedence and nonprivate JSON). Read-only checks on historical
+full runs also reconciled the initial 195 groups / 476 artifact associations
+(exit 20), a 13-artifact package (exit 30) and one GGUF (exit 10). A quick run
+was rejected as ineligible. This compares the recorded decisions, coverage,
+fingerprint extents, registry rows and report contents. It does not open model
+files, independently verify hashes, attest to detector accuracy, or remove
+the known limitations of those historical assessments.
