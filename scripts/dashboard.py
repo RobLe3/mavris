@@ -11,13 +11,22 @@ LEDGER = (
 )
 LABELS = dict(
     A="macOS baseline",
-    B="Portable application",
-    C="Distribution",
-    D="Benchmark",
-    E="Release readiness",
+    B="Platform independence",
+    C="Distribution & installation",
+    D="Comparative benchmarking",
+    E="Public release readiness",
     S="Signature packs",
 )
 STATES = {"SATISFIED", "IN_PROGRESS", "NOT_STARTED", "BLOCKED", "NOT_APPLICABLE"}
+
+
+def progress(done, total):
+    if not total:
+        return "N/A"
+    # Round independently from the verified counts, including half cells.
+    filled = (20 * done + total) // (2 * total)
+    percent = (200 * done + total) // (2 * total)
+    return "🟩" * filled + "⬜" * (10 - filled) + f" {percent}%"
 
 
 def dashboard():
@@ -37,17 +46,31 @@ def dashboard():
         ):
             raise ValueError(f"Check ledger row {key}")
         groups[key[0]][key] = row[3]
-    lines = [datetime.now().astimezone().strftime("%Y-%m-%d %H:%M %Z") + " · MAVRIS"]
+    metadata = (LEDGER.parents[2] / "pyproject.toml").read_text(encoding="utf-8")
+    (version,) = re.findall(r'^version = "([a-zA-Z0-9.+-]+)"$', metadata, re.M)
+    lines = [
+        datetime.now().astimezone().strftime("%H:%M %Z") + " · " + version,
+        "",
+        "| Definition of Done | Progress | Verified |",
+        "|---|---|---:|",
+    ]
     for key, rows in groups.items():
         if not rows or set(rows) != {f"{key}{n:02}" for n in range(1, len(rows) + 1)}:
             raise ValueError(f"Missing criteria in milestone {key}")
         states = list(rows.values())
         done = states.count("SATISFIED")
         total = len(rows) - states.count("NOT_APPLICABLE")
-        pct = f"{100 * done / total:.0f}%" if total else "N/A"
+        bar = progress(done, total)
         if key == "S":
-            lines.append("Successor · separate from A–E")
-        lines.append(f"{key}  {LABELS[key]:21} {pct:>4}  {done}/{total}")
+            lines.extend(["", f"Successor · {LABELS[key]}: {bar} ({done}/{total})"])
+        else:
+            lines.append(f"| {key} · {LABELS[key]} | {bar} | {done}/{total} |")
+    lines.extend(
+        [
+            "",
+            "Percentages measure satisfied acceptance criteria, not estimated engineering effort.",
+        ]
+    )
     print("\n".join(lines), flush=True)
 
 
