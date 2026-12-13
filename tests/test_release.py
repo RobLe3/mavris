@@ -6,6 +6,7 @@ import hashlib
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -28,6 +29,42 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_native_notices_require_exact_wheel_member_and_marker(self):
+        with tempfile.TemporaryDirectory() as work:
+            out = Path(work)
+            (out / "LICENSES").mkdir()
+            with self.assertRaises(RuntimeError):
+                release.crypto_evidence("0" * 64, {}, out)
+            for wheel, pin in release.YARA_CRYPTO.items():
+                if not pin:
+                    self.assertEqual(release.crypto_evidence(wheel, {}, out), {})
+                    with self.assertRaises(RuntimeError):
+                        release.crypto_evidence(wheel, {"libcrypto": ("x", [])}, out)
+                    continue
+                member, digest, version = pin
+                marker, _, checksum, _ = release.CRYPTO_NOTICES[version]
+                valid = {member: (digest, [marker])}
+                review = release.crypto_evidence(wheel, valid, out)
+                self.assertEqual(review[member]["notice_sha256"], checksum)
+                self.assertEqual(
+                    release.digest(out / "LICENSES" / (checksum + ".txt")), checksum
+                )
+                for bad in (
+                    {},
+                    {"other": valid[member]},
+                    {member: ("0" * 64, [marker])},
+                    {member: (digest, [])},
+                    {member: (digest, [marker, "extra"])},
+                ):
+                    with self.assertRaises(RuntimeError):
+                        release.crypto_evidence(wheel, bad, out)
+                (out / "LICENSES" / f"OpenSSL-{version}.txt").write_bytes(b"altered")
+                with (
+                    patch.object(release, "ROOT", out),
+                    self.assertRaises(RuntimeError),
+                ):
+                    release.crypto_evidence(wheel, valid, out)
+
     def test_portable_layout(self):
         layout = {}
         for path in ("toy/Café.py", "toy.data/scripts/mavris", "toy/regular.py"):

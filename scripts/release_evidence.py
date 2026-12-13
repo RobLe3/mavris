@@ -39,7 +39,7 @@ from packaging.utils import canonicalize_name, parse_wheel_filename
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import setup
-from crypto_markers import NATIVE
+from crypto_markers import NATIVE, read_markers
 from setup import ROOT, digest, require
 
 TOOLS = {
@@ -331,7 +331,7 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
         verify_layout(
             archive, metadata, layout if layout is not None else {}, name == "mavris"
         )
-        native, notices = {}, {}
+        native, notices, crypto = {}, {}, {}
         for i in infos:
             if i.is_dir():
                 continue
@@ -339,7 +339,13 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
             basename = member.rsplit("/", 1)[-1]
             if NATIVE.search(basename):
                 with archive.open(i) as stream:
-                    native[member] = hashlib.file_digest(stream, "sha256").hexdigest()
+                    if name == "yara-python" and "libcrypto" in basename.lower():
+                        crypto[member] = read_markers(stream)
+                        native[member] = crypto[member][0]
+                    else:
+                        native[member] = hashlib.file_digest(
+                            stream, "sha256"
+                        ).hexdigest()
             elif (
                 NOTICE.match(basename)
                 or ".dist-info/licenses/" in member
@@ -372,10 +378,81 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
         notices=notices,
         notice_evidence=notice_evidence(name, str(v), notices),
         native=native,
+        native_notices=crypto_evidence(expected, crypto, out)
+        if name == "yara-python"
+        else {},
         modified=False,
         review=gaps,
         requires=meta.get_all("Requires-Dist", []),
     )
+
+
+# Only these exact YARA wheels and members were reviewed. Empty tuple:
+# Windows candidate with no separate libcrypto; no static-link conclusion.
+YARA_CRYPTO = {
+    "e5eae935b05a9f8dc71df55a79c38f52abd93f8840310fe4e0d75fbd78284f24": (
+        "yara_python.libs/libcrypto-0ec7d250.so.1.1",
+        "9e60dabfe281b78e463d0f6a0811320a0f9dcc16db927567b9fc54fa14cd4c76",
+        "1.1.1w",
+    ),
+    "bf14a8af06b2b980a889bdc3f9e8ccd6e703d2b3fa1c98da5fd3a1c3b551eb47": (),
+    "d29d0e137e0d77dd110186369276e88381f784bdc45b5932a2fb3463e2a1b1c7": (
+        "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+        "4a951ac398367b488f9e89596d80e4fe234a2e586c29ca6f62f1d1c9cbf1627a",
+        "1.1.1w",
+    ),
+    "92b233aae320ee9e59728ee23f9faf4a423ae407d4768b47c8f0e472a34dbae2": (
+        "yara_python.dylibs/libcrypto.3.dylib",
+        "a751bf32228956bbfb8f5827b9748b57b51725dbeca63ef84488e97c3781829a",
+        "3.5.0",
+    ),
+}
+CRYPTO_NOTICES = {
+    "1.1.1w": (
+        "OpenSSL 1.1.1w  11 Sep 2023",
+        "e04bd3433fd84e1861bf258ea37928d9845e6a86/LICENSE",
+        "c32913b33252e71190af2066f08115c69bc9fddadf3bf29296e20c835389841c",
+        "OpenSSL License and original SSLeay License",
+    ),
+    "3.5.0": (
+        "OpenSSL 3.5.0 8 Apr 2025",
+        "636dfadc70ce26f2473870570bfd9ec352806b1d/LICENSE.txt",
+        "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Apache-2.0",
+    ),
+}
+
+
+def crypto_evidence(wheel_digest, observed, out):
+    pin = YARA_CRYPTO.get(wheel_digest)
+    require(pin is not None, "Unreviewed YARA wheel")
+    if not pin:
+        require(not observed, "Unexpected libcrypto member")
+        return {}
+    member, checksum, release = pin
+    marker, source, notice, terms = CRYPTO_NOTICES[release]
+    require(observed == {member: (checksum, [marker])}, "YARA library evidence changed")
+    path = ROOT / "LICENSES" / f"OpenSSL-{release}.txt"
+    require(not path.is_symlink() and path.stat().st_size <= 32768, "Unsafe notice")
+    data = path.read_bytes()
+    require(hashlib.sha256(data).hexdigest() == notice, "Changed OpenSSL notice")
+    (out / "LICENSES" / (notice + ".txt")).write_bytes(data)
+    return {
+        member: dict(
+            marker=marker,
+            source="https://github.com/openssl/openssl/blob/" + source,
+            notice_sha256=notice,
+            terms=terms,
+            scope="Unmodified source notice for observed marker only; binary provenance, patches and redistribution unresolved",
+        )
+    }
+
+
+def library_properties(row, member):
+    return {
+        "mavris:native:" + k: v
+        for k, v in row.get("native_notices", {}).get(member, {}).items()
+    }
 
 
 def component(row):
@@ -387,6 +464,10 @@ def component(row):
                 name=member,
                 type=ComponentType.FILE,
                 bom_ref=name + ":" + member,
+                properties=[
+                    Property(name=k, value=v)
+                    for k, v in library_properties(row, member).items()
+                ],
                 hashes=[HashType(alg=HashAlgorithm.SHA_256, content=checksum)],
             )
             for member, checksum in row.get("native", {}).items()
@@ -496,6 +577,12 @@ def export(rows, system, target, out):
             == rows[item["bom-ref"]].get("native", {}),
             "Lost native file identity",
         )
+        for child in item.get("components", []):
+            require(
+                {p["name"]: p["value"] for p in child.get("properties", [])}
+                == library_properties(rows[item["bom-ref"]], child["name"]),
+                "Lost native JSON notice",
+            )
     (path / "SBOM.cdx.json").write_text(raw + "\n")
     xml = path / "SBOM.cdx.xml"
     xml.write_text(XmlV1Dot6(bom).output_as_string())
@@ -516,7 +603,17 @@ def export(rows, system, target, out):
         )
     components_xml = tree.findall(".//c:component", namespace)
     for c in components_xml:
-        if c.attrib["bom-ref"] in rows:
+        if c.attrib["bom-ref"] not in rows:
+            key, member = c.attrib["bom-ref"].split(":", 1)
+            require(
+                {
+                    p.attrib["name"]: p.text
+                    for p in c.findall("c:properties/c:property", namespace)
+                }
+                == library_properties(rows[key], member),
+                "Lost native XML notice",
+            )
+        else:
             require(
                 {
                     p.attrib["name"]: p.text
@@ -598,6 +695,11 @@ def bundle(system, wheels, out):
                 add(out / "LICENSES" / source.name, "LICENSES/" + source.name)
         for value in sorted(
             {v for r in rows.values() for v in r.get("notices", {}).values()}
+            | {
+                v["notice_sha256"]
+                for r in rows.values()
+                for v in r.get("native_notices", {}).values()
+            }
         ):
             item = "LICENSES/" + value + ".txt"
             add(out / item, item, value)

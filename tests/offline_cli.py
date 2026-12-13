@@ -173,7 +173,24 @@ def exercise(archive, expected, root, removal):
     for row in inventory.values():
         for value in row.get("notices", {}).values():
             assert digest(base / "LICENSES" / (value + ".txt")) == value
-    assert json.loads((base / "SBOM.cdx.json").read_bytes())["bomFormat"] == "CycloneDX"
+    sbom = json.loads((base / "SBOM.cdx.json").read_bytes())
+    assert sbom["bomFormat"] == "CycloneDX"
+    yara = inventory["yara-python"]
+    (member,) = yara["native_notices"]
+    notice = yara["native_notices"][member]
+    checksum = notice["notice_sha256"]
+    assert digest(base / "LICENSES" / (checksum + ".txt")) == checksum
+    (lib,) = (
+        child
+        for component in sbom["components"]
+        if component["name"] == "yara-python"
+        for child in component["components"]
+        if child["name"] == member
+    )
+    assert lib["hashes"][0]["content"] == yara["native"][member]
+    assert {p["name"]: p["value"] for p in lib["properties"]} == {
+        "mavris:native:" + key: value for key, value in notice.items()
+    }
     print(
         len(manifest),
         "checksums;",
