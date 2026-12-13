@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev14"
+APP = "1.1.0.dev15"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -493,6 +493,7 @@ def signed_yara(m, a, store, releases, region, counts=None):
 
 def provenance(m, a, c, args, rules):
     actual = a["sha256"]
+    conflicting_digest = None
     ref = c.get("references", {}).get(a["path"], {})
     expected = ref.get("sha256")
     source = ref.get("source")
@@ -521,6 +522,7 @@ def provenance(m, a, c, args, rules):
             got = online(ref)
             if got:
                 if expected and expected != got:
+                    conflicting_digest = got
                     record(m, a, "PRV-002", "trusted references disagree")
                 else:
                     expected = got
@@ -547,7 +549,8 @@ def provenance(m, a, c, args, rules):
         repository=ref.get("repo"),
         revision=ref.get("revision"),
         filename=ref.get("filename", Path(a["path"]).name),
-        verified=actual == expected,
+        verified=actual == expected and not conflicting_digest,
+        conflicting_lfs_sha256=conflicting_digest,
         time=now(),
         equivalence="not established",
     )
@@ -1224,7 +1227,10 @@ def dependency_status():
     )
 
 
-def run(base, args, c, versions, rules, db):
+def run(base, args, c, versions, rules, db, *, config_digest=None):
+    if config_digest is None:
+        config_digest = sha((base / "config.toml").read_bytes())
+    effective_policy = sha(json.dumps(c, sort_keys=True, default=str).encode())
     start = time.monotonic()
     groups, scope = discover(args, c, base)
     scanning = not (args.inventory or getattr(args, "quick", False))
@@ -1237,7 +1243,7 @@ def run(base, args, c, versions, rules, db):
         scope=scope,
         versions=versions,
         rules=rules,
-        policy=sha((base / "config.toml").read_bytes()),
+        policy=config_digest,
         yara_sha256=sha((CODE / "rules/radar.yar").read_bytes()),
         environment=host.environment(),
         investigation=args.investigate,
@@ -1247,6 +1253,7 @@ def run(base, args, c, versions, rules, db):
         json.dumps(
             {
                 **context,
+                "effective_policy": effective_policy,
                 "scope": scope["runtime"],
                 "isolation": {
                     k: v for k, v in provider.items() if k not in ("verified", "state")
@@ -1525,7 +1532,7 @@ def run(base, args, c, versions, rules, db):
             )
         m["inventory_class"] = inventory_class(m["artifacts"])
         if scanning:
-            m["assessment"] = explain.describe(m, mode)
+            m["assessment"] = explain.describe(m, mode, old if focused else None)
             for line in m["assessment"]["lines"]:
                 say("  ", line)
         if isinstance(m.get("changes"), dict) and "changed_paths" in m["changes"]:
@@ -1769,7 +1776,8 @@ def main():
             for x in json.loads(data)["findings"]:
                 say(key, x["id"], x["explanation"])
         return 0
-    c = tomllib.loads((BASE / "config.toml").read_text())
+    raw_config = (BASE / "config.toml").read_bytes()
+    c = tomllib.loads(raw_config.decode("utf-8"))
     if (
         not 1 <= c.get("sidecar_mib", 32) <= 64
         or not 1 <= c["timeout"] <= 86400
@@ -1881,7 +1889,7 @@ def main():
             "Dependency versions, imports, registry, rules and sandbox startup OK. No guarantee of containment."
         )
         return 0
-    return run(BASE, args, c, versions, rules, db)
+    return run(BASE, args, c, versions, rules, db, config_digest=sha(raw_config))
 
 
 def entry():

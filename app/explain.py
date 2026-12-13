@@ -3,7 +3,68 @@
 from pathlib import Path
 
 
-def describe(model, mode):
+def component_evidence(items, groups, mode, historical):
+    """Count recorded properties, not approvals. Never infer lineage from a name."""
+    from collections import Counter
+
+    if __package__:
+        from .targeted import SIDECARS
+    else:
+        from targeted import SIDECARS
+
+    components = {}
+    numerical = Counter()
+    for a in items:
+        sidecar = a["format"] in SIDECARS
+        role = (
+            "source"
+            if a["format"] == "source"
+            else "configuration and other sidecars"
+            if sidecar
+            else "vocabulary or metadata"
+            if a.get("checks", {}).get("GGUF_role")
+            in ("VOCABULARY_ONLY", "METADATA_ONLY")
+            else "unclassified files"
+            if a["format"] == "unknown"
+            else "model files"
+        )
+        counts = components.setdefault(role, Counter())
+        codes = groups.get(a["path"], set())
+        if a.get("invalid"):
+            status = "INVALIDATED"
+        elif not sidecar and mode == "targeted":
+            status = "OUT_OF_SCOPE"
+        elif not a.get("sha256"):
+            status = "NOT_HASHED"
+        elif "LMSCA-PRV-002" in codes:
+            status = "CONFLICTING_REFERENCES"
+        elif "LMSCA-INT-001" in codes:
+            status = "MISMATCH"
+        elif a.get("provenance", {}).get("verified"):
+            status = "MATCH"
+        else:
+            status = "UNVERIFIED"
+        counts[status] += 1
+        if role == "model files" and status not in {
+            "INVALIDATED",
+            "OUT_OF_SCOPE",
+            "NOT_HASHED",
+        }:
+            numerical[a.get("numeric", {}).get("mode", "NOT_PERFORMED")] += 1
+    return dict(
+        basis="HISTORICAL_OR_MIXED"
+        if historical
+        else "SIDECARS_ONLY"
+        if mode == "targeted"
+        else "CURRENT_ATTEMPT",
+        references=components,
+        numerical_modes=numerical,
+        behavior="NOT_ASSESSED",
+        base_model_equivalence="NOT_ESTABLISHED",
+    )
+
+
+def describe(model, mode, previous=None):
     items = model["artifacts"]
     findings = model["findings"]
     codes = {f["id"] for f in findings}
@@ -59,14 +120,20 @@ def describe(model, mode):
                 imported_by=indirect.get(name, []),
                 process_or_dynamic_marker="LMSCA-COD-004" in groups.get(name, set()),
                 reference_match=bool(
-                    not a.get("invalid") and a.get("provenance", {}).get("verified")
+                    "LMSCA-PRV-002" not in groups.get(name, set())
+                    and not a.get("invalid")
+                    and a.get("provenance", {}).get("verified")
                 ),
             )
         )
-    trusted = sum(
-        bool(not a.get("invalid") and a.get("provenance", {}).get("verified"))
-        for a in items
-    )
+    evidence = component_evidence(items, groups, mode, bool(model.get("original_run")))
+    trusted = sum(counts["MATCH"] for counts in evidence["references"].values())
+    prior = {}
+    if mode == "targeted" and previous:
+        for finding in previous["findings"]:
+            if finding["level"] in ("BLOCK", "REVIEW", "INCOMPLETE"):
+                prior.setdefault(finding["level"], set()).add(finding["id"])
+    prior = {level: sorted(ids) for level, ids in prior.items()}
     traces = [a["incident"] for a in items if a.get("incident")]
     linked = any(t.get("execution_linked") for t in traces)
     history = (
@@ -108,6 +175,40 @@ def describe(model, mode):
     if mode == "targeted":
         lines.append(
             "Sidecars only. Weights and package completeness were not reverified."
+        )
+        if prior:
+            lines.append(
+                f"Historical findings from run {model['previous_assessment_run']} (not current observations):"
+            )
+            for level in ("BLOCK", "INCOMPLETE", "REVIEW"):
+                if level in prior:
+                    lines.append(
+                        level
+                        + ": "
+                        + ", ".join(prior[level][:8])
+                        + (" (more in report)" if len(prior[level]) > 8 else "")
+                    )
+    if "LMSCA-PRV-002" in codes:
+        lines.append(
+            "Trusted sources disagree. Resolve the exact release and digest before relying on any matching reference."
+        )
+    if codes & {"LMSCA-PAY-001", "LMSCA-PAY-002", "LMSCA-PAY-003", "LMSCA-STR-002"}:
+        lines.append(
+            "Review reported regions or scanner alerts against the distributed file. Unexpected bytes or a header alone do not prove malware."
+        )
+    if "LMSCA-PAY-004" in codes:
+        lines.append("Do not extract this archive. Review the flagged path or link.")
+    if "LMSCA-COD-005" in codes:
+        lines.append(
+            "Do not deserialize untrusted objects. Check for an independently verified non-pickle release."
+        )
+    if any(code.startswith("LMSCA-WGT-") for code in codes):
+        lines.append(
+            "A numerical or quantization alert is not proof of manipulation. Compare only with the same representation and revision."
+        )
+    if "MAVRIS-IOC-201" in codes:
+        lines.append(
+            "A signed pattern matched a sidecar. Inspect the rule and matched context; this alone does not establish malicious behavior."
         )
     if "LMSCA-COD-001" in codes or rows:
         lines.append(
@@ -157,9 +258,30 @@ def describe(model, mode):
     lines.append(
         f"Recorded reference matches: {trusted}/{len(items)} artifacts. Local hashes alone do not authenticate files."
     )
+    for role, counts in sorted(evidence["references"].items()):
+        lines.append(
+            "Reference evidence for "
+            + role
+            + ": "
+            + ", ".join(f"{key} {count}" for key, count in sorted(counts.items()))
+        )
+    if evidence["numerical_modes"]:
+        lines.append(
+            "Recorded numerical scope by model file: "
+            + ", ".join(
+                f"{key} {count}"
+                for key, count in sorted(evidence["numerical_modes"].items())
+            )
+        )
+    if "model files" in evidence["references"]:
+        lines.append(
+            "Verify the exact distributed variant, not a different base or quantization. Byte matches cannot establish base-model equivalence, refusal behavior or safe tool use."
+        )
     lines.append(history)
     return dict(
         lines=lines,
+        component_evidence=evidence,
+        historical_finding_ids=prior,
         source_roles=rows,
         unresolved=missing,
         reference_matches=trusted,

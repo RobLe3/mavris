@@ -241,7 +241,7 @@ with tempfile.TemporaryDirectory() as work:
         fixture.setUp()
         fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev14")
+        store = R.PackRegistry(db, "1.1.0.dev15")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1
@@ -350,6 +350,9 @@ with tempfile.TemporaryDirectory() as work:
             and good["artifacts"][0]["numeric"]["mode"] == "FULL"
         )
         assert good["assessment"]["reference_matches"] == 1
+        assert good["assessment"]["component_evidence"]["references"][
+            "model files"
+        ] == {"MATCH": 1}
         # Same length, invalid bounds and wrong digest: both must remain visible.
         weight.write_bytes(valid.replace(b"[0,4]", b"[4,8]"))
         cli(0, 20, "--full", "--model", package)
@@ -407,6 +410,9 @@ with tempfile.TemporaryDirectory() as work:
         flagged = report(5)["models"][0]
         assert flagged["decision"] == "REVIEW"
         assert flagged["assessment"]["reference_matches"] == 1
+        assert any(
+            "not proof of manipulation" in s for s in flagged["assessment"]["lines"]
+        )
         assert {x["id"] for x in flagged["findings"]} == {"LMSCA-WGT-001"}
         assert sample.read_bytes() == nan
         for n in range(1, 6):

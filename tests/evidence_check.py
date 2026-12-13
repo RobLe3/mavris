@@ -59,7 +59,8 @@ def model_checks(m):
         reference = provenance["expected"]
         check(
             provenance["actual"] == digest
-            and provenance["verified"] is (reference == digest),
+            and provenance["verified"]
+            is (reference == digest and not provenance.get("conflicting_lfs_sha256")),
             "provenance consistency",
         )
         if (
@@ -69,7 +70,10 @@ def model_checks(m):
         ):
             check(expected == "BLOCK", "unblocked digest mismatch")
         if expected == "PASS":
-            check(reference and provenance["source"], "pass without reference")
+            check(
+                reference and provenance["source"] and provenance["verified"],
+                "pass without reference",
+            )
             check("YARA_prefix_bytes" in a["checks"], "pass without YARA coverage")
             if a["format"] in ("gguf", "safetensors", "numpy"):
                 check(

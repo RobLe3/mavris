@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev14 experimental source**. The installed
+The checkout now contains **1.1.0.dev15 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev14
+## Private installation · 1.1.0.dev15
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev14-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev15-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev14-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev15-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev14-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev15-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -281,6 +281,21 @@ SQLite stores one immutable model result per run with JSON check, evidence, refe
 and incident records. Views: artifacts, findings. A started run without a finish
 record is not a successful audit. Hash byte counts cover completed worker fingerprints,
 not reads by separate parsers, discovery or the OS.
+
+### Reading the evidence for a modified model
+
+The dev15 assessment separates model files, executable sources, other
+sidecars, vocabulary and unclassified files. A matching config does not
+authenticate the weights. Check the numerical scope and compare each
+shard to the exact distributed variant, not its parent model. Conflicting
+configured and online digests do not count as verified. Resolve the
+disagreement before use, even if the configured digest matches locally.
+
+JSON records these counts in assessment.component_evidence. A historical
+or mixed result is not fresh authentication. TARGETED lists earlier
+finding IDs separately and leaves weights outside scope. A matching
+digest does not establish how the model handles instructions or whether
+it should have shell access. No inference is performed to test behavior.
 
 ### Understanding custom model code
 

@@ -83,6 +83,55 @@ class TestAudit(unittest.TestCase):
         self.codes = {x["id"][6:] for x in self.m["findings"]}
         return self.m["decision"]
 
+    def test155_component_assurance_and_history(self):
+        weight = self.put("abliterated.safetensors")
+        self.put("config.json", b"{}", True)
+        self.assertEqual(self.scan(), "REVIEW")
+        info = self.m["assessment"]["component_evidence"]
+        self.assertEqual(info["references"]["model files"], {"UNVERIFIED": 1})
+        self.assertEqual(
+            info["references"]["configuration and other sidecars"], {"MATCH": 1}
+        )
+        self.assertEqual(info["behavior"], "NOT_ASSESSED")
+        self.assertEqual(info["numerical_modes"], {"FULL": 1})
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(
+            self.m["assessment"]["component_evidence"]["basis"], "HISTORICAL_OR_MIXED"
+        )
+        self.c["references"][str(weight)] = {
+            "sha256": A.sha(weight.read_bytes()),
+            "source": "synthetic",
+        }
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(
+            self.m["assessment"]["component_evidence"]["base_model_equivalence"],
+            "NOT_ESTABLISHED",
+        )
+
+    def test156_disagreeing_digest_cannot_count_as_assurance(self):
+        self.put(trust=True)
+        p = self.put("config.json", b"{}", True)
+        self.c["references"][str(p)].update(
+            repo="lab/toy", revision="a" * 40, filename=p.name
+        )
+        self.args.online = True
+        with patch.object(A, "online", return_value="a" * 64):
+            self.assertEqual(self.scan(), "REVIEW")
+            self.assertEqual(self.m["assessment"]["reference_matches"], 1)
+            props = self.focus()
+        self.assertEqual(props[p.name]["provenance"], "UNVERIFIED")
+        info = self.m["assessment"]["component_evidence"]
+        self.assertEqual(
+            info["references"]["configuration and other sidecars"],
+            {"CONFLICTING_REFERENCES": 1},
+        )
+        self.assertEqual(info["references"]["model files"], {"OUT_OF_SCOPE": 1})
+        self.assertFalse(info["numerical_modes"])
+        self.assertEqual(self.m["assessment"]["reference_matches"], 0)
+        self.assertIn(
+            "Trusted sources disagree", (self.b / "reports/2.html").read_text()
+        )
+
     def test152_runtime_comments_and_escapes(self):
         config = self.b / "opencode.jsonc"
         real = self.b / 'root Ω "quoted"'
@@ -713,6 +762,13 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(props[weight.name]["fingerprint"], "STALE")
         self.assertEqual(self.s["hashed_bytes"], 0)
         self.assertIn("no supported sidecars", self.m["reasons"])
+        self.assertIn(
+            "LMSCA-INT-001", self.m["assessment"]["historical_finding_ids"]["BLOCK"]
+        )
+        self.assertNotIn("INT-001", self.codes)
+        self.assertIn(
+            "Historical findings from run 1", (self.b / "reports/2.html").read_text()
+        )
 
     def test148_reject_ambiguous_scope_before_opening_state(self):
         for args in (
