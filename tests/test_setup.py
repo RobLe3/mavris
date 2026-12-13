@@ -142,6 +142,90 @@ class SetupTests(unittest.TestCase):
             fetch.assert_not_called()
             self.assertEqual(list(Path(d).iterdir()), [])
 
+    def test_build_controls_cover_venv_install_and_check(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d)
+            for platform in ("darwin", "linux"):
+                with (
+                    patch.object(sys, "platform", platform),
+                    patch.object(setup, "execute") as run,
+                ):
+                    setup.provision(
+                        base / "env", setup.LOCKS[platform], base / "wheels", base
+                    )
+                    self.assertEqual(run.call_count, 3)
+                    for call in run.call_args_list:
+                        command, cwd, home = call.args
+                        self.assertEqual((home, cwd), (base, base))
+                        if platform == "darwin":
+                            self.assertEqual(
+                                command[:2], ["/usr/bin/sandbox-exec", "-p"]
+                            )
+                            self.assertIn("(deny network*)", command[2])
+                        else:
+                            self.assertEqual(
+                                command[0] if "venv" in command else str(command[0]),
+                                sys.executable
+                                if "venv" in command
+                                else str(base / "env/bin/python"),
+                            )
+                    self.assertIn("--no-index", run.call_args_list[1].args[0])
+            with (
+                patch.object(sys, "platform", "darwin"),
+                patch.object(
+                    setup,
+                    "execute",
+                    side_effect=subprocess.CalledProcessError(71, "sandbox"),
+                ) as run,
+            ):
+                with self.assertRaises(subprocess.CalledProcessError):
+                    setup.provision(
+                        base / "env", setup.LOCKS["darwin"], base / "wheels", base
+                    )
+                self.assertEqual(run.call_count, 1)
+
+    @unittest.skipUnless(sys.platform == "darwin", "Mac provisioning sandbox")
+    def test_mac_build_child_egress(self):
+        import socket
+
+        # The same grandchild reads a synthetic marker and connects to a
+        # test-only listener before and after the restricted attempt.
+        probe = """import socket,errno,sys
+from pathlib import Path
+assert Path('marker').read_bytes()==b'inert'
+with socket.socket() as sock:
+    sock.settimeout(2)
+    result=sock.connect_ex(('127.0.0.1',int(sys.argv[1])))
+    assert result in ((errno.EPERM,errno.EACCES) if sys.argv[2]=='deny' else (0,)), result
+"""
+        with tempfile.TemporaryDirectory() as d, socket.socket() as listener:
+            root = Path(d).resolve()
+            (root / "marker").write_bytes(b"inert")
+            listener.bind(("127.0.0.1", 0))
+            listener.listen(3)
+            listener.settimeout(2)
+            cmd = [
+                sys.executable,
+                "-IB",
+                "-c",
+                "import subprocess,sys;subprocess.run(sys.argv[1:],check=True,timeout=8)",
+                sys.executable,
+                "-IB",
+                "-c",
+                probe,
+                str(listener.getsockname()[1]),
+            ]
+            for mode in ("allow", "deny", "allow"):
+                if mode == "deny":
+                    setup.build_step([*cmd, mode], root)
+                    listener.settimeout(0.1)
+                    with self.assertRaises(TimeoutError):
+                        listener.accept()
+                else:
+                    setup.execute([*cmd, mode], root, root)
+                    listener.settimeout(2)
+                    listener.accept()[0].close()
+
     def test_offline_never_downloads(self):
         with (
             tempfile.TemporaryDirectory() as d,

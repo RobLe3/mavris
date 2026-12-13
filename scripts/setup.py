@@ -128,8 +128,22 @@ def execute(cmd, cwd, home, **extra):
     )
 
 
+def build_step(cmd, scratch):
+    """Dependency acquisition is separate. Build and install only local inputs."""
+    if sys.platform == "darwin":
+        # A parent sandbox around doctor would prevent its own worker sandbox.
+        # Apply this restriction only to environment creation, pip and builds.
+        cmd = [
+            "/usr/bin/sandbox-exec",
+            "-p",
+            "(version 1)(allow default)(deny network*)",
+            *cmd,
+        ]
+    execute(cmd, scratch, scratch)
+
+
 def provision(env, profile, folder, scratch, application=False):
-    execute([sys.executable, "-IB", "-m", "venv", env], scratch, scratch)
+    build_step([sys.executable, "-IB", "-m", "venv", env], scratch)
     python = env / "bin/python"
     pip = [
         python,
@@ -156,8 +170,8 @@ def provision(env, profile, folder, scratch, application=False):
         app_lock = scratch / "application.lock"
         app_lock.write_text(f"mavris=={VERSION} --hash=sha256:{DIGEST}\n")
         cmd += ["-r", app_lock]
-    execute(cmd, scratch, scratch)
-    execute([*pip, "check"], scratch, scratch)
+    build_step(cmd, scratch)
+    build_step([*pip, "check"], scratch)
     return python
 
 
@@ -176,7 +190,7 @@ def prepare(args, scratch):
         collect(BUILD, args, folder)
         python = provision(scratch / "builder", BUILD, folder, scratch)
         # Build only from the reviewed checkout. Do not copy its state or caches.
-        execute(
+        build_step(
             [
                 python,
                 "-IB",
@@ -187,7 +201,6 @@ def prepare(args, scratch):
                 scratch / "out",
                 ROOT,
             ],
-            scratch,
             scratch,
         )
         shutil.copyfile(scratch / "out" / WHEEL, folder / WHEEL)
