@@ -55,8 +55,45 @@ def timestamp(value):
 
 def verify(files, *, publisher, pack, public_key, current_version, now, previous=None):
     """The caller supplies trust, application version, UTC time and prior checkpoint."""
-    require(files.keys() == LIMITS.keys(), "unexpected pack members")
-    for name, limit in LIMITS.items():
+    m, result = _envelope(
+        files,
+        publisher,
+        pack,
+        public_key,
+        current_version,
+        now,
+        previous,
+        schema=1,
+        fields=FIELDS,
+        limits=LIMITS,
+        member="indicators.json",
+    )
+    validated = indicators.validate(
+        files["indicators.json"], m["contents"]["indicators.json"]["sha256"]
+    )
+    require(
+        validated["version"] == m["version"] and validated["indicators"],
+        "empty or inconsistent supplement",
+    )
+    return dict(result, indicators=len(validated["indicators"]))
+
+
+def _envelope(
+    files,
+    publisher,
+    pack,
+    public_key,
+    current_version,
+    now,
+    previous,
+    *,
+    schema,
+    fields,
+    limits,
+    member,
+):
+    require(files.keys() == limits.keys(), "unexpected pack members")
+    for name, limit in limits.items():
         require(
             type(files[name]) is bytes and 0 < len(files[name]) <= limit,
             "invalid member size",
@@ -78,8 +115,8 @@ def verify(files, *, publisher, pack, public_key, current_version, now, previous
         m = json.loads(raw.decode("utf-8"), object_pairs_hook=indicators.pairs)
     except (ValueError, RecursionError):
         raise RuleError("malformed manifest") from None
-    require(type(m) is dict and m.keys() == FIELDS, "unsupported manifest fields")
-    require(type(m["schema"]) is int and m["schema"] == 1, "unsupported schema")
+    require(type(m) is dict and m.keys() == fields, "unsupported manifest fields")
+    require(type(m["schema"]) is int and m["schema"] == schema, "unsupported schema")
     require(
         all(type(s) is str and re.fullmatch(ID, s) for s in (publisher, pack))
         and (m["publisher"], m["pack"]) == (publisher, pack),
@@ -119,13 +156,13 @@ def verify(files, *, publisher, pack, public_key, current_version, now, previous
         and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+-]{0,95}", m["license"]),
         "missing or unsupported license field",
     )
-    data = files["indicators.json"]
+    data = files[member]
     contents = m["contents"]
     require(
-        type(contents) is dict and set(contents) == {"indicators.json"},
+        type(contents) is dict and set(contents) == {member},
         "unsupported content",
     )
-    content = contents["indicators.json"]
+    content = contents[member]
     require(
         type(content) is dict
         and set(content) == {"size", "sha256"}
@@ -133,19 +170,16 @@ def verify(files, *, publisher, pack, public_key, current_version, now, previous
         and content["size"] == len(data),
         "invalid member descriptor",
     )
-    validated = indicators.validate(data, content["sha256"])
     require(
-        validated["version"] == version and validated["indicators"],
-        "empty or inconsistent supplement",
+        hashlib.sha256(data).hexdigest() == content["sha256"], "member digest mismatch"
     )
-    return dict(
+    return m, dict(
         status="PENDING_REVIEW",
         publisher=publisher,
         pack=pack,
         version=version,
         manifest_sha256=hashlib.sha256(raw).hexdigest(),
         key_sha256=key_id,
-        indicators=len(validated["indicators"]),
         expires=m["expires"],
         license=m["license"],
     )
@@ -153,6 +187,10 @@ def verify(files, *, publisher, pack, public_key, current_version, now, previous
 
 def read_pack(path):
     """Read three fixed regular files from one local directory, without extraction."""
+    return _read_pack(path, LIMITS)
+
+
+def _read_pack(path, limits):
     local = host.local_check()
     require(
         local(path) and not any(p.is_symlink() for p in reversed(path.parents)),
@@ -166,13 +204,13 @@ def read_pack(path):
         with os.scandir(directory) as entries:
             for entry in entries:
                 require(
-                    entry.name in LIMITS and entry.name not in seen,
+                    entry.name in limits and entry.name not in seen,
                     "unexpected pack entry",
                 )
                 seen.add(entry.name)
-        require(seen == LIMITS.keys(), "incomplete pack")
+        require(seen == limits.keys(), "incomplete pack")
         files = {}
-        for name, limit in LIMITS.items():
+        for name, limit in limits.items():
             require(local(path / name), "nonlocal member")
             initial = os.stat(name, dir_fd=directory, follow_symlinks=False)
             require(
