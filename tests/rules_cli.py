@@ -69,8 +69,12 @@ with tempfile.TemporaryDirectory() as td:
     assert report["summary"]["inspected"] == 1
     assert "LMSCA-IOC-003" in [x["id"] for x in report["models"][0]["findings"]]
     if "--coexist" in sys.argv:
-        # Same rule ID and hash, different confidence. The installed audit
-        # path must not reinterpret a separate development registry entry.
+        # Same ID and hash; distinct evidence and independent dispositions.
+        (root / "signatures").mkdir()
+        for module in ("registry", "verify", "yara_review", "reassess"):
+            shutil.copyfile(
+                src / f"signatures/{module}.py", root / f"signatures/{module}.py"
+            )
         import sqlite3
 
         sys.path.insert(0, str(src / "tests"))
@@ -82,7 +86,7 @@ with tempfile.TemporaryDirectory() as td:
         db = sqlite3.connect(root / "registry.sqlite3")
         before = R.V.indicators.current(db)
         assert before["digest"] == pin
-        store = R.PackRegistry(db, "1.1.0.dev8", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev9", lambda: control.now)
         store.pin(*scope, control.key)
         release = store.stage(*scope, control.pack())
         for state in ("VALIDATED", "APPROVED", "ACTIVE"):
@@ -100,17 +104,20 @@ with tempfile.TemporaryDirectory() as td:
     )
     if "--coexist" in sys.argv:
         retained = json.loads((root / "reports/4.json").read_text())
-        assert retained["summary"]["unchanged"] == 1
+        assert retained["summary"]["inspected"] == 1
         assert (
             retained["models"][0]["decision"]
             == report["models"][0]["decision"]
             == "BLOCK"
         )
-        assert retained["models"][0]["findings"] == [
-            dict(x, observation="reused") for x in report["models"][0]["findings"]
-        ]
+        hits = [x for x in retained["models"][0]["findings"] if x.get("indicator_id")]
+        assert [x["level"] for x in hits] == ["BLOCK", "REVIEW"]
+        assert "signature" not in hits[0]
+        assert hits[1]["signature"]["manifest_sha256"] == release["manifest_sha256"]
+        assert hits[1]["observation"] == "new"
+        assert json.loads((root / "reports/3.json").read_text()) == report
         db = sqlite3.connect(root / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev8", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev9", lambda: control.now)
         assert store.history_report(*scope, 1) == historical
         assert R.V.indicators.current(db) == before
         db.close()
@@ -168,7 +175,7 @@ with tempfile.TemporaryDirectory() as td:
             for r in reassess.reassess(db, dict(releases=[], gaps=[]), snapshot)
             if r["run"] <= 4
         ]
-        assert [r["run"] for r in rows] == [1, 3]
+        assert [r["run"] for r in rows] == [1, 3, 4]
         assert all(
             r["status"] == "HISTORICAL_MATCH" and r["recheck"] == "FULL" for r in rows
         )
@@ -176,4 +183,93 @@ with tempfile.TemporaryDirectory() as td:
         db.close()
         print(
             "Replayed original hash records without model access, excluding cached repeats."
+        )
+
+        fixture = root / "held"
+        fixture.rename(root / "model.gguf")
+        # Rename changed metadata, so establish a fresh comparison point first.
+        cli(20, *scan)
+        from test_yara_review import YES, NO, RULE, sha
+
+        def latest():
+            return json.loads(
+                max(
+                    (root / "reports").glob("*.json"), key=lambda f: int(f.stem)
+                ).read_text()
+            )
+
+        db = sqlite3.connect(root / "registry.sqlite3")
+        store = R.PackRegistry(db, "1.1.0.dev9", lambda: control.now)
+        new_scope = ("lab", "sidecar")
+        store.pin(*new_scope, control.key)
+        path = root / "review"
+        path.mkdir()
+        credit = dict(
+            region="configuration",
+            author="Fixture",
+            modified=False,
+            source="https://example.invalid/rule.yar",
+            revision="a" * 40,
+            license="LicenseRef-Fixture",
+        )
+        manifest = json.loads(control.pack()["manifest.json"])
+        manifest.update(
+            **credit,
+            schema=2,
+            pack="sidecar",
+            contents={"rule.yar": dict(size=len(RULE), sha256=sha(RULE))},
+        )
+        raw = json.dumps(manifest).encode()
+        (path / "manifest.json").write_bytes(raw)
+        (path / "manifest.sig").write_bytes(control.signer.sign(raw))
+        (path / "rule.yar").write_bytes(RULE)
+        store.stage_yara(
+            *new_scope,
+            path,
+            reviewed_manifest=sha(raw),
+            credit=credit,
+            positive=YES,
+            negative=NO,
+        )
+        for state in ("VALIDATED", "APPROVED", "ACTIVE"):
+            store.transition(*new_scope, 1, sha(raw), state, "fixture")
+        cli(20, *scan)
+        assert latest()["summary"]["unchanged"] == 1
+        assert not latest()["models"][0]["signed_packs"]["yara"]
+        model = root / "held-package"
+        (model / "chat_template.jinja").write_bytes(YES)
+        inspect = ["--model", str(model)]
+        cli(30, "--targeted", *inspect)
+        current = latest()["models"][0]
+        (hit,) = [x for x in current["findings"] if x["id"] == "MAVRIS-IOC-201"]
+        assert hit["level"] == "REVIEW" and hit["signature"]["manifest_sha256"] == sha(
+            raw
+        )
+        assert latest()["summary"]["hashed_bytes"] == len(YES)
+        (model / "chat_template.jinja").write_bytes(NO)
+        cli(20, "--full", *inspect)
+        current = latest()["models"][0]
+        assert not any(x["id"] == "MAVRIS-IOC-201" for x in current["findings"])
+        assert any(
+            a.get("signed_yara", [{}])[0].get("coverage") == "FULL_MEMBER"
+            for a in current["artifacts"]
+        )
+        (model / "chat_template.jinja").write_bytes(YES.ljust(524289))
+        cli(20, "--full", *inspect)
+        current = latest()["models"][0]
+        assert current["incomplete"] and current["decision"] == "BLOCK"
+        assert any("signed YARA:" in x["explanation"] for x in current["findings"])
+        store.transition(*new_scope, 1, sha(raw), "REVOKED", "fixture")
+        cli(20, *scan)
+        assert latest()["models"][0]["incomplete"] and latest()["signed_packs"]["gaps"]
+        cli(30, "--quick", *scan[1:])
+        quick = latest()["models"][0]
+        assert quick["priority"] == "NOW" and quick["decision"] == "INCOMPLETE"
+        assert any("signed digest lead" in x["explanation"] for x in quick["findings"])
+        db.execute("DELETE FROM pack_keys WHERE pack='sidecar'")
+        db.commit()
+        cli(40, *scan)
+        db.close()
+        print(
+            "Scoped cache, signed JSON and restricted YARA, explicit gaps and withdrawal passed."
         )

@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev8"
+APP = "1.1.0.dev9"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -328,6 +328,8 @@ def gap_class(why):
             "mandatory scanner isolation",
             "mandatory scanner dependency",
             "window unreadable",
+            "signed pack unavailable",
+            "signed YARA:",
             "unverified package mount",
             "not regular",
             "short ",
@@ -361,7 +363,7 @@ def record(m, a, code, why, where="file", level="REVIEW"):
     )
     m["findings"].append(
         dict(
-            id=("MAVRIS-" if code == "COV-201" else "LMSCA-") + code,
+            id=("MAVRIS-" if code in ("COV-201", "IOC-201") else "LMSCA-") + code,
             **(
                 {"coverage_class": gap_class(why)}
                 if level == "INCOMPLETE" or code == "PRV-001"
@@ -400,6 +402,80 @@ def record(m, a, code, why, where="file", level="REVIEW"):
 
 def gap(m, a, why):
     record(m, a, "COV-001", why, "file", "INCOMPLETE")
+
+
+def signed_store(db, dependencies):
+    tables = {
+        r[0]
+        for r in db.execute(
+            "SELECT name FROM sqlite_master WHERE type='table' AND name GLOB 'pack_*'"
+        )
+    }
+    if not tables:
+        return None, None
+    required = {
+        "pack_keys",
+        "pack_receipts",
+        "pack_releases",
+        "pack_events",
+        "pack_impacts",
+        "pack_yara",
+    }
+    indicators.require(required <= tables, "incomplete signed pack registry")
+    indicators.require(
+        not db.execute(
+            """SELECT 1 FROM pack_releases r LEFT JOIN pack_keys k
+           USING(publisher,pack) WHERE k.public_key IS NULL LIMIT 1"""
+        ).fetchone(),
+        "missing signed pack key",
+    )
+    if dependencies["state"] != "matched":
+        return None, None
+    if __package__:
+        from . import registry
+    else:
+        directory = CODE / "signatures"
+        indicators.require(
+            (directory / "registry.py").is_file(), "missing pack adapter"
+        )
+        sys.path.insert(0, str(directory))
+        import registry
+    return registry, registry.PackRegistry(db, APP)
+
+
+def signed_yara(m, a, store, releases, region):
+    selected = [r for r in releases if r["region"] == region]
+    if not selected:
+        return
+    results = a["signed_yara"] = []
+    data = None
+    if 0 < a["bytes"] <= 512 << 10:
+        with host.read_file(a["physical"]) as stream:
+            data = stream.read(a["bytes"] + 1)
+        if len(data) != a["bytes"] or sha(data) != a["sha256"]:
+            a["invalid"] = True
+            raise OSError("changed sidecar")
+    for r in selected:
+        result = store.inspect_yara(
+            r["publisher"],
+            r["pack"],
+            r["version"],
+            r["manifest_sha256"],
+            region=region,
+            data=data,
+            size=a["bytes"],
+        )
+        results.append(result)
+        if result["coverage"] != "FULL_MEMBER":
+            gap(m, a, "signed YARA: " + result["reason"])
+        elif result["disposition"] == "REVIEW":
+            previous = len(m["findings"])
+            record(m, a, "IOC-201", "signed YARA pattern " + r["rule"], region)
+            if (
+                len(m["findings"]) > previous
+                and m["findings"][-1]["id"] == "MAVRIS-IOC-201"
+            ):
+                m["findings"][-1].update(source=r["source"], signature=r)
 
 
 def provenance(m, a, c, args, rules):
@@ -476,20 +552,28 @@ def provenance(m, a, c, args, rules):
             confidence=rules.get("confidence", "HIGH"),
             applicability=rules.get("applies", "exact SHA-256"),
         )
-    for code, indicator, where, level in indicators.matches(
-        a, ref, c.get("runtime_versions", {}), rules
-    ):
-        why = f"{indicator['type']} indicator {indicator['id']}: {indicator['applies']}"
-        previous = len(m["findings"])
-        record(m, a, code, why, where, level)
-        if len(m["findings"]) > previous and m["findings"][-1]["id"] == "LMSCA-" + code:
-            m["findings"][-1].update(
-                source=indicator["source"],
-                published=indicator["date"],
-                confidence=indicator["confidence"],
-                indicator_id=indicator["id"],
-                applicability=indicator["applies"],
-            )
+    for collection in (rules, *c.get("_signed", {}).get("releases", [])):
+        for code, indicator, where, level in indicators.matches(
+            a, ref, c.get("runtime_versions", {}), collection
+        ):
+            why = f"{indicator['type']} indicator {indicator['id']}: {indicator['applies']}"
+            previous = len(m["findings"])
+            record(m, a, code, why, where, level)
+            if (
+                len(m["findings"]) > previous
+                and m["findings"][-1]["id"] == "LMSCA-" + code
+            ):
+                m["findings"][-1].update(
+                    source=indicator["source"],
+                    published=indicator["date"],
+                    confidence=indicator["confidence"],
+                    indicator_id=indicator["id"],
+                    applicability=indicator["applies"],
+                )
+                if collection is not rules:
+                    m["findings"][-1]["signature"] = {
+                        k: v for k, v in collection.items() if k != "supplement"
+                    }
 
     if (
         ref.get("template_sha256")
@@ -652,6 +736,8 @@ def decide(m):
 
 def assess(key, files, args, c, rules, cache, counts):
     m = dict(model=key, artifacts=files, findings=[])
+    if c.get("_signed", {}).get("gaps"):
+        gap(m, files[0], "signed pack unavailable or withdrawn; check pack receipts")
     if any(a.get("mount_gap") for a in files):
         gap(m, files[0], "unverified package mount; artifact membership incomplete")
     focused = getattr(args, "targeted", False)
@@ -739,6 +825,14 @@ def assess(key, files, args, c, rules, cache, counts):
             for x in a.pop("issues"):
                 record(m, a, *x)
             provenance(m, a, c, args, rules)
+            if c.get("_signed", {}).get("yara"):
+                signed_yara(
+                    m,
+                    a,
+                    c["_store"],
+                    c["_signed"]["yara"],
+                    c["_adapter"].region(a["format"]),
+                )
             say("  hashed", a["bytes"], "bytes", a["checks"], a["numeric"]["mode"])
         except Exception as e:
             gap(m, a, "unreadable, changed or scanner failure: " + type(e).__name__)
@@ -952,6 +1046,7 @@ def label_findings(model, previous, reused):
             item["level"],
             item["severity"],
             item["confidence"],
+            item.get("signature", {}).get("manifest_sha256"),
             history.get("status") if isinstance(history, dict) else history,
         )
 
@@ -1077,7 +1172,7 @@ def run(base, args, c, versions, rules, db):
         investigation=args.investigate,
         code=sha(b"".join(x.read_bytes() for x in sorted(MODULE.glob("*.py")))),
     )
-    policy = sha(
+    base_policy = sha(
         json.dumps(
             {
                 **context,
@@ -1096,6 +1191,20 @@ def run(base, args, c, versions, rules, db):
         mode = "quick"
     elif focused:
         mode = "targeted"
+    data_version = db.execute("PRAGMA data_version").fetchone()
+    adapter, store = (None, None) if args.inventory else signed_store(db, dependencies)
+    if store:
+        snapshot = store.snapshot()
+        context["signed_packs"] = adapter.receipts(snapshot)
+        started_at = store.now
+        expires = min(
+            (
+                adapter.V.timestamp(r["expires"])
+                for r in snapshot["releases"] + snapshot.get("yara", [])
+            ),
+            default=None,
+        )
+        c.update(_adapter=adapter, _store=store)
     stamp = now()
     rid = db.execute(
         "INSERT INTO runs(started,mode,status,context) VALUES(?,?,?,?)",
@@ -1152,6 +1261,17 @@ def run(base, args, c, versions, rules, db):
                 for x in items
             }
 
+        policy = base_policy
+        if store:
+            selected = adapter.applicable(snapshot, {a["format"] for a in files})
+            c["_signed"] = selected
+            if any(selected.values()):
+                policy = sha(
+                    (
+                        base_policy
+                        + json.dumps(adapter.receipts(selected), sort_keys=True)
+                    ).encode()
+                )
         unchanged_metadata = bool(old and meta(files) == meta(old["artifacts"]))
         same = unchanged_metadata and row[0] == policy
         prior = None
@@ -1190,7 +1310,7 @@ def run(base, args, c, versions, rules, db):
                 identity,
                 record,
                 counts,
-                rules,
+                dict(rules, signed=c.get("_signed", {})),
                 c.get("references", {}),
             )
             if old and not same and m["priority"] == "NO_NEW_SIGNAL":
@@ -1259,6 +1379,25 @@ def run(base, args, c, versions, rules, db):
                     **fingerprint_changes(old["artifacts"], files),
                     previous_decision=old["decision"],
                 )
+            )
+        if store:
+            # Never commit a result if review, withdrawal or expiry changed in flight.
+            current = store.clock()
+            indicators.require(
+                current >= started_at
+                and (expires is None or current < expires)
+                and db.execute("PRAGMA data_version").fetchone() == data_version,
+                "registry changed or signed pack validity ended; retry audit",
+            )
+            m["signed_packs"] = adapter.receipts(selected)
+            m["signed_scope"] = (
+                "complete-file hash leads only"
+                if quick
+                else "metadata reuse only"
+                if m is old
+                else "targeted sidecars only"
+                if focused
+                else "applicable checks attempted"
             )
         m["inventory_class"] = inventory_class(m["artifacts"])
         if isinstance(m.get("changes"), dict) and "changed_paths" in m["changes"]:

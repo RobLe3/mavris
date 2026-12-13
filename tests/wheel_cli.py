@@ -175,6 +175,43 @@ with tempfile.TemporaryDirectory() as work:
         )
     assert model.read_bytes() == raw
     assert len({cli(i, 0, "--history") for i in range(3)}) == 1
+    if "--signed" in sys.argv:
+        # Exercise only this temporary installation. Use a scoped PASS so
+        # an ignored rule or missing coverage cannot hide behind an old BLOCK.
+        sys.path.insert(0, str(root / "tests"))
+        from test_pack_registry import fixtures, R, scope
+
+        fixture = fixtures.PackTests()
+        fixture.setUp()
+        fixture.rule.update(value=digest, confidence="HIGH", format="gguf")
+        db = sqlite3.connect(state / "registry.sqlite3")
+        store = R.PackRegistry(db, "1.1.0.dev9")
+        scan = ["--new", "--model", str(package)]
+        cli(0, 0, *scan)
+        assert report(9)["summary"]["PASS"] == 1
+        store.pin(*scope, fixture.key)
+        release = store.stage(*scope, fixture.pack())
+        manifest = release["manifest_sha256"]
+        cli(1, 30, *scan)
+        assert report(10)["signed_packs"]["gaps"]
+        assert report(10)["summary"]["PASS"] == 0
+        for step in ("VALIDATED", "APPROVED", "ACTIVE"):
+            store.transition(*scope, 1, manifest, step, "synthetic control")
+        cli(2, 20, *scan)
+        (hit,) = report(11)["models"][0]["findings"]
+        assert hit["signature"]["manifest_sha256"] == manifest
+        assert manifest in (state / "reports/11.html").read_text()
+        cli(0, 20, *scan)
+        assert report(12)["summary"]["unchanged"] == 1
+        store.revoke_indicator(*scope, 1, manifest, "fixture", "withdraw control")
+        cli(1, 30, *scan)
+        assert report(13)["models"][0]["decision"] == "INCOMPLETE"
+        assert report(13)["summary"]["unchanged"] == 0
+        assert report(11)["models"][0]["decision"] == "BLOCK"
+        assert model.read_bytes() == raw
+        db.close()
+        print("Signed wheel PASS, pending gap, BLOCK, reuse and withdrawal verified.")
+        sys.exit(0)
     if sys.platform == "linux":
         assert not legacy.exists()
         cache = Path(work).resolve() / "outside home"

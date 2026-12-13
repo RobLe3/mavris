@@ -152,6 +152,25 @@ def screen(key, files, old, prior, identity, record, counts, rules, refs):
                     for x in rules.get("supplement", {}).get("indicators", [])
                 ):
                     leads.append(("IOC-101", "published digest", "file"))
+                for pack in rules.get("signed", {}).get("releases", []):
+                    for item in pack["supplement"]["indicators"]:
+                        if (
+                            item["type"] == "artifact_sha256"
+                            and item["value"] == digest
+                            and item["format"] in ("any", a["format"])
+                        ):
+                            leads.append(
+                                (
+                                    "IOC-101",
+                                    "signed digest lead: "
+                                    + pack["publisher"]
+                                    + "/"
+                                    + pack["pack"]
+                                    + " "
+                                    + item["id"],
+                                    "file",
+                                )
+                            )
                 expected = refs.get(a["path"], {}).get("sha256") or a.get(
                     "manifest_digest"
                 )
@@ -163,6 +182,15 @@ def screen(key, files, old, prior, identity, record, counts, rules, refs):
             record(
                 m, a, "COV-101", "window unreadable or unstable", "file", "INCOMPLETE"
             )
+    if rules.get("signed", {}).get("gaps"):
+        record(
+            m,
+            files[0],
+            "COV-101",
+            "signed pack unavailable or withdrawn",
+            "package",
+            "INCOMPLETE",
+        )
     if any(a.get("mount_gap") for a in files):
         record(
             m,

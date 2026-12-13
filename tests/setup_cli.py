@@ -90,7 +90,7 @@ with tempfile.TemporaryDirectory() as tmp:
     original = current.readlink()
     startup = run(["mavris", "--doctor"])
     assert b"startup OK" in startup
-    prior = old_wheel.name.split("-")[1] if args.previous else "1.1.0.dev8"
+    prior = old_wheel.name.split("-")[1] if args.previous else "1.1.0.dev9"
     assert prior.encode() in startup
     root = home / "fixtures"
     root.mkdir()
@@ -124,7 +124,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(["mavris", "--history"]) == before
     doctor = run(["mavris", "--doctor"])
     for message in (
-        b"1.1.0.dev8",
+        b"1.1.0.dev9",
         b"match local wheel RECORD",
         b"state permissions and registry quick_check OK",
         b"GGUF and Safetensors",
@@ -163,7 +163,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(["model-audit", "--history"]) == before
     assert b"startup OK" in run(["mavris", "--doctor"])
     print(
-        f"{prior} to dev8" if args.previous else "Same-version",
+        f"{prior} to dev9" if args.previous else "Same-version",
         "staged replacement, repair and history OK",
         flush=True,
     )

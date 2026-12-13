@@ -5,6 +5,7 @@ import datetime as dt
 import hashlib
 import json
 import re
+
 if __package__:
     from . import verify as V
     from .indicators import require, matches
@@ -674,3 +675,39 @@ def observations(snapshot, artifact, reference, runtimes):
                 where=where,
                 level=level,
             )
+
+
+def region(fmt):
+    if fmt == "source":
+        return "source"
+    if fmt in ("text", "index", "manifest"):
+        return "configuration"
+    return None
+
+
+def applicable(snapshot, formats):
+    """Select by declared scope, never by assuming an unchanged file digest."""
+    regions = {region(fmt) for fmt in formats}
+    return dict(
+        gaps=snapshot["gaps"],
+        releases=[
+            r
+            for r in snapshot["releases"]
+            if any(
+                i["format"] == "any" or i["format"] in formats
+                for i in r["supplement"]["indicators"]
+            )
+        ],
+        yara=[r for r in snapshot.get("yara", []) if r["region"] in regions],
+    )
+
+
+def receipts(snapshot):
+    return dict(
+        gaps=snapshot["gaps"],
+        releases=[
+            {k: v for k, v in r.items() if k != "supplement"}
+            for r in snapshot["releases"]
+        ],
+        yara=snapshot.get("yara", []),
+    )
