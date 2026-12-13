@@ -187,15 +187,15 @@ successor behavior. Use inert fixtures and disposable registries only.
 |---|---|---|---|---|
 | S01 | Re-run legacy JSON import, CLI, retained update and report comparisons unchanged | b829d51 T71–75, rules_cli.py | NOT_STARTED | Compatibility after extension |
 | S02 | Activate independent publishers with overlapping IDs and independent version sequences | ADR-016 | NOT_STARTED | Multi-pack coexistence and separation |
-| S03 | Validate bounded signed manifests, schema, size and member digests; reject duplicates and ambiguous paths | b829d51 indicators.validate | NOT_STARTED | Pack envelope controls |
-| S04 | Verify valid signatures with pinned publisher keys; deny foreign keys and unauthorized rotation | ADR-016 | NOT_STARTED | Authenticated update controls |
-| S05 | Exercise malformed, unsupported and unapproved imports; verify no auto-activation through any configured adapter | ADR-016 import contract | NOT_STARTED | Negative controls and adapter coverage |
+| S03 | Validate bounded signed manifests, schema, size and member digests; reject duplicates and ambiguous paths | 51143a8 [offline tests](../../signatures/README.md#verification-evidence) | SATISFIED | Schema 1 JSON only; reverify on any envelope extension |
+| S04 | Verify valid signatures with pinned publisher keys; deny foreign keys and unauthorized rotation | 51143a8 [offline tests](../../signatures/README.md#verification-evidence) | IN_PROGRESS | Explicit key pin tested; durable trust and rotation policy pending |
+| S05 | Exercise malformed, unsupported and unapproved imports; verify no auto-activation through any configured adapter | 51143a8 [offline tests](../../signatures/README.md#verification-evidence) | IN_PROGRESS | Malformed input checks passed; no activation adapters tested |
 | S06 | Validate portable YARA provenance, positive and negative fixtures, isolation, timeout, scope and forbidden dependencies | [Candidate controls](../../signatures/candidates/README.md#expanded-inert-controls--dev6) | IN_PROGRESS | No portable import, approval or forced timeout yet |
 | S07 | Round-trip provenance, license, confidence, scope, signer, review and activation history in SQLite and reports | ADR-016 | NOT_STARTED | Metadata and audit trail |
-| S08 | Test correction, retirement, revocation, expiry, anti-rollback and inconsistent histories across restarts | b829d51 indicator_updates | NOT_STARTED | Lifecycle transitions |
+| S08 | Test correction, retirement, revocation, expiry, anti-rollback and inconsistent histories across restarts | 51143a8 [offline tests](../../signatures/README.md#verification-evidence) | IN_PROGRESS | Clock and supplied history checked; persistent controls pending |
 | S09 | Inject validation and commit failures; retain the last valid set without reviving withdrawn content | b829d51 rules_cli.py | NOT_STARTED | Transactional controls |
 | S10 | Compare stored hashes, identities and versions; prove selective invalidation and no unconditional weight reads | [Read-only controls](../../signatures/candidates/README.md#read-only-retrospective-check) | IN_PROGRESS | Runtime version comparison and selective invalidation pending |
 | S11 | Exercise all indicator kinds, scoped patterns, partial reads and unsupported cases; mandatory gaps prevent PASS | b829d51 indicators.matches | NOT_STARTED | Match semantics and coverage reconciliation |
-| S12 | Verify disconnected local import, review, activation and use with no external requests | ADR-016 | NOT_STARTED | Offline controls |
+| S12 | Verify disconnected local import, review, activation and use with no external requests | 51143a8 [offline tests](../../signatures/README.md#verification-evidence) | IN_PROGRESS | Disconnected verification only; import and activation pending |
 | S13 | Re-run applicable INV-001–020 checks including non-execution, local privacy and historical integrity | Existing invariant mapping | NOT_STARTED | Post-change regression evidence |
 | S14 | Document schema, key management, adapters, commands, failure recovery and results; reproduce on supported targets | ADR-016 | NOT_STARTED | User documentation and qualification |

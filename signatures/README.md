@@ -1,0 +1,85 @@
+# MAVRIS · offline signature pack review
+
+This checkout-only tool verifies **one signed JSON candidate** for review.
+It never imports rules into SQLite, changes the installed scanner, retrieves
+URLs or approves a publisher. It is not part of the application wheel. The
+[research register](candidates/README.md) is unsigned and remains inactive.
+
+Use the reviewed CPython 3.12 environment from the private build on an
+ARM64 test host. Obtain the expected publisher, pack name and raw Ed25519
+public key (64 lowercase hex characters) independently of the candidate.
+Do not pass private keys. Reject a key supplied solely by the pack.
+
+    python3.12 -IB signatures/verify.py /absolute/path/to/pack \
+        --publisher "$PUBLISHER" --pack "$PACK" --public-key "$TRUSTED_PUBLIC_KEY" \
+        --first
+
+For a successor, replace --first with:
+
+    --previous "$PRIOR_VERSION" "$PRIOR_MANIFEST_SHA256"
+
+Use the last independently trusted checkpoint for this specific publisher
+and pack, **not** the previous digest claimed by the candidate. Never retry
+a rejected update as a first release. Successful verification prints a
+bounded JSON summary with PENDING_REVIEW and returns 0. A rejected pack
+returns 40; syntax errors return 2. A successful result binds the bytes read,
+not future contents of that directory. It does not establish detection
+quality, rights, currentness, a model verdict or permission to activate.
+
+## Schema 1
+
+Use an ordinary local directory. Only the following names are accepted.
+No archives, links, additional files, downloads or executable plug-ins.
+
+* manifest.json: 1–16,384 UTF-8 bytes. The publisher signs the exact file,
+  including any whitespace. Never reserialize it before verification.
+* manifest.sig: exactly 64 raw Ed25519 signature bytes over manifest.json.
+* indicators.json: at most 1 MiB. A nonempty [legacy JSON supplement](../rules/README.md)
+  with the same version as the envelope. Each indicator retains its source,
+  date, confidence and applicability. No external YARA or advisory files yet.
+
+All manifest fields are required. No extra fields or duplicate JSON keys.
+
+| Field | Contract |
+|---|---|
+| schema | Integer 1 |
+| publisher, pack | Each matches the explicit expected ID; 1–63 lowercase ASCII letters, digits, dot, underscore or hyphen, starting alphanumeric |
+| key_sha256 | Lowercase SHA-256 of the independent 32-byte public key, not a way to acquire that key |
+| version, previous | First: integer 1 and null. Otherwise previous version plus one (below 2^63) and lowercase SHA-256 of the previous manifest bytes |
+| minimum_mavris | Numeric major.minor.patch, 1–6 digits each, compared using packaging.version; prereleases sort before finals |
+| created, expires | UTC YYYY-MM-DDTHH:MM:SSZ; creation inclusive, expiry exclusive |
+| license | Declared identifier up to 96 ASCII characters, starting alphanumeric; syntax check only, not rights verification |
+| contents | Object with exactly one key, indicators.json, whose value has only size (exact integer byte count) and sha256 (lowercase hexadecimal file digest) |
+
+The verifier uses [cryptography 51.0.1 Ed25519 verification](https://cryptography.io/en/51.0.1/hazmat/primitives/asymmetric/ed25519/)
+and the existing MAVRIS indicator validator. The caller must provision
+a valid dedicated public key and a reliable clock. This is not a trusted
+key registry: changing the supplied key or checkpoint changes the trust
+assumption. The tool does not store a high-water mark, implement key
+rotation, discover revocations, ensure delivery of newer releases or
+authorize a second publisher. Check each release independently.
+
+For network updates, evaluate [python-tuf](https://github.com/theupdateframework/python-tuf)
+against the [TUF threat model](https://theupdateframework.io/docs/security/).
+A verified offline signature and a caller-supplied predecessor do not
+provide repository freshness, delegated authority or recovery from a
+compromised key. No TUF client or online feed is enabled here. Activation
+and persistent trust remain separate [ADR-016](../docs/architecture/adr/ADR-016.md)
+requirements.
+
+## Verification evidence
+
+Source 51143a8. Run `python3.12 -IB tests/test_signature_pack.py -v`
+with the locked development dependencies. Six tests passed on macOS
+27.2.1 ARM64 with CPython 3.12.8 under a deny-network profile and six
+passed in the network-disabled Debian 13 ARM64 container with CPython
+3.12.13. No native x86-64 or Windows run. The two environments used
+inert data and ephemeral test keys only.
+
+Controls included valid first and successor releases, separate publisher
+keys, a foreign signature, attempted key substitution, an altered member,
+unknown and duplicate fields, a version gap, incorrect predecessor, replay,
+expired and future dates, an incompatible minimum, extra or missing files,
+links, size limits and a Unicode path. Successful CLI verification left
+the fixture unchanged and created no state in its disposable home.
+No production signature, publisher approval or live registry was involved.
