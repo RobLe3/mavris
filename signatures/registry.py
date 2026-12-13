@@ -10,6 +10,8 @@ from indicators import require, matches
 
 # Same connection as the audit registry; no default path, network or key discovery.
 TABLES = (
+    """CREATE TABLE IF NOT EXISTS pack_receipts(
+        event_id INTEGER PRIMARY KEY, public_key BLOB NOT NULL, app_version TEXT NOT NULL)""",
     """CREATE TABLE IF NOT EXISTS pack_keys(
         publisher TEXT, pack TEXT, public_key BLOB NOT NULL,
         PRIMARY KEY(publisher,pack))""",
@@ -173,8 +175,12 @@ class PackRegistry:
                     "PENDING_REVIEW",
                 ),
             )
-            self.event(
+            intake = self.event(
                 scope, *identity[2:], "PENDING_REVIEW", "authenticated; not approved"
+            )
+            self.db.execute(
+                "INSERT INTO pack_receipts VALUES(?,?,?)",
+                (intake, self.key(scope), self.app_version),
             )
             return release
 
@@ -237,6 +243,8 @@ class PackRegistry:
             (*scope, version, digest),
         ).fetchone()
         require(raw is not None and sha(raw[0]) == digest, "release identity mismatch")
+        # A valid signature alone cannot replace missing local approval evidence.
+        self._history(scope, version)
         release = self.verify(
             scope,
             dict(zip(("manifest.json", "manifest.sig", "indicators.json"), raw[:3])),
@@ -276,6 +284,79 @@ class PackRegistry:
                 ).fetchone()[0]
                 require(version == latest, "superseded release")
             self._change(scope, version, digest, state, note)
+
+    def history_report(self, publisher, pack, version):
+        """One historical JSON-ready record. Never consult this to authorize use."""
+        scope = publisher, pack
+        with self.transaction():
+            return self._history(scope, version)
+
+    def _history(self, scope, version):
+        publisher, pack = scope
+        row = self.db.execute(
+            """SELECT digest,manifest,signature,content,state FROM pack_releases
+              WHERE publisher=? AND pack=? AND version=?""",
+            (*scope, version),
+        ).fetchone()
+        require(row is not None, "unknown release")
+        digest, manifest, signature, content, state = row
+        require(sha(manifest) == digest, "historical digest mismatch")
+        events = self.db.execute(
+            """SELECT seq,stamp,event,note,digest FROM pack_events
+            WHERE publisher=? AND pack=? AND version=? ORDER BY seq LIMIT 8""",
+            (*scope, version),
+        ).fetchall()
+        require(
+            events
+            and len(events) <= 6
+            and events[0][2] == "PENDING_REVIEW"
+            and all(e[4] == digest for e in events)
+            and events[-1][2] == state,
+            "inconsistent release events",
+        )
+        chain = ["PENDING_REVIEW", "VALIDATED", "APPROVED", "ACTIVE", "RETIRED"]
+        recorded = [e[2] for e in events]
+        if recorded[-1] == "REVOKED":
+            recorded.pop()
+        elif recorded[-1] == "EXPIRED":
+            require(recorded[-2:] == ["ACTIVE", "EXPIRED"], "invalid expiry")
+            recorded.pop()
+        require(recorded == chain[: len(recorded)], "invalid review history")
+        seq, stamp = events[0][:2]
+        context = self.db.execute(
+            "SELECT public_key,app_version FROM pack_receipts WHERE event_id=?",
+            (seq,),
+        ).fetchone()
+        require(context is not None, "historical verification receipt unavailable")
+        key, app = context
+        pin = self.db.execute(
+            """SELECT digest FROM pack_events WHERE publisher=? AND pack=?
+                     AND seq<? AND event IN ('PINNED','ROTATED') ORDER BY seq DESC LIMIT 1""",
+            (*scope, seq),
+        ).fetchone()
+        require(pin and pin[0] == sha(key), "historical trust mismatch")
+        result = V.verify(
+            {
+                "manifest.json": manifest,
+                "manifest.sig": signature,
+                "indicators.json": content,
+            },
+            publisher=publisher,
+            pack=pack,
+            public_key=key,
+            current_version=app,
+            now=dt.datetime.fromisoformat(stamp),
+            previous=self.prior(scope, version),
+        )
+        require(result["version"] == version, "historical version mismatch")
+        return dict(
+            scope="HISTORICAL_ONLY",
+            app_version=app,
+            at_intake=result,
+            last_recorded_state=state,
+            rules=json.loads(content)["indicators"],
+            events=[dict(seq=i, stamp=t, state=s, note=n) for i, t, s, n, _ in events],
+        )
 
     def snapshot(self):
         """Verify active content again; a missing active release is a coverage gap."""

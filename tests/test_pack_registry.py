@@ -188,6 +188,55 @@ class RegistryTests(unittest.TestCase):
                 self.store.stage(*scope, files)
         self.assertFalse(self.hits())
 
+    def test_historical_receipts(self):
+        self.advance(self.first)
+        self.advance(self.second)
+        self.store.transition(*scope, 1, self.one, "REVOKED", "withdraw retired")
+        self.store.pin(*scope, self.b.key, expected_old=sha(self.a.key))
+        self.now += dt.timedelta(days=28000)
+        self.open()
+        changes = self.db.total_changes
+        report = json.loads(json.dumps(self.store.history_report(*scope, 1)))
+        self.assertEqual(self.db.total_changes, changes)
+        self.assertEqual(report["scope"], "HISTORICAL_ONLY")
+        self.assertEqual(report["rules"], [self.a.rule])
+        self.assertEqual(report["at_intake"]["key_sha256"], sha(self.a.key))
+        self.assertEqual(report["at_intake"]["license"], "LicenseRef-Fixture")
+        self.assertEqual(report["last_recorded_state"], "REVOKED")
+        self.assertEqual(
+            [x["state"] for x in report["events"]],
+            ["PENDING_REVIEW", "VALIDATED", "APPROVED", "ACTIVE", "RETIRED", "REVOKED"],
+        )
+        self.assertFalse(self.hits())
+        with self.db:
+            self.db.execute("UPDATE pack_receipts SET public_key=?", (self.b.key,))
+        with self.assertRaises(Error):
+            self.store.history_report(*scope, 1)
+
+    def test_missing_receipt_and_event_gap(self):
+        self.advance(self.first)
+        self.advance(self.second)
+        with self.db:
+            self.db.execute(
+                "DELETE FROM pack_events WHERE version=1 AND event='APPROVED'"
+            )
+            self.db.execute(
+                "DELETE FROM pack_receipts WHERE event_id=(SELECT max(event_id) FROM pack_receipts)"
+            )
+        for version in (1, 2):
+            with self.assertRaises(Error):
+                self.store.history_report(*scope, version)
+
+    def test_missing_approval_fails_closed(self):
+        self.advance(self.first)
+        with self.db:
+            self.db.execute("DELETE FROM pack_events WHERE event='APPROVED'")
+        self.open()
+        with self.assertRaises(Error):
+            self.store.snapshot()
+        self.store.transition(*scope, 1, self.one, "REVOKED", "broken review chain")
+        self.assertTrue(self.store.snapshot()["gaps"])
+
     def test_storage_drift(self):
         self.advance(self.first)
         with self.db:

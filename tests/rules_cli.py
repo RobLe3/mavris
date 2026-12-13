@@ -68,11 +68,50 @@ with tempfile.TemporaryDirectory() as td:
     report = json.loads((root / "reports/3.json").read_text())
     assert report["summary"]["inspected"] == 1
     assert "LMSCA-IOC-003" in [x["id"] for x in report["models"][0]["findings"]]
+    if "--coexist" in sys.argv:
+        # Same rule ID and hash, different confidence. The installed audit
+        # path must not reinterpret a separate development registry entry.
+        import sqlite3
+
+        sys.path.insert(0, str(src / "tests"))
+        from test_pack_registry import fixtures, R, scope
+
+        control = fixtures.PackTests()
+        control.setUp()
+        control.rule["value"] = marker["value"]
+        db = sqlite3.connect(root / "registry.sqlite3")
+        before = R.V.indicators.current(db)
+        assert before["digest"] == pin
+        store = R.PackRegistry(db, "1.1.0.dev7", lambda: control.now)
+        store.pin(*scope, control.key)
+        release = store.stage(*scope, control.pack())
+        for state in ("VALIDATED", "APPROVED", "ACTIVE"):
+            store.transition(*scope, 1, release["manifest_sha256"], state, "control")
+        historical = store.history_report(*scope, 1)
+        assert R.V.indicators.current(db) == before
+        db.close()
     cli(40, *update, "1" * 64)
     cli(20, *scan)
     print(
         "Bundled activation, rejection, trusted supplement, cache invalidation and retained block verified in isolated CLI."
     )
+    if "--coexist" in sys.argv:
+        retained = json.loads((root / "reports/4.json").read_text())
+        assert retained["summary"]["unchanged"] == 1
+        assert (
+            retained["models"][0]["decision"]
+            == report["models"][0]["decision"]
+            == "BLOCK"
+        )
+        assert retained["models"][0]["findings"] == [
+            dict(x, observation="reused") for x in report["models"][0]["findings"]
+        ]
+        db = sqlite3.connect(root / "registry.sqlite3")
+        store = R.PackRegistry(db, "1.1.0.dev7", lambda: control.now)
+        assert store.history_report(*scope, 1) == historical
+        assert R.V.indicators.current(db) == before
+        db.close()
+        print("Signed history and legacy report preserved across rejected update.")
     approved = lock.read_bytes()
     lock.write_bytes(approved + b"\n")
     cli(40, "--doctor")
