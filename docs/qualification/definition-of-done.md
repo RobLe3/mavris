@@ -71,7 +71,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C02 | Install per-user from pinned artifacts automatically | 088a2e3 [setup_cli.py](../experimental-setup.md#test-record--088a2e3) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | b362db0 [connection checks](../experimental-setup.md#offline-mode-binding--b362db0) | IN_PROGRESS | No covered Linux attempts observed; Mac outer sandbox conflicts with doctor, additional targets untested |
+| C05 | Install complete verified bundle without network attempts | 89ed79e [provisioning controls](../experimental-setup.md#mac-build-step-network-restriction) | IN_PROGRESS | No covered Linux attempts observed; Mac build steps restricted, not all attempts traced; additional targets untested |
 | C06 | Upgrade preserving state and refusing active audits | b123e01 [dev1 to dev2](../experimental-setup.md#dev2-upgrade) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
 | C07 | Repair damaged components without changing evidence | 088a2e3 setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
 | C08 | Demonstrate rollback after failed upgrade | 088a2e3 setup_cli.py | SATISFIED | Injected staging failure retained prior commands on both arm64 test targets; not database rollback |

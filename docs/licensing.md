@@ -517,3 +517,21 @@ the reference hashes independently of the files.
 | scripts/setup.py | `1e834699a782e79da94d66bafb4e25c8288ad27dd011869e1f717c6e6f4e69f2` |
 | mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz | `d4ff6abc7d9e4baef5e586cd02718c19d3f084e172e21817b8f8cd94102c4f10` |
 | mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz | `2972a0d4302d880965a21954c8ec6ab10f211c073668a52b7a5c6061269b5e0a` |
+
+### Provisioning rehearsal · 89ed79e
+
+Private unsigned review31 supersedes review23 for installer testing.
+Same build23 application wheel and sdist; no new dependencies or permissions
+to redistribute. Repeated the [offline generator](#private-offline-archive-review--cd8dd51)
+with build23 and review31. All 149 outer hashes, 214 inner entries per
+target and three CycloneDX XML validations passed. Compared with review23,
+only scripts/offline_setup.py, SBOM.cdx.json and SHA256SUMS changed inside
+each bundle. The archive installer matches the checkout with only the
+offline flag changed. [Setup results](experimental-setup.md#mac-build-step-network-restriction).
+
+| File | SHA-256 |
+|---|---|
+| SHA256SUMS | `4e83936d0769960b6c829b7492f93f656c24894213086dddf534ac48fdfb04b8` |
+| scripts/setup.py | `689940887a3995d303ef227e1c7a3e2e93810c04c1a216836a15238da49d3c14` |
+| mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz | `ab3be2883617b78e83c85649a099ab1a30a89aac071b83cb971f4cb947d62b16` |
+| mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz | `6732db2d2292fd1da04c2fe497ae4c80f554e09cbcbafb8154fed791d6921a70` |

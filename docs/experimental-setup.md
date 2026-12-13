@@ -459,3 +459,33 @@ offline from source. The [Linux observer](#dev4-offline-connection-checks)
 reported no covered calls during the archive test and detected the
 grandchild controls on both sides. Mac outbound attempts were not traced.
 No claim of OS-level network containment follows from build-mode checks.
+
+### Mac build-step network restriction
+
+Installer 89ed79e, [private review31 archives](licensing.md#provisioning-rehearsal--89ed79e).
+On macOS, setup runs venv (including its child processes), pip install,
+pip check and source builds under a deny-network sandbox. All pip installs
+use verified local wheels. There is no unrestricted retry. Online acquisition
+of pinned wheels by the parent remains separate. This does not sandbox
+the installer itself, the two doctor processes or every operating system
+service. Doctor still starts its own restricted scanner workers. Wrapping
+the entire installer in a second sandbox prevented those workers from
+starting in the earlier test.
+
+Run `python3.12 -IB tests/test_setup.py` and the existing disposable
+`tests/offline_cli.py ARCHIVE SHA256` rehearsal. On macOS ARM64 27.2.1
+(CPython 3.12.8), 13/13 setup tests passed. A grandchild could read the
+test marker on every attempt. Its loopback connection succeeded outside
+the provisioning sandbox, returned a permission error inside it, and
+succeeded outside again. A simulated sandbox failure stopped provisioning
+on the first call. A separate disposable offline source install reproduced
+the pinned wheel, passed doctor, retained empty history and preserved
+the registry on default removal.
+
+On local Debian 13 ARM64 (CPython 3.12.13), 12 setup tests passed; the
+Mac-only loopback control was skipped. The [Linux observation
+test](#dev4-offline-connection-checks) saw both expected grandchild
+controls and no covered calls during the rehearsal. Both archives passed
+manifest, tamper, installation, doctor, CLI, inert scan, reuse and default
+removal checks. These tests do not establish the absence of connection
+attempts across all Mac processes. C05 remains open.
