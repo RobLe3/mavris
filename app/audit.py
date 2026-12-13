@@ -721,7 +721,15 @@ def main():
         raise ValueError()
     rules = json.loads(seed)
     versions = {"LMSCA": APP}
-    for name in ("gguf-radar", "modelaudit", "safetensors", "gguf", "numpy", "onnx"):
+    for name in (
+        "gguf-radar",
+        "modelaudit",
+        "safetensors",
+        "gguf",
+        "numpy",
+        "onnx",
+        "yara-python",
+    ):
         try:
             versions[name] = version(name)
         except Exception:
@@ -740,7 +748,7 @@ def main():
                 sys.executable,
                 "-IB",
                 "-c",
-                "import gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
+                "import yara,gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
             ],
             check=True,
             env={"PROMPTFOO_DISABLE_TELEMETRY": "1", "HOME": "/var/empty"},

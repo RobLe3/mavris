@@ -459,6 +459,21 @@ def run(f, fmt, cap):
     size = st.st_size
     if not stat.S_ISREG(st.st_mode):
         raise Limit("not regular")
+    import yara
+
+    rules = (Path(__file__).resolve().parents[1] / "rules/radar.yar").read_bytes()
+    if (
+        hashlib.sha256(rules).hexdigest()
+        != "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87"
+    ):
+        raise Limit("YARA rule drift")
+    compiled = yara.compile(source=rules.decode(), includes=False)
+    sample = f.read(min(size, cap))
+    for hit in compiled.match(data=sample, timeout=10):
+        issue("IOC-002", "Radar YARA " + hit.rule, "prefix")
+    out["checks"]["YARA_prefix_bytes"] = len(sample)
+    del sample
+    f.seek(0)
     fingerprint(f)
     f.seek(0)
     magic = f.read(16)

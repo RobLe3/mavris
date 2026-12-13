@@ -230,6 +230,7 @@ def discover(args, config, base):
                 and not only
                 and (
                     "hub" in d.parts
+                    or d.parent.name.startswith("models--")
                     or ".ollama" in d.parts
                     or (d.parent / "manifests").is_dir()
                 )
@@ -285,7 +286,11 @@ def discover(args, config, base):
                     ext
                     or not (
                         only
-                        or "model" in str(d).lower()
+                        or any(
+                            x.lower()
+                            in ("models", "model", "mlx", "llama.cpp", "weights")
+                            for x in d.parts
+                        )
                         or "snapshots" in d.parts
                         or "cache" in d.parts
                         or args.model
@@ -355,6 +360,17 @@ def discover(args, config, base):
             ):
                 notes.append(str(root) + " excluded root")
                 continue
+            if str(root).startswith("/Volumes/"):
+                mounts = subprocess.check_output(
+                    ["/sbin/mount"], text=True, timeout=5
+                ).splitlines()
+                if not any(
+                    " on /Volumes/" + root.parts[2] + " (" in line
+                    and "local" in line.split(" (")[-1].split(", ")
+                    for line in mounts
+                ):
+                    errors.append(str(root) + " excluded: volume not verified local")
+                    continue
             if not root.exists():
                 (
                     errors

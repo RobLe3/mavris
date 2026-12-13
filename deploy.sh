@@ -4,7 +4,7 @@ umask 077
 base="$HOME/.local/share/model-audit"
 mkdir -p "$base"/app "$base"/reports "$base"/logs "$base"/rules "$base"/tests "$HOME/.local/bin"
 cp app/*.py "$base/app/"
-cp rules/seed.json "$base/rules/"
+cp rules/radar.yar rules/seed.json "$base/rules/"
 cp requirements.lock sources.tsv "$base/"
 [ -e "$base/config.toml" ] || cp config.toml "$base/"
 [ ! -f README.md ] || cp README.md "$base/"
