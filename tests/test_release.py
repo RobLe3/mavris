@@ -162,6 +162,50 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 native_links.imports(bad, fmt, arch)
 
+    def test_linux_version_requirements(self):
+        fmt, arch = native_links.PROFILES["linux-arm64"][1:]
+        deps = ["libc.so.6"]
+
+        def parse(*versions, count=None, library=deps[0], machine=arch, flag="0"):
+            text = f"File: <stdin>\nFormat: {fmt}\nArch: {machine}\nAddressSize: 64bit\nVersionDefinitions [\n  Name: GLIBC_2.40\n]\nVersionRequirements [\n"
+            if versions:
+                text += "  Dependency {\n    Version: 1\n"
+                text += f"    Count: {count if count is not None else len(versions)}\n    FileName: {library}\n    Entries [\n"
+                for version in versions:
+                    text += (
+                        "      Entry {\n        Hash: 1\n        Flags [ (0x0)\n        ]\n        Index: 2\n        Name: "
+                        + version
+                        + "\n      }\n"
+                    )
+                text += "    ]\n  }\n"
+            if flag != "0":
+                text = text.replace(
+                    "Flags [ (0x0)", f"Flags [ (0x{flag})\n          Weak (0x{flag})"
+                )
+            return native_links.elf_requirements((text + "]").encode(), deps, fmt, arch)
+
+        self.assertEqual(
+            parse("GLIBC_2.18", flag="2")["weak_version_needs"],
+            {deps[0]: ["GLIBC_2.18"]},
+        )
+        with self.assertRaises(RuntimeError):
+            parse("GLIBC_2.18", flag="3")
+        self.assertIsNone(parse()["highest_glibc"])
+        ok = parse("GLIBC_2.9", "GLIBC_2.28", "GLIBC_2.2.5", "GLIBCXX_3.4.29")
+        self.assertEqual(ok["highest_glibc"], "2.28")
+        self.assertFalse(ok["above_glibc_2_28"])
+        self.assertTrue(parse("GLIBC_2.28.1")["above_glibc_2_28"])
+        self.assertTrue(parse("GLIBC_2.34")["above_glibc_2_28"])
+        for kw in (dict(count=2), dict(library="other"), dict(machine="x86_64")):
+            with self.assertRaises(RuntimeError):
+                parse("GLIBC_2.17", **kw)
+        for args in (("GLIBC_PRIVATE",), ("GLIBC_2.17", "GLIBC_2.17")):
+            with self.assertRaises(RuntimeError):
+                parse(*args)
+        for data in (b"[]", b"[{}]", b"["):
+            with self.assertRaises(RuntimeError):
+                native_links.elf_requirements(data, deps, fmt, arch)
+
     def test_mach_install_name_is_not_import(self):
         blob = (
             b"MH_MAGIC_64 ARM64 ALL 0x00 DYLIB 2 100\n"

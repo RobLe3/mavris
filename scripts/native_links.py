@@ -135,12 +135,75 @@ def check_exports(data, members, filename):
     return len(symbols)
 
 
-def invoke(tool, args, data):
+def elf_requirements(data, deps, fmt, arch):
+    """Read the LLVM text table. LLVM 23 emits invalid JSON for some definitions."""
+    text = data.decode("ascii").strip()
+    setup.require(
+        text.startswith(
+            f"File: <stdin>\nFormat: {fmt}\nArch: {arch}\nAddressSize: 64bit\n"
+        )
+        and text.count("\nVersionRequirements [\n") == 1,
+        "Missing ELF version table",
+    )
+    lines = iter(text.split("\nVersionRequirements [\n")[1].splitlines())
+
+    def field(pattern):
+        line = next(lines, None)
+        match = re.fullmatch(pattern, line or "")
+        setup.require(match is not None, "Unexpected version record")
+        return match[1] if match.lastindex else None
+
+    needs = {}
+    glibc = []
+    weak = {}
+    while field(r"(  Dependency \{|\])") != "]":
+        field("    Version: 1")
+        count = int(field(r"    Count: ([0-9]{1,5})"))
+        name = field(r"    FileName: ([@a-zA-Z0-9_./+:-]+)")
+        setup.require(
+            name in deps and name not in needs and count > 0,
+            "Invalid version dependency",
+        )
+        field(r"    Entries \[")
+        needs[name] = []
+        for _ in range(count):
+            field(r"      Entry \{")
+            field(r"        Hash: [0-9]+")
+            flag = field(r"        Flags \[ \(0x([02])\)")
+            if flag == "2":
+                field(r"          Weak \(0x2\)")
+            field(r"        \]")
+            field(r"        Index: [0-9]+")
+            version = field(r"        Name: ([a-zA-Z0-9_.+-]{1,128})")
+            field(r"      \}")
+            setup.require(version not in needs[name], "Duplicate version")
+            needs[name].append(version)
+            if flag == "2":
+                weak.setdefault(name, []).append(version)
+            if version.startswith("GLIBC_"):
+                setup.require(
+                    re.fullmatch(r"GLIBC_[0-9]+(?:\.[0-9]+){1,2}", version),
+                    "Unknown glibc requirement",
+                )
+                glibc.append(tuple(map(int, version[6:].split("."))))
+        field(r"    \]")
+        field(r"  \}")
+    setup.require(next(lines, None) is None, "Trailing version data")
+    highest = max(glibc, default=None)
+    return dict(
+        version_needs=needs,
+        weak_version_needs=weak,
+        highest_glibc=".".join(map(str, highest)) if highest else None,
+        above_glibc_2_28=bool(highest and highest > (2, 28, 0)),
+    )
+
+
+def invoke(tool, args, data, limit=1 << 20):
     result = subprocess.run(
         [tool, *args], input=data, capture_output=True, env={"LC_ALL": "C"}, timeout=15
     )
     setup.require(
-        not result.returncode and not result.stderr and len(result.stdout) <= 1 << 20,
+        not result.returncode and not result.stderr and len(result.stdout) <= limit,
         "LLVM inspection failed",
     )
     return result.stdout
@@ -234,6 +297,20 @@ def inspect(tool, wheels, target):
                                     fmt,
                                     arch,
                                 )
+                            if fmt.startswith("elf"):
+                                row.update(
+                                    elf_requirements(
+                                        invoke(
+                                            tool,
+                                            ["--version-info", "-"],
+                                            data,
+                                            16 << 20,
+                                        ),
+                                        deps,
+                                        fmt,
+                                        arch,
+                                    )
+                                )
                         except (RuntimeError, UnicodeError, subprocess.TimeoutExpired):
                             row.update(status="UNRESOLVED")
                         else:
@@ -277,5 +354,9 @@ if __name__ == "__main__":
             indent=2,
         )
     )
-    if any(row["status"] == "UNRESOLVED" for rows in results.values() for row in rows):
+    if any(
+        row["status"] == "UNRESOLVED" or row.get("above_glibc_2_28")
+        for rows in results.values()
+        for row in rows
+    ):
         sys.exit(30)
