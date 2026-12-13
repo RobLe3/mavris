@@ -1102,6 +1102,34 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(a["numeric"]["unsupported_tensors"], 1)
         self.assertEqual(self.m["metadata"]["affine_pairs_checked"], 0)
 
+    def test126_missing_relative_root_keeps_run_incomplete(self):
+        self.put(trust=True)
+        self.args.model = None
+        self.args.root = ["not downloaded"]
+        fake_home = self.b / "home"
+        fake_home.mkdir()
+        with patch.object(D, "H", fake_home), contextlib.chdir(self.b):
+            self.c["roots"] = ["models"]
+            self.assertEqual(self.scan(), "PASS")
+            self.assertEqual(self.s["coverage_errors"], 1)
+            self.assertEqual(self.rc, 30)
+            (self.b / "not downloaded").mkdir()
+            self.assertEqual(self.scan(), "PASS")
+            self.assertEqual(self.rc, 0)
+
+    def test127_explicit_exclusion_is_coverage_error(self):
+        self.put(trust=True)
+        self.args.model = None
+        fake_home = self.b / "home"
+        fake_home.mkdir()
+        excluded = self.b / "CloudStorage"
+        excluded.mkdir()
+        with patch.object(D, "H", fake_home):
+            self.args.root = [str(self.d), str(excluded)]
+            self.assertEqual(self.scan(), "PASS")
+            self.assertEqual(self.rc, 30)
+            self.assertEqual(self.s["coverage_errors"], 1)
+
     def test63_missing_bias_not_guessed(self):
         self.packed_file(with_bias=False)
         self.put("config.json", b'{"quantization":{"bits":4,"group_size":32}}')

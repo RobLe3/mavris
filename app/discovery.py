@@ -194,12 +194,12 @@ def discover(args, config, base):
                 "modified_ns": st.st_mtime_ns,
                 "changed_ns": st.st_ctime_ns,
             }
+    requested = [args.model] if args.model else config["roots"] + args.root
+    required = list(dict.fromkeys(Path(p).expanduser().absolute() for p in requested))
     if args.model:
-        roots = [Path(args.model).expanduser().absolute()]
+        roots = required
     else:
-        roots.extend(
-            Path(p).expanduser().absolute() for p in config["roots"] + args.root
-        )
+        roots.extend(required)
         if not getattr(args, "quick", False):
             roots.append(H)
         else:
@@ -209,7 +209,7 @@ def discover(args, config, base):
             roots = [
                 x
                 for x in roots
-                if x != Path("/Users/Shared") or str(x) in config["roots"] + args.root
+                if x != Path("/Users/Shared") or x in required
             ]
         if args.all_local:
             roots += list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
@@ -516,6 +516,9 @@ def discover(args, config, base):
     scanned = 0
     last = time.monotonic()
     for root in dict.fromkeys(roots):
+        # A skipped fallback location is a note. An explicitly requested
+        # location that could not be inspected invalidates run coverage.
+        unavailable = errors if root in required else notes
         try:
             if (
                 not root.is_absolute()
@@ -533,7 +536,7 @@ def discover(args, config, base):
                     for x in ("CloudStorage", "Mobile Documents", "Network", "System")
                 )
             ):
-                notes.append(str(root) + " excluded root")
+                unavailable.append(str(root) + " excluded root")
                 continue
             if str(root).startswith("/Volumes/"):
                 mounts = subprocess.check_output(
@@ -547,14 +550,10 @@ def discover(args, config, base):
                     errors.append(str(root) + " excluded: volume not verified local")
                     continue
             if not root.exists():
-                (
-                    errors
-                    if args.model or str(root) in config["roots"] + args.root
-                    else notes
-                ).append(str(root) + " missing")
+                unavailable.append(str(root) + " missing")
                 continue
             if hasattr(os, "ST_LOCAL") and not os.statvfs(root).f_flag & os.ST_LOCAL:
-                notes.append(str(root) + " nonlocal")
+                unavailable.append(str(root) + " nonlocal")
                 continue
             if root.is_file():
                 directory(
@@ -605,6 +604,7 @@ def discover(args, config, base):
                             or getattr(st, "st_flags", 0) & 0x40000000
                         )
                     except OSError:
+                        errors.append(str(p) + " inaccessible")
                         skip = True
                     if skip:
                         dirs.remove(n)
