@@ -19,11 +19,11 @@ ignored evidence/, and the directories containing all runtime and build
 wheels. The example uses the local qualification layout:
 
     python3.12 -IB tests/test_release.py
-    python3.12 -IB tests/package_contents.py evidence/build12
-    python3.12 -IB scripts/release_evidence.py evidence/build12 \
-        evidence/arm64-review evidence/runtime-wheels \
+    python3.12 -IB tests/package_contents.py evidence/build13
+    python3.12 -IB scripts/release_evidence.py evidence/build13 \
+        evidence/review13 evidence/runtime-wheels \
         evidence/build-wheels evidence/linux-aarch64
-    (cd evidence/arm64-review && shasum -a 256 -c SHA256SUMS)
+    (cd evidence/review13 && shasum -a 256 -c SHA256SUMS)
 
 Do not run a manifest from an untrusted source. Keep inventories and
 binary artifacts out of Git. The generated tree includes private review
@@ -63,7 +63,7 @@ New SBOM timestamps and serial numbers change the manifest.
 * Wheel: `7bbf73a1981d329ae262115c2b2c272fcfb8e13b7fca3efb05c2b32d0a59293a`
 * Source: `08a27c1b2a6ca34de371867f4bc98cd570d93f499b09f6cd74ee7a24d6ea7946`
 
-## What still blocks redistribution
+## Review gaps at f392e12 (see subsequent review below)
 
 Each inventory.json maps package names and versions to the selected
 wheel URL and digest, metadata declarations and classifiers, original
@@ -96,3 +96,89 @@ The recorded Radar asset notice was checked byte-for-byte against the
 locked wheel and its packaged copy. Independent verification of the
 historical source revision and research-data redistribution review are
 separate from that check.
+
+## Dependency advisory review · 13 December 2026
+
+**Release hold:** The Python package comparison returned no version matches,
+but the YARA wheels contain native OpenSSL version markers that warrant
+separate review. Do not equate the two results. No dependency, model or
+audit history was modified to conduct the review.
+
+### Local comparison · 5242ef8
+
+The public [OSV PyPI export](https://google.github.io/osv.dev/data/)
+was downloaded as one archive, not queried with an inventory. Snapshot:
+13 December 2026 10:48:41 UTC, generation 1797158921409081,
+SHA-256 `dbb5d8cad9bf892a8b790ed74e616af16b0b8eabd95b6fa21646a0995905eeb2`.
+The live URL changes; use the retained snapshot to reproduce this run.
+Approve each replacement digest explicitly. A locally recorded hash pins
+bytes for repeatability; it is not a publisher signature.
+
+    python3.12 -IB tests/test_advisories.py
+    python3.12 -IB scripts/advisories.py evidence/advisories/pypi.zip \
+      --sha256 dbb5d8cad9bf892a8b790ed74e616af16b0b8eabd95b6fa21646a0995905eeb2
+
+Use the locked development venv. This release utility, not the model
+auditor, returns 20 for a match, 30 for unresolved release comparisons,
+0 for neither, and nonzero on invalid input. It accepts a bounded local
+archive, never extracts members and does not fetch advisory links.
+It compares explicit affected versions and PyPI ecosystem intervals
+using packaging.version and [OSV event ordering](https://ossf.github.io/osv-schema/#evaluation).
+Commit ranges are not Python versions. The initial comparison flagged
+three advisory records for unsorted branches. Sorting by version, not JSON
+order, resolved PYSEC-2026-1428, PYSEC-2023-192 and PYSEC-2023-212.
+Five controls passed including positive matches and boundary cases.
+
+Across the Mac runtime, build and three candidate runtime locks:
+97 distinct package/version pairs; 27,278 archive records, 646 withdrawn.
+27 pairs had relevant active records; 473 affected-package entries were
+outside the pinned versions, zero matched and zero remained ambiguous.
+**70 pairs had no active record in this snapshot.** This does not test
+native linkage, build flags, unreported issues or vulnerability reachability.
+
+### Bundled native libraries
+
+    python3.12 -IB scripts/crypto_markers.py evidence/runtime-wheels evidence/linux-aarch64
+
+The helper checked pinned wheel hashes and searched 159 Mac and 160 Linux
+native members for bounded version strings without loading them. Observed
+member digests matched the respective inventory. Both cryptography wheels
+showed an OpenSSL 4.1.1 marker. In yara-python 4.5.4:
+
+* Mac ARM64: libcrypto.3.dylib reported a 3.5.0 marker. Installed extension
+  and library bytes matched the pinned wheel. Static load-command inspection
+  identified the extension's loader-relative dependency on this library.
+* Linux ARM64: the bundled libcrypto shared object reported 1.1.1w. The
+  [OpenSSL support policy](https://openssl-library.org/policies/releasestrat/)
+  excludes 1.1.1 from standard support. No extended support was established.
+
+For example, both markers fall within versions listed for
+[CVE-2026-22795](https://openssl-library.org/news/secadv/20260127.txt).
+That advisory concerns PKCS#12 processing. The observed strings alone do
+not prove the patch state, exposure through MAVRIS, exploitation or an
+incident. Obtain upstream binary provenance and evaluate an approved
+replacement or documented applicability before redistribution. At review
+time [PyPI](https://pypi.org/project/yara-python/) returned 4.5.4; a
+[repository tag](https://github.com/VirusTotal/yara-python/releases/tag/v4.5.5)
+is not an approved replacement wheel. No source fallback or change to
+the deployed baseline was made.
+
+### Updated notices and private artifacts · b829d51
+
+This supersedes the earlier missing-notice review, not the remaining
+native and redistribution checks. The Radar YARA data and asset notice
+matched the two upstream files at d3043062b1385ec7bc8ea78a8de8a4d23416a931.
+The [notice index](../THIRD_PARTY_NOTICES.md) records independent upstream
+references for the packageurl-python text, companion manifests and YARA
+engine. The pinned app archives now include these notices. Comparison
+against the previous wheel found changes only in notices, package metadata
+and RECORD. No runtime code changed.
+
+Private output: evidence/review13. Repeat the commands above with
+a fresh output directory.
+All three XML inventories validated, all 145 manifest entries matched,
+and the component and graph counts were unchanged. Unsigned SHA-256:
+
+* Wheel: `be2ea04521a8cdf99e90cec12a7c6102b2a6419f7282add758384f59ad5f79e9`
+* Source: `2c7949d18a3d767941388f76bd89e759cc69e8e6bd5e17d0d99571128b9721f1`
+* This run's SHA256SUMS: `e3e3fbb790982c67a69fd45d8e51d733540ee619f8a9abc97c9a36825a87714c`

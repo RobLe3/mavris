@@ -144,3 +144,11 @@ The new wheel passed the full disposable setup_cli.py exercise on macOS
 arm64. The Debian arm64 container rebuilt it from source offline to the
 same pinned digest and passed installation, doctor, history and removal
 with the registry retained. No cross-version migration is claimed.
+
+### Source notice refresh · b829d51
+
+Use the latest [reviewed pins](licensing.md#updated-notices-and-private-artifacts--b829d51).
+The new source build passed offline installation, doctor, history and
+state-preserving removal in the Debian arm64 container. The matching
+wheel passed setup_cli.py on macOS arm64. These tests do not clear the
+native dependency review.
