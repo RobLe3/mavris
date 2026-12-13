@@ -416,7 +416,13 @@ def bundle(system, wheels, out):
             )
             require(source is not None, "Missing offline dependency")
             add(source, "wheels/" + filename, checksum)
-        add(out / "scripts/setup.py", "scripts/offline_setup.py")
+        # A renamed or misplaced archive installer must never enter source mode.
+        source = (out / "scripts/setup.py").read_text()
+        marker = "\nBUNDLE_ONLY = False  #"
+        require(source.count(marker) == 1, "Missing or ambiguous offline build flag")
+        installer = base / "scripts/offline_setup.py"
+        installer.parent.mkdir(mode=0o700)
+        installer.write_text(source.replace(marker, "\nBUNDLE_ONLY = True  #"))
         launcher = (out / "install.sh").read_text()
         require(
             launcher.count("scripts/setup.py") == 1, "Unexpected installer launcher"

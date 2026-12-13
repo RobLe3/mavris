@@ -160,6 +160,24 @@ class SetupTests(unittest.TestCase):
                 setup.collect(profile, args, folder)
             fetch.assert_not_called()
 
+    def test_offline_build_does_not_depend_on_filename_or_parsed_flag(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(setup, "BUNDLE_ONLY", True),
+            patch.object(setup.http.client, "HTTPSConnection") as https,
+            patch.object(setup, "install") as install,
+            patch.object(setup, "ROOT", Path(d)),
+            patch.object(sys, "argv", ["setup.py", "--yes"]),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "offline manifest"):
+                setup.main()
+            install.assert_not_called()
+            with self.assertRaisesRegex(RuntimeError, "cannot download"):
+                setup.download(
+                    "https://files.pythonhosted.org/example", Path(d) / "file"
+                )
+            https.assert_not_called()
+
     def test_refuse_redirect(self):
         with (
             tempfile.TemporaryDirectory() as d,
@@ -175,6 +193,31 @@ class SetupTests(unittest.TestCase):
             self.assertFalse(dest.exists())
             https.assert_called_once_with("files.pythonhosted.org", timeout=30)
             response.read.assert_not_called()
+
+    def test_source_mode_download_control_and_mixed_tree_refusal(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(setup, "ROOT", Path(d)),
+            patch.object(setup.http.client, "HTTPSConnection") as https,
+            patch.object(setup, "install") as install,
+            patch.object(sys, "argv", ["setup.py", "--yes"]),
+        ):
+            setup.main()
+            self.assertFalse(install.call_args.args[0].offline)
+            (Path(d) / "TARGET").write_text("test")
+            with self.assertRaisesRegex(RuntimeError, "intact checkout"):
+                setup.main()
+            install.assert_called_once()
+            https.assert_not_called()
+            response = https.return_value.getresponse.return_value
+            response.status = 200
+            response.read.side_effect = [b"inert", b""]
+            dest = Path(d) / "fixture.whl"
+            setup.download("https://files.pythonhosted.org/packages/example.whl", dest)
+            https.return_value.request.assert_called_once_with(
+                "GET", "/packages/example.whl"
+            )
+            self.assertEqual(dest.read_bytes(), b"inert")
 
     def test_remove_owned_only(self):
         with tempfile.TemporaryDirectory() as d:

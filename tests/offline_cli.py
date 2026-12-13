@@ -204,6 +204,17 @@ def exercise(archive, expected, root, removal):
         return proc.stdout + proc.stderr
 
     assert b"Offline manifest" in run([script, "--dry-run"])
+    installer = base / "scripts/offline_setup.py"
+    if b"\nBUNDLE_ONLY = True  #" in installer.read_bytes():
+        renamed = installer.with_name("setup.py")
+        installer.rename(renamed)
+        try:
+            assert b"Unexpected file" in run(
+                [sys.executable, "-IB", renamed, "--dry-run"], 40
+            )
+        finally:
+            renamed.rename(installer)
+        run([script, "--un", "--dry-run"], 2)
     assert b"own wheels" in run([script, "--yes", "--wheelhouse", root], 40)
     wheel = next((base / "wheels").glob("gguf_radar-*.whl"))
     copy = root / "saved.whl"
@@ -254,7 +265,7 @@ def exercise(archive, expected, root, removal):
         roots = json.dumps([str(store)], ensure_ascii=False)
         config.write_text(
             defaults.replace("roots = []", "roots = " + roots)
-            + f'[references.{json.dumps(str(model), ensure_ascii=False)}]\n'
+            + f"[references.{json.dumps(str(model), ensure_ascii=False)}]\n"
             f'sha256="{digest(model)}"\nsource="inert test vector"\n'
         )
         run(["mavris", "--doctor"])

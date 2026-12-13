@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
+BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
 VERSION = "1.1.0.dev6"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
@@ -74,6 +75,7 @@ def pins(profile):
 
 
 def download(url, dest):
+    require(not BUNDLE_ONLY, "Offline installer cannot download dependencies")
     # No redirect, proxy, cookies, credentials, index lookup or sdist.
     client = http.client.HTTPSConnection("files.pythonhosted.org", timeout=30)
     try:
@@ -105,7 +107,9 @@ def collect(profile, args, folder):
                 )
                 shutil.copyfile(source, dest)
             else:
-                require(not args.offline, "Offline wheel missing: " + name)
+                require(
+                    not (BUNDLE_ONLY or args.offline), "Offline wheel missing: " + name
+                )
                 download(url, dest)
         require(digest(dest) == checksum, "Integrity failure: " + name)
 
@@ -893,7 +897,7 @@ def offline_profile(args):
 
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--prefix", type=Path)
     parser.add_argument(
         "--wheel",
@@ -947,8 +951,13 @@ def main():
     args = parser.parse_args()
     require(args.removal is None or args.uninstall, "Data options require --uninstall")
     args.removal = args.removal or "keep"
-    if Path(__file__).name == "offline_setup.py":
+    if BUNDLE_ONLY:
         offline_profile(args)
+    else:
+        require(
+            Path(__file__).name == "setup.py" and not os.path.lexists(ROOT / "TARGET"),
+            "Use the original setup launcher from an intact checkout",
+        )
     install(args)
 
 
