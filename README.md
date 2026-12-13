@@ -24,6 +24,13 @@ baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/ma
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
+For a **private setup test** in a clean, disposable ARM64 environment, use
+`./install.sh --dry-run` from the trusted checkout. Read the
+[installation, offline, repair and removal instructions](docs/experimental-setup.md)
+before running `./install.sh`. Do not replace the qualified Mac deployment.
+The current candidate is unsigned and has
+[unresolved native dependency risks](docs/licensing.md).
+
 ## Start here
 
 For an installed copy:

@@ -24,6 +24,7 @@ model-audit = "mavris.audit:entry"
 [tool.hatch.build.targets.sdist]
 include = [
   "/app/*.py", "/rules/radar.yar", "/rules/seed.json", "/NOTICE.md",
+  "/LICENSES/Promptfoo-MIT.txt", "/LICENSES/YARA-COPYING.txt", "/LICENSES/packageurl-python-MIT.txt",
   "/THIRD_PARTY_NOTICES.md", "/LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
   "/config.example.toml", "/requirements.lock", "/sources.tsv",
   "/requirements/cp312-linux-arm64.lock", "/requirements/cp312-linux-arm64.tsv",
@@ -48,3 +49,6 @@ exclude = ["**/__pycache__/**", "**/*.pyc"]
 "requirements/cp312-linux-arm64.tsv" = "mavris/requirements/cp312-linux-arm64.tsv"
 "THIRD_PARTY_NOTICES.md" = "mavris/THIRD_PARTY_NOTICES.md"
 "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt" = "mavris/LICENSES/GGUF-Radar-LICENSE-ASSETS.txt"
+"LICENSES/Promptfoo-MIT.txt" = "mavris/LICENSES/Promptfoo-MIT.txt"
+"LICENSES/YARA-COPYING.txt" = "mavris/LICENSES/YARA-COPYING.txt"
+"LICENSES/packageurl-python-MIT.txt" = "mavris/LICENSES/packageurl-python-MIT.txt"

@@ -18,7 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # Private build with third-party notices. Refresh only after source and wheel review.
 VERSION = "1.1.0.dev1"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "7bbf73a1981d329ae262115c2b2c272fcfb8e13b7fca3efb05c2b32d0a59293a"
+DIGEST = "be2ea04521a8cdf99e90cec12a7c6102b2a6419f7282add758384f59ad5f79e9"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",

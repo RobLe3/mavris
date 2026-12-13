@@ -25,6 +25,9 @@ modules = {
 }
 resources = {
     "NOTICE.md",
+    "LICENSES/Promptfoo-MIT.txt",
+    "LICENSES/YARA-COPYING.txt",
+    "LICENSES/packageurl-python-MIT.txt",
     "THIRD_PARTY_NOTICES.md",
     "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
     "rules/radar.yar",

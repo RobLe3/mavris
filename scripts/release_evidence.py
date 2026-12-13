@@ -36,7 +36,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "08a27c1b2a6ca34de371867f4bc98cd570d93f499b09f6cd74ee7a24d6ea7946"
+SDIST_HASH = "2c7949d18a3d767941388f76bd89e759cc69e8e6bd5e17d0d99571128b9721f1"
 NOTICE = re.compile(
     r"(?i)^(?:licen[cs]e[s]?|notice|copyright|copying|authors|third[-_ ]?party(?:[-_ ]?(?:notices|licenses))?)(?:[._ -].*)?$"
 )
@@ -370,8 +370,18 @@ def generate(args, out):
         "NOTICE.md",
         "THIRD_PARTY_NOTICES.md",
         "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
+        "LICENSES/Promptfoo-MIT.txt",
+        "LICENSES/YARA-COPYING.txt",
+        "LICENSES/packageurl-python-MIT.txt",
+        "scripts/advisories.py",
+        "scripts/crypto_markers.py",
         *(p for profile in [setup.BUILD, *setup.LOCKS.values()] for p in profile[::2]),
     ):
+        if name.startswith("LICENSES/"):
+            require(
+                digest(ROOT / name) in app["notices"].values(),
+                "Packaged notice mismatch",
+            )
         dst = out / name
         dst.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(ROOT / name, dst)
