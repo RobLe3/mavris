@@ -346,7 +346,7 @@ class TestAudit(unittest.TestCase):
             format="safetensors",
             metadata={
                 "quantization": {"bits": 4, "group_size": 64},
-                "layer_overrides": {"layer": {"bits": 8}},
+                "layer_overrides": {"layer": {"bits": 8, "group_size": 64}},
             },
             tensors={"layer.weight": ["U32", [8, 16]], "layer.scales": ["F16", [8, 1]]},
         )
@@ -1071,7 +1071,7 @@ class TestAudit(unittest.TestCase):
         self.packed_file()
         self.put(
             "config.json",
-            b'{"quantization":{"mode":"affine","bits":8,"group_size":32,"layer":{"bits":4}}}',
+            b'{"quantization":{"mode":"affine","bits":8,"group_size":32,"layer":{"bits":4,"group_size":32}}}',
         )
         self.assertEqual(
             self.scan(), "INCOMPLETE"
@@ -1080,6 +1080,27 @@ class TestAudit(unittest.TestCase):
         n = a["numeric"]
         self.assertEqual(n["by_dtype"]["MLX_AFFINE_4"]["values"], 32)
         self.assertEqual((n["unsupported_tensors"], n["scale_fields"]), (0, 2))
+
+    def test124_no_guessed_layer_packing(self):
+        self.packed_file()
+        for override in (False, {"bits": 4}, {"bits": 4, "group_size": 32, "mode": None}):
+            with self.subTest(override=override):
+                self.put("config.json", json.dumps({
+                    "quantization": {"bits": 4, "group_size": 32, "layer": override}
+                }).encode())
+                self.assertEqual(self.scan(), "INCOMPLETE")
+                a = next(x for x in self.m["artifacts"] if x["format"] == "safetensors")
+                self.assertNotIn("MLX_AFFINE_4", a["numeric"]["by_dtype"])
+                self.assertEqual(a["numeric"]["unsupported_tensors"], 1)
+                self.assertEqual(self.m["metadata"]["affine_pairs_checked"], 0)
+
+    def test125_foreign_quantizer_not_mlx(self):
+        self.packed_file()
+        self.put("config.json", b'{"quantization_config":{"quant_method":"other","bits":4,"group_size":32}}')
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        a = next(x for x in self.m["artifacts"] if x["format"] == "safetensors")
+        self.assertEqual(a["numeric"]["unsupported_tensors"], 1)
+        self.assertEqual(self.m["metadata"]["affine_pairs_checked"], 0)
 
     def test63_missing_bias_not_guessed(self):
         self.packed_file(with_bias=False)

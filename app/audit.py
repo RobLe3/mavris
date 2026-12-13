@@ -31,7 +31,7 @@ def state_dir(code):
 
 
 BASE = state_dir(CODE)
-APP = "1.0.0-rc10"
+APP = "1.0.0-rc11"
 WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -715,20 +715,20 @@ def package(m):
             type(bits) == int
             and bits in (1, 2, 3, 4, 5, 6, 8)
             and type(group) == int
-            and group > 0
+            and group in (32, 64, 128)
             and q.get("mode", "affine") == "affine"
         ):
             for key, (_, shape) in layout.items():
                 if not key.endswith(".scales"):
                     continue
                 prefix = key[:-7]
-                local = {**q, **metadata.get("layer_overrides", {}).get(prefix, {})}
+                local = metadata.get("layer_overrides", {}).get(prefix, q)
                 bits, group = local.get("bits"), local.get("group_size")
                 if (
                     type(bits) != int
                     or bits not in (1, 2, 3, 4, 5, 6, 8)
                     or type(group) != int
-                    or group <= 0
+                    or group not in (32, 64, 128)
                     or local.get("mode", "affine") != "affine"
                 ):
                     continue

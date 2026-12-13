@@ -115,6 +115,29 @@ def instructions(s, key):
             )
 
 
+def packing_fields(spec):
+    """Only explicit MLX parameters; never coerce foreign packing to affine."""
+    fields = {
+        k: spec[k] for k in ("bits", "group_size", "mode")
+        if k in spec and isinstance(spec[k], (int, str))
+    }
+    if "quant_method" in spec or not isinstance(spec.get("mode", "affine"), str):
+        fields["mode"] = "unsupported"
+    return fields
+
+
+def layer_options(spec):
+    # MLX passes dictionaries as independent keyword arguments, not overlays.
+    # True uses the package defaults; False disables quantization for that layer.
+    return {
+        name: packing_fields(value)
+        if isinstance(value, dict) and not value.keys() - {"bits", "group_size", "mode"}
+        else {"mode": "unsupported"}
+        for name, value in spec.items()
+        if name not in ("bits", "group_size", "mode") and value is not True
+    }
+
+
 def inspect_data(v, key="$", depth=0):
     if depth > 40:
         raise Limit("metadata depth")
@@ -144,25 +167,12 @@ def inspect_data(v, key="$", depth=0):
             ) and isinstance(x, (int, str)):
                 out["metadata"][k] = str(x)[:96]
             if k in ("quantization", "quantization_config") and isinstance(x, dict):
-                q = {
-                    a: x[a]
-                    for a in ("bits", "group_size", "mode")
-                    if a in x and isinstance(x[a], (int, str))
-                }
+                q = packing_fields(x)
                 if key == "$" and (
                     k == "quantization" or "quantization" not in out["metadata"]
                 ):
                     out["metadata"]["quantization"] = q
-                    out["metadata"]["layer_overrides"] = {
-                        name: {
-                            a: v[a]
-                            for a in ("bits", "group_size", "mode")
-                            if a in v and isinstance(v[a], (int, str))
-                        }
-                        for name, v in x.items()
-                        if isinstance(v, dict)
-                        and ("bits" in v or "group_size" in v or "mode" in v)
-                    }
+                    out["metadata"]["layer_overrides"] = layer_options(x)
                 if any(
                     type(q[a]) != int or q[a] <= 0
                     for a in ("bits", "group_size")
@@ -231,8 +241,7 @@ def affine_triplets(regions, config):
         if dtype != "U32" or not name.endswith(".weight") or not shape:
             continue
         prefix = name[:-7]
-        override = config.get("layer_overrides", {}).get(prefix, {})
-        q = {**config.get("quantization", {}), **override}
+        q = config.get("layer_overrides", {}).get(prefix, config.get("quantization", {}))
         bits, group = q.get("bits"), q.get("group_size")
         if (
             type(bits) != int
