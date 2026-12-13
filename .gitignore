@@ -1,0 +1,7 @@
+.*
+evidence/
+__pycache__/
+*.db
+*.sqlite*
+*.log
+reports/
