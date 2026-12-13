@@ -39,10 +39,16 @@ fixtures={
 "config":(False,b'{"model_type":"bert","architectures":["BertModel"]}'),
 "adapter":(False,b'{"peft_type":"LORA"}'),
 "tokenizer":(False,b'{"added_tokens":[]}'),
+"gguf_template":(False,b"{{ bos_token }}{% for message in messages %}{{ message.content }}{% endfor %}"),
+"mlx":(False,b'{"model_type":"llama","quantization":{"group_size":64,"bits":4}}'),
+"architecture":(False,b"class Model(BaseModel): config_class = CustomConfig"),
+"converter":(False,b"writer.add_tensor(name, array.astype(dtype))"),
+"benchmark":(False,b"elapsed = end - start; throughput = tokens / elapsed"),
+"network_client":(False,b"client.get('https://huggingface.co/api/models/example/test/commit/main')"),
 "documentation":(False,b"These are unrelated marker examples: "+positive),
 "alternative":(True,b"serviceaccount/token huggingface.co/api/models/ /commits/"),
 "limit":(True,positive.ljust(8388608)),
-"over_limit":(False,positive.ljust(8388609)),
+"over_limit":(None,positive.ljust(8388609)),
 }
 if sys.argv[3]=="reference":
     fixtures["hf_client"]=(False,Path(sys.prefix,"lib/python3.12/site-packages/huggingface_hub/hf_api.py").read_bytes())
@@ -51,6 +57,9 @@ if sys.argv[3]=="reference":
         raise ValueError()
 out={}
 for name,(expected,data) in fixtures.items():
+    if len(data)>8388608:
+        out[name]=[expected,None,0,0]
+        continue
     start=time.perf_counter_ns()
     hit=bool(rules.match(data=data,timeout=2))
     out[name]=[expected,hit,len(data),time.perf_counter_ns()-start]
@@ -135,6 +144,7 @@ def main():
     ):
         metrics = json.loads(output)
     print(json.dumps(metrics))
+    assert metrics["results"]["over_limit"] == [None, None, 0, 0]
     deviations = {
         name
         for name, (expected, hit, _, _) in metrics["results"].items()

@@ -136,3 +136,49 @@ Track dates, versions, applicability, rights and overlap for each result.
 Prioritize model repository and tokenizer abuse, GGUF template manipulation,
 MLX and loader advisories, malicious serialization and model-specific code.
 No private inputs are needed for feed discovery. No scheduled retrieval.
+
+## Read-only retrospective check
+
+From a trusted checkout, use CPython 3.12:
+
+    python3.12 -IB scripts/candidate_history.py /absolute/path/to/registry.sqlite3
+
+This private review utility reads the pending register and a local SQLite
+registry in read-only mode. It neither imports the pack nor opens model
+files. It emits aggregate counts only. No raw workstation results belong
+in Git. Keep output local.
+
+Only finished full and incremental runs contribute. Count each candidate
+once, even if a fingerprint occurs in multiple snapshots. Record counts
+include repeats and cache reuse, not unique models. Compare actual file
+SHA-256 only, never expected hashes. Repository strings are exact contextual
+matches against recorded provenance or untrusted cache claims. Invalid
+records and missing fields do not supply negative evidence. SHA-1 is
+unsupported. NO_MATCH_IN_RECORDED_EVIDENCE covers only the usable rows
+shown for that property. A match requires current verification; lack of a
+match is neither an approval nor a statement about present files.
+
+Three tests in tests/test_candidate_history.py cover repeated observations,
+both repository fields, positive and unrelated digests, unknown SHA-1,
+rejected duplicates, invalidated data, incomplete runs, QUICK and reference
+digests. No change to production decisions, caches or rule versions.
+
+## Expanded inert controls · dev6
+
+The original 15-case observations above are historical. The revised test
+adds six negative snippets: template, MLX config, custom architecture,
+converter, benchmark and network client. It excludes the over-limit input
+**before** YARA, counting it separately rather than as a true negative.
+On each ARM64 environment the 20 eligible cases produced 3 true positives,
+15 true negatives, the documentation false positive and the alternate-route
+miss. Both pinned source controls were negative. The first test draft had
+an invalid fixture literal; both workers failed and those runs supplied
+no measurements. After correcting that fixture, YARA 4.5.4 measured:
+
+| One pass | Compile ms | Summed match ms | Input bytes | Peak worker KiB |
+|---|---:|---:|---:|---:|
+| macOS | 0.934 | 8.195 | 9,196,438 | 46,432 |
+| Debian container | 1.739 | 8.050 | 9,196,438 | 48,204 |
+
+Times exclude setup and I/O. No timeout occurred. This characterizes a
+candidate, not a production detector. The rule remains inactive.

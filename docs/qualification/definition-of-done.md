@@ -190,11 +190,11 @@ successor behavior. Use inert fixtures and disposable registries only.
 | S03 | Validate bounded signed manifests, schema, size and member digests; reject duplicates and ambiguous paths | b829d51 indicators.validate | NOT_STARTED | Pack envelope controls |
 | S04 | Verify valid signatures with pinned publisher keys; deny foreign keys and unauthorized rotation | ADR-016 | NOT_STARTED | Authenticated update controls |
 | S05 | Exercise malformed, unsupported and unapproved imports; verify no auto-activation through any configured adapter | ADR-016 import contract | NOT_STARTED | Negative controls and adapter coverage |
-| S06 | Validate portable YARA provenance, positive and negative fixtures, isolation, timeout, scope and forbidden dependencies | b829d51 worker.py | NOT_STARTED | Bundled rules only |
+| S06 | Validate portable YARA provenance, positive and negative fixtures, isolation, timeout, scope and forbidden dependencies | [Candidate controls](../../signatures/candidates/README.md#expanded-inert-controls--dev6) | IN_PROGRESS | No portable import, approval or forced timeout yet |
 | S07 | Round-trip provenance, license, confidence, scope, signer, review and activation history in SQLite and reports | ADR-016 | NOT_STARTED | Metadata and audit trail |
 | S08 | Test correction, retirement, revocation, expiry, anti-rollback and inconsistent histories across restarts | b829d51 indicator_updates | NOT_STARTED | Lifecycle transitions |
 | S09 | Inject validation and commit failures; retain the last valid set without reviving withdrawn content | b829d51 rules_cli.py | NOT_STARTED | Transactional controls |
-| S10 | Compare stored hashes, identities and versions; prove selective invalidation and no unconditional weight reads | b829d51 audit.run | NOT_STARTED | Impact planning and historical labeling |
+| S10 | Compare stored hashes, identities and versions; prove selective invalidation and no unconditional weight reads | [Read-only controls](../../signatures/candidates/README.md#read-only-retrospective-check) | IN_PROGRESS | Runtime version comparison and selective invalidation pending |
 | S11 | Exercise all indicator kinds, scoped patterns, partial reads and unsupported cases; mandatory gaps prevent PASS | b829d51 indicators.matches | NOT_STARTED | Match semantics and coverage reconciliation |
 | S12 | Verify disconnected local import, review, activation and use with no external requests | ADR-016 | NOT_STARTED | Offline controls |
 | S13 | Re-run applicable INV-001–020 checks including non-execution, local privacy and historical integrity | Existing invariant mapping | NOT_STARTED | Post-change regression evidence |
