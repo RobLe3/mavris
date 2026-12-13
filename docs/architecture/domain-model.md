@@ -32,3 +32,22 @@ Treat values as immutable snapshots even where represented by dictionaries. Chan
 - **Severity** measures potential impact, **Confidence** the support for the claim. Compare within each scale, not between them. **CoverageStatus** includes check, scope, completion and sampling limits. Missing status cannot imply success.
 - **ScannerIdentity** includes component and version. **PolicyVersion** identifies effective rules and settings. **PlatformCapabilities** distinguishes available, applied and verified controls. Never infer equivalent coverage from a common OS name. Cross-host cache binding remains planned.
 - **SecurityDecision** is one of the four [policy values](README.md) for a particular scope and evidence set. Reuse retains its original age and limitations.
+
+## Detection content · successor vocabulary
+
+These are conceptual boundaries, not new runtime classes. See
+[ADR-016](adr/ADR-016.md) and the [inactive register](../../signatures/candidates/README.md).
+
+* **IntelligenceSource** identifies a publication, revision and collection
+  date. **PublisherIdentity** binds a locally trusted authority to approved
+  keys; a source URL is not that binding.
+* A **ThreatIndicator** is a typed value with context and provenance.
+  A **DetectionRule** describes the bounded evidence needed for a match.
+  A **SignaturePack** versions both under a publisher and immutable manifest.
+  A publisher signature authenticates content, not detection accuracy.
+* **DetectionScope** identifies an artifact or package, format, region and
+  completeness. **SignatureMatch** binds a rule version to observed evidence
+  in that scope. **IndicatorConfidence** is independent of impact and action.
+* **RuleValidationResult** records controls, failures, resource observations
+  and coverage limitations. **RuleLifecycleState** records an explicit
+  transition; a successful test cannot grant approval or activate content.

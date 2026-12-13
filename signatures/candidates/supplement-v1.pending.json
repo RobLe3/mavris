@@ -1,0 +1,235 @@
+{
+  "version": 1,
+  "indicators": [
+    {
+      "id": "rapid7-ws-pth",
+      "type": "artifact_sha256",
+      "value": "6cb644fb1e1739b6907a86bddff7452bd965a08f21c3b70f13410e22d11b219b",
+      "format": "any",
+      "source": "https://www.rapid7.com/blog/post/from-pth-to-p0wned-abuse-of-pickle-files-in-ai-model-supply-chains/",
+      "date": "2025-07-01",
+      "confidence": "HIGH",
+      "applies": "ws.pth: malicious serialization; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "rapid7-wsc-pth",
+      "type": "artifact_sha256",
+      "value": "06b4c8c7032dc5619f18e6f0ebeae71ce06ea96b10214ca9b693cfb589c4bb6d",
+      "format": "any",
+      "source": "https://www.rapid7.com/blog/post/from-pth-to-p0wned-abuse-of-pickle-files-in-ai-model-supply-chains/",
+      "date": "2025-07-01",
+      "confidence": "HIGH",
+      "applies": "wsc.pth: malicious serialization; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "rapid7-kcp-pth",
+      "type": "artifact_sha256",
+      "value": "d0055d902fcb3a34e33a2d44a0b10f83d12b76fe5616c102613a36b44311d1b8",
+      "format": "any",
+      "source": "https://www.rapid7.com/blog/post/from-pth-to-p0wned-abuse-of-pickle-files-in-ai-model-supply-chains/",
+      "date": "2025-07-01",
+      "confidence": "HIGH",
+      "applies": "kcp.pth: malicious serialization; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "rapid7-ws_linux_amd64",
+      "type": "artifact_sha256",
+      "value": "0aa6f668e4a231d2b450f27edc0037513e9f1cbb308e923f79c393e9890d8a73",
+      "format": "any",
+      "source": "https://www.rapid7.com/blog/post/from-pth-to-p0wned-abuse-of-pickle-files-in-ai-model-supply-chains/",
+      "date": "2025-07-01",
+      "confidence": "HIGH",
+      "applies": "ws_linux_amd64: associated malware; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-syscore-bin-wave2",
+      "type": "artifact_sha256",
+      "value": "88f4b95a1c3d0a0d9638dc6e69f5bbc9ce0e1b92d069a0e404f60fa5397ee020",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "syscore.bin-wave2: principal wave 2; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-modeling_evil2-py",
+      "type": "artifact_sha256",
+      "value": "414b3cf7a288eaa592b0f03d85c7a6960dbdb855fcb684478b9def9faa95c21d",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "modeling_evil2.py: principal wave 2; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-syscore-bin-wave1",
+      "type": "artifact_sha256",
+      "value": "587e3c3be3c75eb6586d69b25adb4c4208c1cf7d39157946da543dd823117adc",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "syscore.bin-wave1: principal wave 1; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-sysx-bin",
+      "type": "artifact_sha256",
+      "value": "b0e1ae6d73d656b203514f498b59cbcf29f067edf6fbd3803a3de7d21960848d",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "sysx.bin: principal wave 1; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-sysd-kit-tgz",
+      "type": "artifact_sha256",
+      "value": "6b1e531c9e799a6df1472acc143c6eaec6ea4dd22f997458ba519644d125197e",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "sysd-kit.tgz: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-configuration_parasit-py",
+      "type": "artifact_sha256",
+      "value": "9d62179c94faf0c8eb86704973c218c229e92c71c0ed60a5e85d4bcc69c13f40",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "configuration_parasit.py: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-modeling_parasit-py",
+      "type": "artifact_sha256",
+      "value": "6a837d3042b9b8b6266c75b07e22ea8e7a7108083efa48ff0aedba7fa24fb57c",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "modeling_parasit.py: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-modeling_evil6-py",
+      "type": "artifact_sha256",
+      "value": "170ef5754bea51c3b05ae4b6c15c541ffa51d972bf8fe0bd3d1c3a19946bd6ac",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "modeling_evil6.py: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-modeling_qtz-py",
+      "type": "artifact_sha256",
+      "value": "2cd9328715bbffb6b090a58de17222c830d910f5ec8198e3fefb0fca2f3e0ef0",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "modeling_qtz.py: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-m2-bin",
+      "type": "artifact_sha256",
+      "value": "5dc4b927fb91442a66a2e02c1636f629d4042a03a5c1523cd841d6ece66e0beb",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "m2.bin: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-e-sh",
+      "type": "artifact_sha256",
+      "value": "849ce59ffb2ae55e4131111acd8a511444475639ba18515509310414b1661964",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "e.sh: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-modeling_hl-py-family",
+      "type": "artifact_sha256",
+      "value": "0fc39482f05fb88c13ac9edc306e4cc838085e69d9faa458a19979ace143107a",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "modeling_hl.py-family: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-modeling_hl-py-variant",
+      "type": "artifact_sha256",
+      "value": "ac9c284246570aed87c939bca7c5e3adfbf691fd2847d55b4cf6cdff7cb2a714",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "modeling_hl.py-variant: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-tokenization_probe-py",
+      "type": "artifact_sha256",
+      "value": "0bb9f618c7b5863d8523e0fd4db44c3ebfdc7afb01cbed10a3489e12c0701e01",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "tokenization_probe.py: probe; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "pluto-configuration_custom-py",
+      "type": "artifact_sha256",
+      "value": "6d8b718af302338def360d813c4cb5ca079031e6cf05ad1b5c82e4528eefb613",
+      "format": "any",
+      "source": "https://pluto.security/blog/hugging-face-malware-campaign-load-mine/",
+      "date": "2026-10-29",
+      "confidence": "MEDIUM",
+      "applies": "configuration_custom.py: associated artifact; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "metano-configuration_probe-py",
+      "type": "artifact_sha256",
+      "value": "e48de2ddc421035189777725ee29b065c2d527dca813da22a512bac38d58e476",
+      "format": "any",
+      "source": "https://metano.ai/resources/malicious-ai-models-malware",
+      "date": "2026-11-30",
+      "confidence": "MEDIUM",
+      "applies": "configuration_probe.py: probe; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "metano-configuration_i29057-py",
+      "type": "artifact_sha256",
+      "value": "86ef2299b1ff3bcc1c23a73f3319b69bea880c2140fcc049d375e055d24970aa",
+      "format": "any",
+      "source": "https://metano.ai/resources/malicious-ai-models-malware",
+      "date": "2026-11-30",
+      "confidence": "MEDIUM",
+      "applies": "configuration_i29057.py: probe; complete-file match only, not a region or proof of execution."
+    },
+    {
+      "id": "nullifai-repository-1",
+      "type": "repository",
+      "value": "glockr1/ballr7",
+      "format": "any",
+      "source": "https://www.reversinglabs.com/blog/rl-identifies-malware-ml-model-hosted-on-hugging-face",
+      "date": "2025-02-06",
+      "confidence": "MEDIUM",
+      "applies": "Contextual repository lead only; no revision-wide attribution."
+    },
+    {
+      "id": "nullifai-repository-2",
+      "type": "repository",
+      "value": "who-r-u0000/0000000000000000000000000000000000000",
+      "format": "any",
+      "source": "https://www.reversinglabs.com/blog/rl-identifies-malware-ml-model-hosted-on-hugging-face",
+      "date": "2025-02-06",
+      "confidence": "MEDIUM",
+      "applies": "Contextual repository lead only; no revision-wide attribution."
+    }
+  ]
+}

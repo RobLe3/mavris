@@ -1,0 +1,119 @@
+{
+  "source": "https://github.com/depalmar/ai-dfir-toolkit",
+  "revision": "c48e9aa0dc0eec9b9d7a89f5ab2ab833fff9cfbe",
+  "retrieved": "2026-12-13",
+  "license": "Apache-2.0",
+  "modified": false,
+  "redistributed": false,
+  "status": "PENDING_REVIEW",
+  "files": [
+    {
+      "path": "01-llm-prompt-injection/README.md",
+      "sha256": "c3c4bf128b32604f7c7035d920714b74a0b4c399f484a79f9a298eca0795102e",
+      "definitions": 0
+    },
+    {
+      "path": "01-llm-prompt-injection/adversarial_suffix.yar",
+      "sha256": "86db53f7726b49c8fa5865305c351e1887fc4099dd2ae00b1dd08bda0f0d51ee",
+      "definitions": [
+        "LLM_Adversarial_Suffix_GCG_Style",
+        "LLM_Adversarial_Suffix_Repeated_Tokens"
+      ]
+    },
+    {
+      "path": "01-llm-prompt-injection/azure_openai_injection.yml",
+      "sha256": "922aefb75751e0339e8e434a817bd883f640960f6cd17687f4ac34968f49c116",
+      "definitions": 1
+    },
+    {
+      "path": "01-llm-prompt-injection/bedrock_high_token_usage.yml",
+      "sha256": "59902362417af6b645e92ab7b8dff025063fb768c29aeafc1f7f29b4b47c39ed",
+      "definitions": 2
+    },
+    {
+      "path": "01-llm-prompt-injection/jailbreak_personas.yml",
+      "sha256": "e6318614817a78edb95f57fdaba064e0aa296c22bd8c357aa92f27210d8a7d11",
+      "definitions": 1
+    },
+    {
+      "path": "01-llm-prompt-injection/llm_response_base64_exfil.yml",
+      "sha256": "e5799376e7db7436949d86bf97b743f7fc316763598224c754418ea79c563b37",
+      "definitions": 1
+    },
+    {
+      "path": "01-llm-prompt-injection/markdown_image_exfil.yml",
+      "sha256": "fd8d6eab832b99f2654f13d0dc69501a06b262bb32ed768cb45afb7e22301089",
+      "definitions": 1
+    },
+    {
+      "path": "01-llm-prompt-injection/prompt_injection_keywords.yml",
+      "sha256": "c073c4af68db6580a16b20b4ae6498c71ecc50f1d4fd1a6c9748d74eb4da431b",
+      "definitions": 1
+    },
+    {
+      "path": "01-llm-prompt-injection/system_prompt_extraction.yml",
+      "sha256": "57a79ad7ec25c44b38cf585920cb46719682f820899a4f75a007b79b85fbf7fd",
+      "definitions": 1
+    },
+    {
+      "path": "03-model-supply-chain/README.md",
+      "sha256": "79832eaec0b22aca748e767e884c37db79ccb35feedd4b01e5143385ac63837f",
+      "definitions": 0
+    },
+    {
+      "path": "03-model-supply-chain/huggingface_cache_unexpected_writer.yml",
+      "sha256": "e9824d03fe1ef12d928fd86b1f9faf5e3bb11f531a5d5c2539d5b17616f4a5e7",
+      "definitions": 1
+    },
+    {
+      "path": "03-model-supply-chain/huggingface_token_exposure.yml",
+      "sha256": "103ddbe2a21e913afe917d216a28aa581bdde1cd5f67e1b0d2e769e51f237045",
+      "definitions": 2
+    },
+    {
+      "path": "03-model-supply-chain/keras_lambda_layer_rce.yar",
+      "sha256": "cf7bbc410e8b3a4e7a0a155ee4a6c7857a114b3742fd250ad49c101d9a4341bc",
+      "definitions": [
+        "Keras_Lambda_Layer_Present",
+        "Keras_Lambda_With_Encoded_Bytecode",
+        "Keras_H5_Lambda_Layer_Legacy"
+      ]
+    },
+    {
+      "path": "03-model-supply-chain/mlflow_path_traversal.rules",
+      "sha256": "eeb8c6f0acb7ba397ac23e1aee3c7d2adb9d52b02e18c4b689c3ea0c8f27b995",
+      "definitions": 8
+    },
+    {
+      "path": "03-model-supply-chain/mlflow_unauth_api_access.yml",
+      "sha256": "8fbfeca9a8d9bab5928e622495fada8203c300661d3014970b3127861af9609f",
+      "definitions": 3
+    },
+    {
+      "path": "03-model-supply-chain/model_file_hash_mismatch.yml",
+      "sha256": "19fe05ccb6dccab977f93cd8fdddb537ef7533f0fe7442f8963bdaf8eaa59c0a",
+      "definitions": 2
+    },
+    {
+      "path": "03-model-supply-chain/pickle_malicious_opcodes.yar",
+      "sha256": "d63b242183b98d0f41a55536ba472bc709247a00ad98a4dc28147f01f03f0028",
+      "definitions": [
+        "Pickle_Dangerous_Imports",
+        "Pickle_Reduce_With_Shell_Command",
+        "Pickle_Network_Exfiltration",
+        "Pickle_Encoded_Payload",
+        "Pickle_HuggingFace_Hidden_File"
+      ]
+    },
+    {
+      "path": "03-model-supply-chain/pip_install_typosquat.yml",
+      "sha256": "055fd0ccbd2414b179277c9b2ab8370c2e6f87db9214262d91ec778b6676eee5",
+      "definitions": 1
+    },
+    {
+      "path": "LICENSE",
+      "sha256": "588ea01471cc5993ef309498bc67fd3028cad26d6c0490b5f588bc0fbc412b4f",
+      "definitions": 0
+    }
+  ]
+}

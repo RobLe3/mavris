@@ -1,0 +1,141 @@
+{
+  "status": "PENDING_REVIEW",
+  "approved": false,
+  "active": false,
+  "checked": "2026-12-13",
+  "whole_files": {
+    "rapid7-ws-pth": {
+      "filename": "ws.pth",
+      "expected": "serialized model",
+      "context": "malicious serialization"
+    },
+    "rapid7-wsc-pth": {
+      "filename": "wsc.pth",
+      "expected": "serialized model",
+      "context": "malicious serialization"
+    },
+    "rapid7-kcp-pth": {
+      "filename": "kcp.pth",
+      "expected": "serialized model",
+      "context": "malicious serialization"
+    },
+    "rapid7-ws_linux_amd64": {
+      "filename": "ws_linux_amd64",
+      "expected": "ELF",
+      "context": "associated malware"
+    },
+    "pluto-syscore-bin-wave2": {
+      "filename": "syscore.bin",
+      "expected": "binary",
+      "context": "principal wave 2"
+    },
+    "pluto-modeling_evil2-py": {
+      "filename": "modeling_evil2.py",
+      "expected": "Python",
+      "context": "principal wave 2"
+    },
+    "pluto-syscore-bin-wave1": {
+      "filename": "syscore.bin",
+      "expected": "binary",
+      "context": "principal wave 1"
+    },
+    "pluto-sysx-bin": {
+      "filename": "sysx.bin",
+      "expected": "binary",
+      "context": "principal wave 1"
+    },
+    "pluto-sysd-kit-tgz": {
+      "filename": "sysd-kit.tgz",
+      "expected": "archive",
+      "context": "associated artifact"
+    },
+    "pluto-configuration_parasit-py": {
+      "filename": "configuration_parasit.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "pluto-modeling_parasit-py": {
+      "filename": "modeling_parasit.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "pluto-modeling_evil6-py": {
+      "filename": "modeling_evil6.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "pluto-modeling_qtz-py": {
+      "filename": "modeling_qtz.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "pluto-m2-bin": {
+      "filename": "m2.bin",
+      "expected": "binary",
+      "context": "associated artifact"
+    },
+    "pluto-e-sh": {
+      "filename": "e.sh",
+      "expected": "shell",
+      "context": "associated artifact"
+    },
+    "pluto-modeling_hl-py-family": {
+      "filename": "modeling_hl.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "pluto-modeling_hl-py-variant": {
+      "filename": "modeling_hl.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "pluto-tokenization_probe-py": {
+      "filename": "tokenization_probe.py",
+      "expected": "Python",
+      "context": "probe"
+    },
+    "pluto-configuration_custom-py": {
+      "filename": "configuration_custom.py",
+      "expected": "Python",
+      "context": "associated artifact"
+    },
+    "metano-configuration_probe-py": {
+      "filename": "configuration_probe.py",
+      "expected": "Python",
+      "context": "probe"
+    },
+    "metano-configuration_i29057-py": {
+      "filename": "configuration_i29057.py",
+      "expected": "Python",
+      "context": "probe"
+    }
+  },
+  "unsupported_sha1": [
+    {
+      "repository": "glockr1/ballr7",
+      "kind": "PyTorch",
+      "sha1": "1733506c584dd6801accf7f58dc92a4a1285db1f",
+      "disposition": "REVIEW"
+    },
+    {
+      "repository": "glockr1/ballr7",
+      "kind": "Pickle",
+      "sha1": "79601f536b1b351c695507bf37236139f42201b0",
+      "disposition": "REVIEW"
+    },
+    {
+      "repository": "who-r-u0000/0000000000000000000000000000000000000",
+      "kind": "PyTorch",
+      "sha1": "0dcc38fc90eca38810805bb03b9f6bb44945bbc0",
+      "disposition": "REVIEW"
+    },
+    {
+      "repository": "who-r-u0000/0000000000000000000000000000000000000",
+      "kind": "Pickle",
+      "sha1": "85c898c5db096635a21a9e8b5be0a58648205b47",
+      "disposition": "REVIEW"
+    }
+  ],
+  "legacy_source": "https://www.reversinglabs.com/blog/rl-identifies-malware-ml-model-hosted-on-hugging-face",
+  "legacy_date": "2025-02-06"
+}

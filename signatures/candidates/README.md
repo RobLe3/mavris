@@ -1,0 +1,131 @@
+# MAVRIS Intelligence · inactive review register
+
+**2026-12-13 · PREPARED / PENDING_REVIEW. Do not install.** No approval,
+trusted publisher signature or independent pack digest exists. These files
+are outside app/, rules/ and the wheel and source allowlists. They must
+stay out of releases. This private register records factual identifiers and
+review notes, not upstream articles, vendor rule bodies or malware.
+
+## Acquisition and deduplication
+
+The baseline is six whole-GGUF hashes in rules/seed.json (Malspark),
+four rules in rules/radar.yar and seven supplemental kinds in
+[the legacy contract](../../rules/README.md). Neither bundled file changed.
+The candidate JSON is a complete *draft* v1 replacement for an empty
+supplement slot. Before any future approval, recheck the actual latest
+supplement, merge all retained entries, check dispositions and choose the
+next version. Never overwrite another publisher's work. The current CLI
+does not enforce this register's review status.
+
+| Primary source and date from page metadata | Scope | Result |
+|---|---|---|
+| [Rapid7](https://www.rapid7.com/blog/post/from-pth-to-p0wned-abuse-of-pickle-files-in-ai-model-supply-chains/) · 2025-07-01 | File IOC list | 4/4 SHA-256: three serialized files and one whole ELF, not a trailing region |
+| [Pluto Security](https://pluto.security/blog/hugging-face-malware-campaign-load-mine/) · 2026-10-29 | IOC list | 15/15 SHA-256: preserve the two principal waves, related artifacts and probe separately |
+| [Metano](https://metano.ai/resources/malicious-ai-models-malware) · 2026-11-30 | Table 2 | 2/2 SHA-256: model probes only, no infrastructure indicators |
+| [ReversingLabs](https://www.reversinglabs.com/blog/rl-identifies-malware-ml-model-hosted-on-hugging-face) · 2025-02-06 | nullifAI IOC table | 4/4 SHA-1, two contextual repository names |
+
+Compared the supplied hexadecimal strings with the publishers' HTTPS
+pages, including adjacent filename or repository and file class. This
+verifies the transcription, not the underlying bytes or intent. No samples
+were acquired. All 25 fingerprints matched. None duplicate another supplied
+fingerprint or a bundled seed. Zero rejected. See review.json for expected
+types, campaign context and the four **unsupported** SHA-1 values. Retain
+these for REVIEW only, never authenticity. If adopted later, compute SHA-1
+during the same full read only where necessary. Never infer it from SHA-256.
+
+The pending supplement passes app/indicators.py validation. For the 21
+whole-file entries, format any avoids relying on the claimed extension.
+It does not expand discovery. A simulated exact match under today's policy
+would block only the four Rapid7 entries; the other 17 and two repository
+matches would prompt review. These are proposals, **zero approved BLOCK,
+zero approved REVIEW and zero activated**. A repository does not establish
+revision identity. Isolated matcher controls exercised all 23 cases with
+synthetic records and one unrelated digest, not a production import.
+
+Discovery follow-up: app/discovery.py can discard source/config-only
+directories without an index or recognized weight. Generic archives,
+extensionless executables and arbitrary binary sidecars can also escape
+grouping. Add scoped tests before claiming these detections end to end.
+Do not classify every .bin or tokenizer-only directory as a model threat.
+
+## External rule assessment
+
+* [JFrog research](https://research.jfrog.com/post/the-agent-that-robbed-itself-an-ai-driven-hugging-face-malware-campaign-leaks-its-own-operator/)
+  (2026-11-24): the [publisher file](https://research.jfrog.com/hf-agent-self-exfil-hf_commit_exfil.yar)
+  was retrieved as 1,698 inert bytes, SHA-256
+  `5cf477bfe90a28ed9dd3f2d27086db7cb9b4b69bbca53b6c40f5b81841c77913`.
+  HF_Model_Loot_Exfil_via_Commit_API targets sub-2 MiB source/serialization;
+  HF_ChatTemplate_Jinja_SSTI targets sub-5 MiB templates. No module imports
+  or includes found. Code examples and template tutorials can share markers.
+  Evaluate complete small inputs only: a truncated buffer changes filesize.
+  Overlap with source review and template scanning is plausible; incremental
+  recall and runtime are unmeasured. No redistribution grant established.
+  Neither compiled nor bundled.
+* [AI DFIR Toolkit](https://github.com/depalmar/ai-dfir-toolkit/tree/c48e9aa0dc0eec9b9d7a89f5ab2ab833fff9cfbe),
+  Raymond DePalma: checked the pinned tree, Git blob identities and SHA-256
+  of both categories and LICENSE. See dfir-review.json. The repository
+  [license](https://github.com/depalmar/ai-dfir-toolkit/blob/c48e9aa0dc0eec9b9d7a89f5ab2ab833fff9cfbe/LICENSE)
+  is Apache-2.0. No specific exception was identified in selected files;
+  reuse review remains pending. Model supply chain: eight detection files,
+  **8 YARA + 9 Sigma + 8 Suricata**, not 25 YARA. Pickle rules overlap
+  static opcode checks. Keras requires separate applicability and coverage.
+  Repetitive prompt suffixes can be legitimate tokenizer data. Cache writer,
+  token and hash events are leads for authorized traces only. No Suricata
+  integration, downloaded rule activation or upstream setup execution.
+* [GGUF Radar](https://github.com/Root0ne/gguf-radar/releases/tag/v0.2.0):
+  at ef52e5ecb7084f8c9f7f2b9baeb826e7c2d2d597 the upstream supply-chain
+  YARA file was byte-identical to the pinned copy. Preserve the original
+  attribution in [NOTICE](../../NOTICE.md); do not add a duplicate.
+* [ModelAudit](https://www.promptfoo.dev/docs/model-audit/scanners/):
+  MAVRIS uses selected scanner APIs, not every documented feature.
+  The source branch in app/worker.py flags source and dynamic process/code
+  references, not this new conjunction. The approved integration has no
+  standalone ModelAudit source condition for a matched comparison. A
+  companion release is not a scanner upgrade. No new dispatcher enabled.
+
+## Original experimental rule
+
+This is a MAVRIS co-occurrence heuristic, not JFrog's rule. Restrict any
+future use to complete model-associated source/configuration at most
+8 MiB. It cannot prove data flow, execution or compromise. Maximum REVIEW.
+The filesize predicate does not eliminate the cost of scanning large input;
+reject ineligible regions before dispatch. No tensor scans.
+
+Run `python3.12 -IB tests/signature_candidates.py` in the locked environment.
+For both source controls add `--bert-source PATH` pointing to an inert
+[Transformers BERT source file](https://github.com/huggingface/transformers/blob/v4.57.1/src/transformers/models/bert/modeling_bert.py)
+at the exact SHA-256 pinned in the test. The other source is huggingface_hub
+2.7.0 hf_api.py. Both were read as bytes only. The test compiles only the
+pinned original rule under the existing restricted worker with includes
+disabled, two seconds per match and 15 seconds for the child.
+
+| One local pass, YARA 4.5.4 | Compile | 8 MiB positive | HF client (728,671 B) | BERT (78,330 B) | Peak worker KiB |
+|---|---:|---:|---:|---:|---:|
+| macOS ARM64 | 0.462 ms | 6.684 ms | 1.040 ms | 0.120 ms | 46,368 |
+| Debian ARM64 container | 1.748 ms | 6.775 ms | 1.013 ms | 0.115 ms | 48,172 |
+
+Results agreed on all 15 inputs. Both positive marker combinations and
+the inclusive size boundary matched. Credential-only, destination-only,
+partial destination, ordinary template, config, adapter, tokenizer, both
+real source controls and the over-limit case did not. A documentation
+example matched despite benign intent. A related alternate route missed.
+These are one deliberate false-positive challenge and one broader-behavior
+miss, not estimates of prevalence or proof of a functioning exfiltration
+detector. No timeout occurred. Forced timeout, broader negative controls,
+comparative testing, licenses and approval remain open. No active YARA or
+composite definitions added.
+
+## Discovery backlog (not fetched or approved by this register)
+
+For subsequent explicit research, use the primary sources above and
+[Malspark](https://malspark.com/blog/malicious-gguf-models-hugging-face/),
+[Hugging Face](https://huggingface.co/docs/hub/security),
+[llama.cpp advisories](https://github.com/ggml-org/llama.cpp/security/advisories),
+[Transformers advisories](https://github.com/huggingface/transformers/security/advisories),
+[GitHub advisories](https://github.com/advisories), [OSV](https://osv.dev/),
+[NVD](https://nvd.nist.gov/), [MITRE ATLAS](https://atlas.mitre.org/) and
+individually authorized MISP JSON and STIX 2.1 providers (none selected).
+Track dates, versions, applicability, rights and overlap for each result.
+Prioritize model repository and tokenizer abuse, GGUF template manipulation,
+MLX and loader advisories, malicious serialization and model-specific code.
+No private inputs are needed for feed discovery. No scheduled retrieval.
