@@ -197,6 +197,68 @@ def prepare(args, scratch):
     return folder
 
 
+def mac_requirements():
+    # The approved yara-python wheel targets macosx_15_0_arm64.
+    major = platform.mac_ver()[0].split(".")[0]
+    require(
+        major.isdecimal() and int(major) >= 15,
+        "The pinned YARA wheel requires macOS 15 or newer",
+    )
+    for tool in ("/usr/bin/sandbox-exec", "/bin/ps"):
+        require(
+            Path(tool).is_file() and os.access(tool, os.X_OK),
+            "Required macOS control unavailable: " + tool,
+        )
+
+
+def linux_requirements():
+    import ctypes
+
+    libc, version = platform.libc_ver()
+    numbers = version.split(".")[:2]
+    require(
+        libc == "glibc"
+        and len(numbers) == 2
+        and all(n.isdecimal() for n in numbers)
+        and tuple(map(int, numbers)) >= (2, 28),
+        "Use a Linux ARM64 host with glibc >= 2.28; musl wheels are not approved",
+    )
+    require(
+        Path("/proc/self/statm").is_file() and os.access("/proc/self/statm", os.R_OK),
+        "Linux requires readable procfs for scanner supervision",
+    )
+    try:
+        sec = ctypes.CDLL("libseccomp.so.2")
+        for symbol in (
+            "seccomp_init",
+            "seccomp_syscall_resolve_name",
+            "seccomp_rule_add",
+            "seccomp_load",
+            "seccomp_release",
+        ):
+            getattr(sec, symbol)
+    except (OSError, AttributeError) as exc:
+        raise RuntimeError(
+            "Linux requires the distribution libseccomp runtime (libseccomp.so.2)"
+        ) from exc
+    require(
+        ctypes.CDLL(None).syscall(444, None, 0, 1) >= 3,
+        "Linux requires Landlock ABI >= 3 available to the current user",
+    )
+    try:
+        distro = platform.freedesktop_os_release()
+    except OSError:
+        distro = {}
+    # Do not echo arbitrary os-release text to the terminal.
+    print(
+        "Linux distribution:",
+        *(
+            v if re.fullmatch(r"[a-zA-Z0-9._-]{1,48}", v) else "unknown"
+            for v in (distro.get("ID", ""), distro.get("VERSION_ID", ""))
+        ),
+    )
+
+
 def preflight(uninstall=False):
     require(
         sys.version_info[:2] == (3, 12)
@@ -210,30 +272,38 @@ def preflight(uninstall=False):
     require(os.geteuid() != 0, "Run as the intended user, not root")
     if uninstall:
         return
-    import ensurepip
-    import venv
-
-    require(
-        ensurepip.version() and venv.EnvBuilder, "Python venv and ensurepip required"
-    )
-
-    if sys.platform == "linux":
+    try:
+        import ensurepip
+        import venv
+        import sqlite3
+        import ssl
         import ctypes
+        import resource
+        import fcntl
 
-        ctypes.CDLL("libseccomp.so.2")
-        libc, version = platform.libc_ver()
         require(
-            libc == "glibc"
-            and tuple(map(int, version.split(".")[:2])) >= (2, 28)
-            and Path("/proc/self/statm").is_file(),
-            "Linux requires glibc >= 2.28 and procfs",
+            ensurepip.version()
+            and venv.EnvBuilder
+            and sqlite3.sqlite_version
+            and ssl.OPENSSL_VERSION
+            and ctypes.CDLL
+            and resource.setrlimit
+            and fcntl.flock,
+            "Incomplete CPython runtime",
         )
-        require(
-            ctypes.CDLL(None).syscall(444, None, 0, 1) >= 3,
-            "Linux requires Landlock ABI >= 3",
-        )
+    except (ImportError, OSError, AttributeError) as exc:
+        raise RuntimeError(
+            "Use a complete CPython 3.12 with venv, ensurepip, SQLite, SSL, ctypes, resource and fcntl "
+            "(python.org on macOS; distribution Python and matching venv package on Linux)"
+        ) from exc
+    require(
+        hasattr(os, "pread") and hasattr(os, "O_NOFOLLOW"),
+        "Missing pread or O_NOFOLLOW filesystem controls",
+    )
+    if sys.platform == "linux":
+        linux_requirements()
     else:
-        require(os.access("/usr/bin/sandbox-exec", os.X_OK), "Missing sandbox-exec")
+        mac_requirements()
     print(
         "MAVRIS private setup ·",
         sys.platform,
@@ -311,6 +381,8 @@ def plan(args, *, staged=False):
         )
     require(
         state.resolve() == state
+        and not (prefix / "bin").is_relative_to(state)
+        and not state.is_relative_to(prefix / "bin")
         and not lib.is_relative_to(state)
         and not state.is_relative_to(lib),
         "Unsafe state location",
@@ -349,7 +421,14 @@ def plan(args, *, staged=False):
     for path in (
         () if args.uninstall or staged else (prefix, Path(tempfile.gettempdir()))
     ):
-        base = path if path.exists() else home
+        base = path
+        while not base.exists():
+            require(base.parent != base, "Cannot identify installation filesystem")
+            base = base.parent
+        require(
+            base.is_dir() and os.access(base, os.W_OK | os.X_OK),
+            "Setup directory is not writable",
+        )
         require(
             shutil.disk_usage(base).free >= 700 << 20, "Need 700 MiB free for setup"
         )
@@ -442,6 +521,15 @@ def install(args):
         "·",
         "wheel" if args.wheel else "source",
     )
+    for profile in (
+        [LOCKS[sys.platform]] if args.wheel else [BUILD, LOCKS[sys.platform]]
+    ):
+        try:
+            require(list(pins(profile)), "Empty dependency profile")
+        except OSError as exc:
+            raise RuntimeError(
+                "Missing or unreadable dependency lock or source list; restore the reviewed checkout"
+            ) from exc
     if args.dry_run:
         print("Prerequisites checked only. No installation or scanner verification.")
         return
