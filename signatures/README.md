@@ -83,3 +83,46 @@ expired and future dates, an incompatible minimum, extra or missing files,
 links, size limits and a Unicode path. Successful CLI verification left
 the fixture unchanged and created no state in its disposable home.
 No production signature, publisher approval or live registry was involved.
+
+## Registry controls
+
+At fbf48e9, **only the development library** in registry.py manages local
+trust and activation. Neither verify.py nor the installed MAVRIS CLI uses
+this store. Never point the test harness at production state. Run
+`python3.12 -IB tests/test_pack_registry.py -v` with the same dependencies
+as the verifier. The test creates temporary databases and keys.
+
+1. Supply PackRegistry with an idle, private SQLite connection, the actual
+   application version and trusted time. An authorized local caller pins
+   an independently checked raw public key for each (publisher, pack).
+   This caller is trusted: the library does not authenticate operators.
+   The maximum is 32 scopes. Identical rule IDs in different scopes stay
+   distinct in observations.
+2. Stage the result of verify.read_pack. The registry checks the signature,
+   content and next link against persisted history. Staging stops at
+   PENDING_REVIEW. VALIDATED, APPROVED and ACTIVE are separate local
+   attestations tied to the exact version and manifest digest. Record
+   the reason for each; these calls do not perform license or quality review.
+3. Activation retires the previous version and records changed rule IDs
+   and affected types in the same transaction. On failure, take a fresh
+   snapshot. Do not delete the database or reset the version counter.
+   A rejected import leaves the prior valid release available. A staged
+   but rejected-by-review version must be revoked, then superseded by a
+   new signed successor, not replaced with different bytes at the same version.
+4. To rotate a key, independently verify its replacement and supply the
+   current key's SHA-256 as expected_old. Rotation withdraws live and
+   pending releases but keeps the chain. Revocation and expiry never
+   restore earlier releases. Use a fresh snapshot for each assessment;
+   a scope without active content is a coverage gap. On verification,
+   database or clock errors stop processing, not just matching.
+
+In disconnected tests, macOS ARM64 and the Debian ARM64 container described
+above each passed 8/8 registry tests and 6/6 verifier tests. Controls included
+removing the source directory before approval, reopening SQLite, matching
+an inert digest, rotating a key, rejecting a foreign signer, forced COMMIT
+failure, expiry, corrupt stored data and overlapping rule IDs. No Windows
+or x86-64 results. A snapshot is not a continuous revocation check. The
+registry trusts its local storage and clock; it cannot detect restoration
+of an entire older database. No production trust anchors, individual rule
+revocation protocol, automatic cache invalidation, YARA import, report
+integration or network freshness service is provided by this library.
