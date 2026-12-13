@@ -247,12 +247,22 @@ def locations(home):
         config = xdg("CONFIG", config)
         roots += [Path("/usr/share/ollama/.ollama/models")]
         extended = [Path("/home"), Path("/opt"), Path("/usr/local")]
-    else:
+    elif sys.platform == "win32":
+        # No drive enumeration. Include application-specific fallbacks only.
+        local = type(home)(os.environ.get("LOCALAPPDATA") or home / "AppData/Local")
+        roaming = type(home)(os.environ.get("APPDATA") or home / "AppData/Roaming")
+        if not all(windows_path(d) and d.name for d in (home, local, roaming)):
+            raise OSError("invalid Windows application directory")
+        roots.extend([roaming / "LM Studio/models", local / "llama.cpp"])
+        extended = []
+    elif sys.platform == "darwin":
         roots += [
             home / "Library/Application Support/LM Studio/models",
             Path("/Users/Shared"),
         ]
         extended = list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
+    else:
+        raise OSError("unsupported discovery platform")
     for base in dict.fromkeys([home / ".cache", cache]):
         roots.extend(
             base / sub for sub in ("lm-studio/models", "huggingface/hub", "llama.cpp")
@@ -359,7 +369,76 @@ def mac_local_check(entries):
     return allowed
 
 
+def windows_path(path):
+    """Only ordinary absolute drive paths; no UNC/device paths, aliases or ADS."""
+    from pathlib import PureWindowsPath
+
+    path = PureWindowsPath(path)
+    return (
+        path.is_absolute()
+        and len(path.drive) == 2
+        and path.drive[0].isascii()
+        and path.drive[0].isalpha()
+        and len(path.parts) <= 256
+        and all(
+            not part.endswith((" ", "."))
+            and not PureWindowsPath(part).is_reserved()
+            and not any(ord(c) < 32 or c in '<>:"|?*' for c in part)
+            for part in path.parts[1:]
+        )
+    )
+
+
+# FILE_ATTRIBUTE_REPARSE_POINT, OFFLINE, RECALL_ON_OPEN, RECALL_ON_DATA_ACCESS.
+WIN_UNAVAILABLE = 0x400 | 0x1000 | 0x40000 | 0x400000
+
+
+def windows_local_check(drive_type, attributes):
+    """Discovery filter, not an atomic open or authorization to scan."""
+
+    def allowed(path):
+        from pathlib import PureWindowsPath
+
+        if not isinstance(path, PureWindowsPath) or not windows_path(path):
+            return False
+        try:
+            if drive_type(path.anchor) not in (2, 3):  # removable, fixed
+                return False
+            for part in (*reversed(path.parents), path):
+                flags = attributes(str(part))
+                if flags & WIN_UNAVAILABLE or (part != path and not flags & 0x10):
+                    return False
+        except OSError:
+            return False
+        return True
+
+    return allowed
+
+
+def windows_probes():
+    import ctypes
+    from ctypes import wintypes
+
+    kernel = ctypes.WinDLL("kernel32.dll", use_last_error=True)
+    drive = kernel.GetDriveTypeW
+    drive.argtypes = [wintypes.LPCWSTR]
+    drive.restype = wintypes.UINT
+    flags = kernel.GetFileAttributesW
+    flags.argtypes = [wintypes.LPCWSTR]
+    flags.restype = wintypes.DWORD
+
+    def attributes(name):
+        value = flags(name)
+        if value == 0xFFFFFFFF:
+            raise ctypes.WinError(ctypes.get_last_error())
+        return value
+
+    return windows_local_check(drive, attributes)
+
+
 def local_check():
+    if sys.platform == "win32":
+        return windows_probes()
     if sys.platform == "darwin":
         return mac_local_check(mac_mounts())
     if sys.platform != "linux":
@@ -379,7 +458,10 @@ def local_check():
 
 
 def placeholder(st):
-    return bool(getattr(st, "st_flags", 0) & 0x40000000)
+    return bool(
+        getattr(st, "st_flags", 0) & 0x40000000
+        or getattr(st, "st_file_attributes", 0) & WIN_UNAVAILABLE
+    )
 
 
 def artifact_identity(s):

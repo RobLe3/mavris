@@ -135,6 +135,92 @@ class HostIdentity(unittest.TestCase):
         with self.assertRaises(OSError):
             audit.host.linux_mounts([b"truncated"])
 
+    def test_windows_roots(self):
+        from pathlib import PureWindowsPath as W
+
+        home = W("C:/Users/Tést User")
+        with (
+            patch.object(sys, "platform", "win32"),
+            patch.dict(
+                "os.environ",
+                {"LOCALAPPDATA": "D:/Local", "APPDATA": "D:/Roaming"},
+                clear=True,
+            ),
+        ):
+            roots, config, extended = audit.host.locations(home)
+            self.assertIn(W("D:/Local/llama.cpp"), roots)
+            self.assertIn(W("D:/Roaming/LM Studio/models"), roots)
+            self.assertIn(home / ".cache/huggingface/hub", roots)
+            self.assertIn(home / ".ollama/models", roots)
+            self.assertIn(home / ".lmstudio/models", roots)
+            self.assertEqual(config, home / ".config")
+            self.assertEqual(extended, [])
+            with patch.dict("os.environ", {"APPDATA": "//server/share/roaming"}):
+                with self.assertRaises(OSError):
+                    audit.host.locations(home)
+
+    def test_windows_lexical_denials_before_io(self):
+        from pathlib import PureWindowsPath as W
+        from unittest.mock import Mock
+
+        probe = Mock(side_effect=AssertionError("unexpected path probe"))
+        allowed = audit.host.windows_local_check(probe, probe)
+        for name in (
+            "//server/share/data",
+            "//?/C:/models",
+            "//./C:/a",
+            "C:relative",
+            "/rooted",
+            "C:/models/../other",
+            "C:/aux.txt/data",
+            "C:/bad./file",
+            "C:/bad /file",
+            "C:/file:stream",
+            "C:/x\x00y",
+            "C:/models/*.gguf",
+            "C:/" + "x/" * 256,
+        ):
+            with self.subTest(name=name):
+                self.assertFalse(allowed(W(name)))
+        probe.assert_not_called()
+
+    def test_windows_component_filter(self):
+        from pathlib import PureWindowsPath as W
+        from types import SimpleNamespace
+        from unittest.mock import Mock
+
+        path = W("D:/Mödels Ω/" + "a" * 180 + "/" + "b" * 130 + "/model.gguf")
+        for kind in (0, 1, 4, 5, 6):
+            probe = Mock()
+            self.assertFalse(
+                audit.host.windows_local_check(lambda _: kind, probe)(path)
+            )
+            probe.assert_not_called()
+        for kind in (2, 3):
+            probe = Mock(return_value=0x10)
+            self.assertTrue(audit.host.windows_local_check(lambda _: kind, probe)(path))
+            self.assertEqual(
+                [call.args[0] for call in probe.call_args_list],
+                [str(p) for p in (*reversed(path.parents), path)],
+            )
+        for flag in (
+            0x400,
+            0x1000,
+            0x40000,
+            0x400000,
+            0xFFFFFFFF,
+            0,
+            PermissionError(),
+            FileNotFoundError(),
+        ):
+            probe = Mock(side_effect=[0x10, flag])
+            self.assertFalse(audit.host.windows_local_check(lambda _: 3, probe)(path))
+            self.assertEqual(probe.call_count, 2)
+            if isinstance(flag, int) and flag:
+                self.assertTrue(
+                    audit.host.placeholder(SimpleNamespace(st_file_attributes=flag))
+                )
+
     def test_linux_xdg_locations(self):
         with (
             patch.object(sys, "platform", "linux"),
