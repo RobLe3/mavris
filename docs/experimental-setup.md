@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#private-offline-archive-review--cd8dd51)
+The two [reviewed ARM64 archives](licensing.md#managed-removal-refresh--fddff2e)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -145,10 +145,47 @@ Repair reinstalls the environment and can restore missing managed commands;
 it cannot recover a missing registry, missing configuration or a broken
 management pointer. Do not remove the registry to resolve setup errors.
 
-Uninstall removes managed commands and matching application files, not
-audit records, user configuration, model files or a shared Python runtime.
-Changed and unrecognized files may remain. There is no automated history
-purge in this experimental implementation.
+### Uninstall choices
+
+Use the installer that created the managed release, with the same account,
+prefix and state location. Stop all audit processes first. These actions
+apply to the shared user state, not just the command name. Do not use
+data removal if another installation depends on that state.
+
+* **Application only (default):** `./install.sh --uninstall` or
+  `./install.sh --uninstall --keep-data` removes managed commands and
+  matching installed files. Configuration, rules, registry and reports
+  remain. Modified or unrelated files can remain in the install directory.
+* **Application and personal settings:** `./install.sh --uninstall --reset-config`
+  replaces config.toml with verified defaults. Confirm by typing
+  `RESET MAVRIS CONFIG`. This loses configured trust references, custom roots
+  and evidence source settings. It does not erase the registry, previously
+  imported indicators or historical reports, which can still contain
+  information derived from old settings.
+* **Application and managed audit history:** first preview with
+  `./install.sh --uninstall --purge-data --dry-run`. Only if you intend
+  permanent removal, repeat without --dry-run and type
+  `DELETE MAVRIS HISTORY` when asked. This removes configuration, the
+  registry including imported indicators and incident records, recognized
+  reports and the active rule snapshot. It does not traverse model roots,
+  external evidence locations or backups. It is not secure disk erasure.
+
+Neither --yes nor a normal affirmative answer substitutes for the exact
+data confirmation. The installer reads one line of input; do not pipe
+confirmation into unattended jobs. Removal is not an atomic transaction:
+interruption or I/O failure once removal starts can leave a partial
+installation or partially removed history. There is no automatic backup
+or undo. Preserve any records you still need before proceeding.
+
+Reset and purge require a matching managed registry identity recorded
+by the new installer. Old unbound releases, replaced registries, state
+outside HOME and nonprivate files are not eligible. Purge additionally
+requires a recognized SQLite schema, no extra state entries, private
+regular files without extra links, recognizable reports tied to registry
+run numbers and no unfamiliar logs or rule files. Report headers and
+metadata checks do not prove that reports are unedited. Stop on any
+unexpected contents. Do not remove unknown files to force eligibility.
+Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
@@ -283,3 +320,21 @@ On macOS, the source regression suite passed 143/143, evidence checks
 CLI checks passed. In the Debian container the nine installer controls
 also passed. Two local builds produced byte-identical wheels and source
 archives; this observation does not establish reproducibility elsewhere.
+
+## Removal verification · fddff2e
+
+For each review17 archive the disposable offline test ran twice: once
+with the default uninstall and once with --test-removal. Both passed
+on macOS ARM64 and in the unprivileged Debian ARM64 container with
+--linux-egress-control. No installed workstation application or user
+registry was involved.
+
+The default left a registry behind. The second test reset a customized
+configuration to the original bytes, retained the JSON report and read
+the same history after reinstall. An active audit lock, empty input and
+a generic affirmative answer prevented history deletion. Dry runs rejected
+an extra inert GGUF, a fake report, symlink, hard link and substituted
+registry. Exact confirmation then removed the test state directory and
+both commands. The separate synthetic model still contained its original
+bytes. On macOS, 9/9 installer controls and 4/4 release controls passed.
+The tests do not establish atomic recovery from an interrupted purge.

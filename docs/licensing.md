@@ -250,3 +250,20 @@ addressed by SHA-256 with their original member names in inventory.json.
 Every identified notice matched its inventory hash. **This does not
 establish completeness of upstream notices or redistribution rights.**
 No Python runtime is redistributed. No signing identity was created.
+
+### Managed removal refresh · fddff2e
+
+Use the preceding private build command with a fresh review17 destination.
+This installer changes the available removal options without changing the
+application wheel or dependency locks. The review16 digests are historical;
+use these **unsigned** values only for the corresponding review17 files:
+
+| File | SHA-256 |
+|---|---|
+| SHA256SUMS | `db19b738fda977b754e7d0262dbe731d006ca7cfa6dfbf8a54fd2b6b2d06205b` |
+| scripts/setup.py | `951545dfe0e19ea2bcdfbafe000c339653f5e67cd34e0be248291c850d1abc59` |
+| mavris-1.1.0.dev2-macos-arm64-experimental.tar.gz | `b9d07d1f5e165061e951123066e57c00f31a9ec491e41633b884c2e6cd8bd201` |
+| mavris-1.1.0.dev2-linux-arm64-experimental.tar.gz | `9670175002ee72fcc7f19e587e56a1f35002ee81a94efe4d4d46cf17f696556b` |
+
+Verified 147/147 outer entries, 212/212 entries per archive and all three
+XML inventories. The same attribution and redistribution limitations apply.
