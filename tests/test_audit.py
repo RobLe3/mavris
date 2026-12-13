@@ -83,6 +83,32 @@ class TestAudit(unittest.TestCase):
         self.codes = {x["id"][6:] for x in self.m["findings"]}
         return self.m["decision"]
 
+    def test143_unverified_mount_never_enters_worker(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        other = self.put("additional_chat_templates/tool.jinja", b"ordinary text")
+        nested = self.put("shared/remote.gguf", gg())
+
+        def local(path):
+            return path != other and not path.is_relative_to(nested.parent)
+
+        with patch.object(D.host, "local_check", return_value=local):
+            groups, scope = D.discover(self.args, self.c, self.b)
+            self.assertTrue(scope["errors"])
+            self.assertEqual(
+                [x["path"] for files in groups.values() for x in files],
+                [str(self.d / "model.safetensors")],
+            )
+            self.assertEqual(self.scan(), "INCOMPLETE")
+            self.assertEqual(self.s["unchanged"], 0)
+            self.args.quick = True
+            self.scan()
+            self.assertEqual(self.m["priority"], "NOW")
+            self.args.model = str(nested)
+            groups, scope = D.discover(self.args, self.c, self.b)
+            self.assertFalse(groups)
+            self.assertTrue(scope["errors"])
+
     def test01_valid_gguf(self):
         self.put("a.gguf", gg(), True)
         self.assertEqual(self.scan(), "PASS")

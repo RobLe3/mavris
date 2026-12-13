@@ -1,4 +1,4 @@
-"""Private macOS wheel test. Pass absolute path to a disposable venv, not live state."""
+"""Private macOS/Linux wheel test. Pass absolute path to a disposable venv, not live state."""
 
 import hashlib
 import json
@@ -30,6 +30,10 @@ with tempfile.TemporaryDirectory() as work:
         PYTHONNOUSERSITE="1",
         PYTHONDONTWRITEBYTECODE="1",
     )
+
+    if sys.platform == "linux":
+        env["XDG_DATA_HOME"] = str(home / "user data")
+        state = home / "user data/mavris"
 
     def cli(index, status, *args):
         r = subprocess.run(
@@ -84,18 +88,76 @@ with tempfile.TemporaryDirectory() as work:
     assert report(4)["summary"]["hashed_bytes"] == template.stat().st_size
     assert any(x["id"] == "LMSCA-TPL-001" for x in report(4)["models"][0]["findings"])
     assert model.read_bytes() == raw
+    template.unlink()
+    model.write_bytes(raw[:-4] + struct.pack("<f", 2))
+    cli(0, 20, "--full", "--model", str(package))
+    assert report(5)["summary"]["BLOCK"] == 1
+    assert any(x["id"] == "LMSCA-INT-001" for x in report(5)["models"][0]["findings"])
+    assert model.read_bytes() == raw[:-4] + struct.pack("<f", 2)
+    model.write_bytes(raw)
+    # Compare only synthetic security properties, never host paths or times.
+    for n in (1, 2, 3, 4, 5):
+        r = report(n)
+        m = r["models"][0]
+        findings = sorted(
+            (
+                x["id"],
+                x["level"],
+                x["severity"],
+                x["confidence"],
+                x.get("coverage_class"),
+            )
+            for x in m.get("findings", [])
+        )
+        print(
+            "normalized",
+            json.dumps(
+                [
+                    r["mode"],
+                    r["summary"]["exit"],
+                    m["decision"],
+                    m.get("incomplete"),
+                    m.get("previous_full_decision"),
+                    findings,
+                ]
+            ),
+        )
+    assert model.read_bytes() == raw
     assert len({cli(i, 0, "--history") for i in range(3)}) == 1
-    # Simulate the legacy state location only inside the synthetic home.
-    legacy.parent.mkdir(parents=True)
-    state.rename(legacy)
-    assert len({cli(i, 0, "--history") for i in range(3)}) == 1
-    assert not state.exists()
-    state.mkdir(mode=0o700)
-    (state / "registry.sqlite3").touch()
-    cli(0, 40, "--doctor")
-    db = sqlite3.connect((legacy / "registry.sqlite3").as_uri() + "?mode=ro", uri=True)
-    assert db.execute("select count(*) from runs").fetchone() == (4,)
+    if sys.platform == "linux":
+        assert not legacy.exists()
+        cache = Path(work).resolve() / "outside home"
+        snapshot = cache / "huggingface/hub/models--test--toy/snapshots" / ("b" * 40)
+        snapshot.mkdir(parents=True)
+        cached = snapshot / "cached.gguf"
+        cached.write_bytes(raw)
+        env["XDG_CACHE_HOME"] = str(cache)
+        cli(0, 0, "--inventory")
+        assert any(
+            a["path"] == str(cached)
+            for m in report(6)["models"]
+            for a in m["artifacts"]
+        )
+        assert report(6)["summary"]["PASS"] == 0
+        assert cached.read_bytes() == raw
+        registry = state
+    else:
+        # Simulate the legacy state location only inside the synthetic home.
+        legacy.parent.mkdir(parents=True)
+        state.rename(legacy)
+        assert len({cli(i, 0, "--history") for i in range(3)}) == 1
+        assert not state.exists()
+        state.mkdir(mode=0o700)
+        (state / "registry.sqlite3").touch()
+        cli(0, 40, "--doctor")
+        registry = legacy
+    db = sqlite3.connect(
+        (registry / "registry.sqlite3").as_uri() + "?mode=ro", uri=True
+    )
+    assert db.execute("select count(*) from runs").fetchone() == (
+        6 if sys.platform == "linux" else 5,
+    )
     db.close()
     print(
-        "Three entry points, scoped PASS, reuse, quick, targeted, legacy history and dual-state refusal verified."
+        "Three entry points, scoped PASS, reuse, quick, targeted, platform state and history verified."
     )

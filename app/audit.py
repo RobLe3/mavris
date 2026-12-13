@@ -410,6 +410,7 @@ def gap_class(why):
             "mandatory scanner isolation",
             "mandatory scanner dependency",
             "window unreadable",
+            "unverified package mount",
             "not regular",
             "short ",
             "quantization descriptor size",
@@ -733,6 +734,8 @@ def decide(m):
 
 def assess(key, files, args, c, rules, cache, counts):
     m = dict(model=key, artifacts=files, findings=[])
+    if any(a.get("mount_gap") for a in files):
+        gap(m, files[0], "unverified package mount; artifact membership incomplete")
     focused = getattr(args, "targeted", False)
     if focused:
         record(
@@ -1222,6 +1225,7 @@ def run(base, args, c, versions, rules, db):
                     x["format"],
                     x["manifest_digest"],
                     x.get("ollama_role"),
+                    x.get("mount_gap"),
                 ]
                 for x in items
             }

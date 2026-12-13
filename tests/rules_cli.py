@@ -12,7 +12,14 @@ with tempfile.TemporaryDirectory() as td:
             src / name, root / name, ignore=shutil.ignore_patterns("__pycache__")
         )
     (root / "reports").mkdir()
-    shutil.copyfile(src / "requirements.lock", root / "requirements.lock")
+    filename = (
+        "requirements/cp312-linux-arm64.lock"
+        if sys.platform == "linux"
+        else "requirements.lock"
+    )
+    lock = root / filename
+    lock.parent.mkdir(exist_ok=True)
+    shutil.copyfile(src / filename, lock)
     shutil.copyfile(src / "config.toml", root / "config.toml")
 
     def cli(code, *args):
@@ -66,7 +73,6 @@ with tempfile.TemporaryDirectory() as td:
     print(
         "Bundled activation, rejection, trusted supplement, cache invalidation and retained block verified in isolated CLI."
     )
-    lock = root / "requirements.lock"
     approved = lock.read_bytes()
     lock.write_bytes(approved + b"\n")
     cli(40, "--doctor")

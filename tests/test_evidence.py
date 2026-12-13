@@ -38,10 +38,45 @@ class HostIdentity(unittest.TestCase):
                 self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
         self.assertEqual(audit.dependency_status()["state"], "matched")
 
+    def test_linux_mount_policy(self):
+        raw = rb"""1 0 0:1 / / rw - ext4 block rw
+2 1 0:2 / /shared\040models rw - nfs4 host rw
+3 1 0:3 / /virtual rw - unknown x rw
+4 1 0:4 / /tmp rw - tmpfs x rw
+"""
+        with (
+            patch.object(sys, "platform", "linux"),
+            patch("builtins.open", return_value=io.BytesIO(raw)),
+        ):
+            allowed = audit.host.local_check()
+        for name in ("/local", "/tmp/file", "/shared models2"):
+            self.assertTrue(allowed(Path(name)))
+        for name in (
+            "/shared models/file",
+            "/virtual",
+            "/virtual/file",
+            "/tmp/../other",
+        ):
+            self.assertFalse(allowed(Path(name)))
+        with self.assertRaises(OSError):
+            audit.host.linux_mounts([b"truncated"])
+
+    def test_linux_xdg_locations(self):
+        with (
+            patch.object(sys, "platform", "linux"),
+            patch.dict("os.environ", {"XDG_CONFIG_HOME": "/c", "XDG_CACHE_HOME": "/v"}),
+        ):
+            roots, config, extended = audit.host.locations(Path("/home/test"))
+            self.assertEqual(config, Path("/c"))
+            self.assertIn(Path("/v/huggingface/hub"), roots)
+            self.assertIn(Path("/usr/share/ollama/.ollama/models"), roots)
+            self.assertNotIn(Path("/Users"), extended)
+
     def test_unqualified_targets_stop_before_state_or_scanners(self):
         native = audit.host.environment()
         for change in (
-            dict(os="linux"),
+            dict(os="linux", libc=["musl", "1.2"]),
+            dict(os="linux", libc=["glibc", "2.27"]),
             dict(os="windows"),
             dict(architecture="x86_64"),
             dict(python="3.11.9"),

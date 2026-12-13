@@ -1,5 +1,11 @@
 import hashlib, json, os, stat, subprocess, re, time
 from pathlib import Path
+import sys
+
+if __package__:
+    from . import host
+else:
+    import host
 
 H = Path.home()
 WEIGHTS = set("gguf safetensors pt pth ckpt pkl pickle onnx npy npz bin".split())
@@ -85,15 +91,8 @@ def identify(p, name, explicit=False):
 
 
 def runtime():
-    roots = [
-        H / ".lmstudio/models",
-        H / ".cache/lm-studio/models",
-        H / ".cache/huggingface/hub",
-        H / ".cache/llama.cpp",
-        H / ".ollama/models",
-        H / "Library/Application Support/LM Studio/models",
-        Path("/Users/Shared"),
-    ]
+    roots, config, _ = host.locations(H)
+    local = host.local_check()
     for k in (
         "HF_HOME",
         "HF_HUB_CACHE",
@@ -110,10 +109,10 @@ def runtime():
         H / ".lmstudio/settings.json",
         H / ".lmstudio/.internal/model-index-cache.json",
         H / ".lmstudio/.internal/settings.json",
-        H / ".config/opencode/opencode.json",
-        H / ".config/opencode/opencode.jsonc",
+        config / "opencode/opencode.json",
+        config / "opencode/opencode.jsonc",
     ):
-        if p.is_file() and not p.is_symlink():
+        if local(p) and p.is_file() and not p.is_symlink() and p.resolve() == p:
             yield p, False
             for x in re.findall(
                 rb'"(?:downloadsFolder|rootAbsolutePath|models?Directory|models?Dir|modelPath|models?Folder|model_path|modelsPath)"\s*:\s*"(/[^"\n]+)"',
@@ -182,6 +181,7 @@ def discover(args, config, base):
     inventory = []
     context = {}
     roots = []
+    local = host.local_check()
     for p, isroot in runtime():
         if isroot:
             if not args.model:
@@ -206,15 +206,11 @@ def discover(args, config, base):
             notes.append(
                 "quick scope: configured roots and application stores only, no home sweep"
             )
-            roots = [
-                x
-                for x in roots
-                if x != Path("/Users/Shared") or x in required
-            ]
+            roots = [x for x in roots if x != Path("/Users/Shared") or x in required]
         if args.all_local:
-            roots += list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
+            roots += host.locations(H)[2]
         lms = H / ".lmstudio/bin/lms"
-        if lms.is_file():
+        if local(lms) and lms.is_file() and local(lms.resolve()):
             try:
                 raw = subprocess.check_output(
                     [lms, "ls", "--json"],
@@ -223,7 +219,9 @@ def discover(args, config, base):
                     stderr=subprocess.DEVNULL,
                     env={
                         "HOME": str(H),
-                        "PATH": "/usr/bin:/bin:/opt/homebrew/bin",
+                        "PATH": "/usr/bin:/bin"
+                        if sys.platform == "linux"
+                        else "/usr/bin:/bin:/opt/homebrew/bin",
                         "NO_COLOR": "1",
                     },
                 )
@@ -261,9 +259,15 @@ def discover(args, config, base):
             raise OSError("link excluded")
         boundary = next(d.parent for d in p.parents if d.name == "snapshots") / "blobs"
         q = p.resolve(strict=True)
-        if q.parent != boundary or not re.fullmatch("[0-9a-f]{40,64}", q.name):
+        if (
+            not local(q)
+            or q.parent != boundary
+            or not re.fullmatch("[0-9a-f]{40,64}", q.name)
+        ):
             raise OSError("link outside cache")
         return q
+
+    mount_gaps = set()
 
     def directory(d, names, only=None):
         package_dir = (
@@ -300,6 +304,10 @@ def discover(args, config, base):
             ):
                 continue
             p = d / n
+            if not local(p):
+                mount_gaps.add(d)
+                errors.append(str(p) + " unverified mount")
+                continue
             if (
                 "manifests" in d.parts
                 and (
@@ -319,6 +327,8 @@ def discover(args, config, base):
                         if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
                             raise ValueError()
                         b = root / "blobs" / digest.replace(":", "-")
+                        if not local(b) or b.parent.resolve() != b.parent:
+                            raise ValueError("unverified blob location")
                         blobs.add(b)
                         media = layer.get("mediaType", "")
                         role = None
@@ -475,19 +485,24 @@ def discover(args, config, base):
         td = d / "additional_chat_templates"
         inaccessible_templates = False
         try:
-            st = td.lstat()
-            if (
+            st = td.lstat() if local(td) else None
+            if st is None:
+                mount_gaps.add(d)
+                errors.append(str(td) + " unverified template mount")
+            elif (
                 not stat.S_ISDIR(st.st_mode)
                 or st.st_dev != d.stat().st_dev
                 or getattr(st, "st_flags", 0) & 0x40000000
             ):
                 inaccessible_templates = True
             else:
-                extras.extend(
-                    (x, "text")
-                    for x in td.iterdir()
-                    if x.suffix in (".jinja", ".jinja2", ".json")
-                )
+                for x in td.iterdir():
+                    if x.suffix in (".jinja", ".jinja2", ".json"):
+                        if local(x):
+                            extras.append((x, "text"))
+                        else:
+                            mount_gaps.add(d)
+                            errors.append(str(x) + " unverified template mount")
         except FileNotFoundError:
             pass
         except OSError:
@@ -541,7 +556,8 @@ def discover(args, config, base):
         unavailable = errors if root in required else notes
         try:
             if (
-                not root.is_absolute()
+                not local(root)
+                or not root.is_absolute()
                 or (
                     root.resolve() != root
                     and not (
@@ -558,7 +574,7 @@ def discover(args, config, base):
             ):
                 unavailable.append(str(root) + " excluded root")
                 continue
-            if str(root).startswith("/Volumes/"):
+            if sys.platform == "darwin" and str(root).startswith("/Volumes/"):
                 mounts = subprocess.check_output(
                     ["/sbin/mount"], text=True, timeout=5
                 ).splitlines()
@@ -607,6 +623,8 @@ def discover(args, config, base):
                 for n in dirs.copy():
                     p = d / n
                     try:
+                        if not local(p):
+                            raise OSError("unverified mount")
                         st = p.lstat()
                         skip = (
                             n in SKIP
@@ -671,6 +689,8 @@ def discover(args, config, base):
     index_rows = []
     if inventory:
         try:
+            if not local(H / ".lmstudio/.internal/model-index-cache.json"):
+                raise OSError("unverified index location")
             index = json.loads(
                 small(H / ".lmstudio/.internal/model-index-cache.json", 8 << 20)
             )
@@ -700,6 +720,13 @@ def discover(args, config, base):
                     notes.append(str(p) + " unassociated blob")
             except OSError:
                 errors.append(str(p))
+    # Keep excluded locations out of all file-reading stages, but do not
+    # let a package inherit a PASS when its sidecars could not be inspected.
+    if mount_gaps:
+        for batch in groups.values():
+            for item in batch.values():
+                if Path(item["path"]).parent in mount_gaps:
+                    item["mount_gap"] = True
     return {k: list(v.values()) for k, v in groups.items()}, dict(
         roots=list(dict.fromkeys(map(str, roots))),
         directories=scanned,

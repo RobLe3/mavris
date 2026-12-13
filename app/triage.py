@@ -160,6 +160,15 @@ def screen(key, files, old, prior, identity, record, counts, rules, refs):
             record(
                 m, a, "COV-101", "window unreadable or unstable", "file", "INCOMPLETE"
             )
+    if any(a.get("mount_gap") for a in files):
+        record(
+            m,
+            files[0],
+            "COV-001",
+            "unverified package mount; artifact membership incomplete",
+            "package",
+            "INCOMPLETE",
+        )
     m["previous_full_decision"] = (old or {}).get("decision")
     # Persist transient alerts across repeated screens, until an assessment.
     m["pending_probe"] = bool(

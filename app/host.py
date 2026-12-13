@@ -48,7 +48,18 @@ def environment():
 def unsupported(info):
     if info["implementation"] != "CPython" or not info["python"].startswith("3.12."):
         return "CPython 3.12 required"
-    if (info["os"], info["architecture"]) != ("macos", "arm64"):
+    if (info["os"], info["architecture"]) == ("linux", "arm64"):
+        libc, version = info.get("libc", ("", ""))
+        numbers = version.split(".")[:2]
+        if (
+            libc != "glibc"
+            or not all(n.isdecimal() for n in numbers)
+            or tuple(map(int, numbers)) < (2, 28)
+        ):
+            return "Linux requires glibc 2.28 or newer"
+        if info["rss_provider"] != "procfs":
+            return "Linux requires procfs supervision"
+    elif (info["os"], info["architecture"]) != ("macos", "arm64"):
         return "no approved dependency lock and scanner isolation for this target"
     if not (info["pread"] and info["nofollow"] and info["rss_provider"]):
         return "required filesystem or resource controls unavailable"
@@ -124,15 +135,18 @@ def runtime_logs():
     roots = [
         H / ".ollama/logs",
         H / ".lmstudio/server-logs",
-        H / "Library/Logs/LM Studio",
-        H / ".local/share/opencode/log",
     ]
+    if sys.platform == "linux":
+        roots.append(xdg("DATA", H / ".local/share") / "opencode/log")
+    else:
+        roots.extend([H / "Library/Logs/LM Studio", H / ".local/share/opencode/log"])
+    local = local_check()
     for root in roots:
         try:
-            if root.resolve() != root:
+            if not local(root) or root.resolve() != root:
                 continue
             for path in sorted(root.glob("*.log"), reverse=True)[:5]:
-                if not path.is_symlink():
+                if local(path) and not path.is_symlink():
                     yield str(path)
         except OSError:
             continue
@@ -146,7 +160,9 @@ def package_state(code):
         raise RuntimeError("an isolated application environment is required")
     legacy = Path.home() / ".local/share/model-audit"
     fresh = PlatformDirs("mavris", appauthor=False).user_data_path
-    if legacy.exists() or legacy.is_symlink():
+    if sys.platform == "linux" and not local_check()(fresh):
+        raise RuntimeError("unverified Linux state filesystem")
+    if sys.platform == "darwin" and (legacy.exists() or legacy.is_symlink()):
         if (
             not (legacy / "registry.sqlite3").is_file()
             or (fresh / "registry.sqlite3").exists()
@@ -184,3 +200,81 @@ def package_state(code):
         with (state / "config.toml").open("xb") as f:
             f.write((code / "config.example.toml").read_bytes())
     return state
+
+
+def xdg(name, fallback):
+    path = Path(os.environ.get("XDG_" + name + "_HOME", ""))
+    return path if path.is_absolute() else fallback
+
+
+def locations(home):
+    cache = home / ".cache"
+    config = home / ".config"
+    roots = [home / ".lmstudio/models", home / ".ollama/models"]
+    if sys.platform == "linux":
+        cache = xdg("CACHE", cache)
+        config = xdg("CONFIG", config)
+        roots += [Path("/usr/share/ollama/.ollama/models")]
+        extended = [Path("/home"), Path("/opt"), Path("/usr/local")]
+    else:
+        roots += [
+            home / "Library/Application Support/LM Studio/models",
+            Path("/Users/Shared"),
+        ]
+        extended = list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
+    for base in dict.fromkeys([home / ".cache", cache]):
+        roots.extend(
+            base / sub for sub in ("lm-studio/models", "huggingface/hub", "llama.cpp")
+        )
+    return roots, config, extended
+
+
+def linux_mounts(lines):
+    """Linux mountinfo fields; unknown and stacked mount types fail closed."""
+    import re
+
+    mounts = {}
+    local = {
+        b"ext2",
+        b"ext3",
+        b"ext4",
+        b"xfs",
+        b"btrfs",
+        b"tmpfs",
+        b"f2fs",
+        b"exfat",
+        b"vfat",
+        b"ntfs3",
+        b"zfs",
+    }
+    for line in lines:
+        fields = line.split()
+        try:
+            kind = fields[fields.index(b"-", 6) + 1]
+            name = re.sub(rb"\\([0-7]{3})", lambda m: bytes([int(m[1], 8)]), fields[4])
+            path = Path(os.fsdecode(name))
+            if not path.is_absolute() or b"\0" in name:
+                raise ValueError()
+        except (IndexError, ValueError) as error:
+            raise OSError("invalid mount table") from error
+        mounts[path] = path not in mounts and kind in local
+    if Path("/") not in mounts:
+        raise OSError("mount table lacks root")
+    return mounts
+
+
+def local_check():
+    if sys.platform != "linux":
+        return lambda path: True
+    with open("/proc/self/mountinfo", "rb") as stream:
+        raw = stream.read((4 << 20) + 1)
+    if len(raw) > 4 << 20 or not raw.endswith(b"\n"):
+        raise OSError("mount coverage unavailable")
+    mounts = linux_mounts(raw.splitlines())
+
+    def allowed(path):
+        if not path.is_absolute() or ".." in path.parts:
+            return False
+        return next((mounts[p] for p in (path, *path.parents) if p in mounts), False)
+
+    return allowed
