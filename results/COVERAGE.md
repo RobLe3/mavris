@@ -99,3 +99,9 @@ rc13: dependency drift during normal auditing and incomplete sandbox preflight
 were IMPLEMENTATION_DEFECTs (T128–130, disposable CLI). Version and lock
 checks are not installed-file attestation. The sandbox enforces a profile;
 testing a local bind is not evidence that every network operation was exercised.
+
+rc14: index-only parent grouping, linked template directory coverage and
+extensionless discovery below explicit roots were IMPLEMENTATION_DEFECTs.
+T131–134 and two reconciled inventories distinguish corrected synthetic
+failures from unchanged workstation records. Use the package root for
+ancestor configuration; a child-only request does not expand beyond it.

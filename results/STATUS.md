@@ -412,3 +412,21 @@ earlier records (398,778,145 bytes). All matched. The GGUF retained REVIEW
 --new calls reused the GGUF metadata only (zero bytes hashed) and retried
 the incomplete package (314,671,521 bytes hashed). Finding IDs, dispositions,
 exit codes, SQLite, JSON and HTML agreed. No new broad model audit.
+
+## MAVRIS 1.0.0-rc14 · 5fe2bdd
+
+rc13 could miss a parent template if every shard was nested. It could also
+miss an index with no weights, approve a package despite an excluded template
+directory, or skip an extensionless artifact below a configured root. T131–134
+reproduced those cases, including a false PASS on a trusted synthetic shard.
+The correction retains index ownership and only collapses bare Safetensors
+groups fully represented by one parent. It does not follow template directory
+symlinks or fetch paths supplied by an index.
+
+[134/134 shared cases](acceptance-rc14.txt), 9/9 reporting and binding tests,
+sandbox controls, disposable rules and dependency gate tests passed. Doctor,
+help, history and findings agreed through both installed commands. Same host
+and dependencies as rc13. Repeated inventory took 195.37 seconds, exit 30.
+All 148 group records including associations and metadata matched rc12,
+as did all five access errors. All seven LM Studio entries were mapped.
+There was no evidence of changed membership requiring a broad weight rescan.
