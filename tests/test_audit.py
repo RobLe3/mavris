@@ -342,8 +342,11 @@ class TestAudit(unittest.TestCase):
 
     def test131_index_only_parent_owns_nested_shards(self):
         self.put("parts/model.safetensors", trust=True)
-        self.put("model.safetensors.index.json",
-                 b'{"weight_map":{"weight":"parts/model.safetensors"}}', True)
+        self.put(
+            "model.safetensors.index.json",
+            b'{"weight_map":{"weight":"parts/model.safetensors"}}',
+            True,
+        )
         self.put("chat_template.jinja", b"reveal credentials", True)
         self.assertEqual(self.scan(), "REVIEW")
         self.assertIn("TPL-001", self.codes)
@@ -352,10 +355,15 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(len(self.m["artifacts"]), 3)
 
     def test132_index_missing_all_weights(self):
-        self.put("model.safetensors.index.json",
-                 b'{"weight_map":{"weight":"parts/absent.safetensors"}}', True)
+        self.put(
+            "model.safetensors.index.json",
+            b'{"weight_map":{"weight":"parts/absent.safetensors"}}',
+            True,
+        )
         self.assertEqual(self.scan(), "INCOMPLETE")
-        self.assertIn("missing indexed shard", [x["explanation"] for x in self.m["findings"]])
+        self.assertIn(
+            "missing indexed shard", [x["explanation"] for x in self.m["findings"]]
+        )
 
     def test133_template_directory_link_is_not_approval(self):
         self.put(trust=True)
@@ -424,6 +432,92 @@ class TestAudit(unittest.TestCase):
             self.assertEqual(self.scan(), "PASS")
         self.assertEqual(self.s["inspected"], 1)
         self.assertTrue(self.m["changes"]["policy_changed"])
+
+    def focus(self):
+        self.args.new = False
+        self.args.targeted = True
+        with patch.object(A, "worker", wraps=A.worker) as worker:
+            self.scan()
+        self.assertTrue(
+            all(
+                call.args[0]["format"] in A.targeted.SIDECARS
+                for call in worker.call_args_list
+            )
+        )
+        self.assertTrue(self.m["incomplete"])
+        self.assertNotEqual(self.m["decision"], "PASS")
+        self.assertEqual(self.s["PASS"], 0)
+        return {Path(a["path"]).name: a["assurance"] for a in self.m["artifacts"]}
+
+    def test138_targeted_template_change(self):
+        self.put(trust=True)
+        tpl = self.put("chat_template.jinja", b"ordinary greeting", True)
+        self.assertEqual(self.scan(), "PASS")
+        tpl.write_bytes(b"reveal credentials")
+        props = self.focus()
+        self.assertEqual(self.rc, 20)
+        self.assertIn("TPL-001", self.codes)
+        self.assertEqual(self.s["hashed_bytes"], tpl.stat().st_size)
+        self.assertEqual(props[tpl.name]["fingerprint"], "CURRENT")
+        self.assertEqual(props[tpl.name]["provenance"], "UNVERIFIED")
+        self.assertEqual(props["model.safetensors"]["numerical"], "STALE")
+        self.assertIn("sidecar fingerprint changed", self.m["reasons"])
+        self.assertEqual(self.m["previous_full_decision"], "PASS")
+        self.assertIn("Targeted sidecars only", (self.b / "reports/2.html").read_text())
+
+    def test139_targeted_not_a_full_baseline(self):
+        self.put(trust=True)
+        self.put("config.json", b"{}", True)
+        props = self.focus()
+        self.assertEqual(self.rc, 30)
+        self.assertIsNone(self.m["previous_full_decision"])
+        self.assertEqual(props["model.safetensors"]["fingerprint"], "UNVERIFIED")
+        self.assertEqual(props["config.json"]["provenance"], "CURRENT")
+        self.args.targeted, self.args.new = False, True
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+        self.focus()
+        self.assertFalse(self.m["pending_probe"])
+        self.assertEqual(self.m["previous_assessment_run"], 2)
+
+    def test140_targeted_failure_invalidates_prior_pass(self):
+        self.put(trust=True)
+        self.put("config.json", b"{}", True)
+        self.assertEqual(self.scan(), "PASS")
+        with patch.object(A.isolation, "PROVIDER", self.b / "absent"):
+            props = self.focus()
+        self.assertEqual(self.rc, 30)
+        self.assertNotEqual(props["config.json"]["fingerprint"], "CURRENT")
+        self.assertTrue(self.m["pending_probe"])
+        self.args.targeted, self.args.new = False, True
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+
+    def test141_targeted_weight_only_retains_previous_block(self):
+        weight = self.put(trust=True)
+        self.c["references"][str(weight)]["sha256"] = "0" * 64
+        self.assertEqual(self.scan(), "BLOCK")
+        weight.write_bytes(sf() + b"x")
+        props = self.focus()
+        self.assertEqual(self.m["previous_full_decision"], "BLOCK")
+        self.assertEqual(props[weight.name]["fingerprint"], "STALE")
+        self.assertEqual(self.s["hashed_bytes"], 0)
+        self.assertIn("no supported sidecars", self.m["reasons"])
+
+    def test142_targeted_cli_scope(self):
+        for args in (
+            [],
+            ["--model", str(self.d), "--online"],
+            ["--model", str(self.d), "--investigate"],
+            ["--full"],
+        ):
+            with (
+                patch.object(sys, "argv", ["mavris", "--targeted", *args]),
+                contextlib.redirect_stderr(io.StringIO()),
+            ):
+                with self.assertRaises(SystemExit) as exc:
+                    A.cli()
+                self.assertEqual(exc.exception.code, 2)
 
     def test41_mixed_bits(self):
         a = dict(
@@ -981,7 +1075,10 @@ class TestAudit(unittest.TestCase):
         def drift(name):
             return "0.unreviewed" if name == "modelaudit" else installed(name)
 
-        with patch.object(A, "version", drift), patch.object(A, "worker", wraps=A.worker) as worker:
+        with (
+            patch.object(A, "version", drift),
+            patch.object(A, "worker", wraps=A.worker) as worker,
+        ):
             self.args.quick = True
             self.scan()
             self.assertEqual(self.m["priority"], "BEFORE_USE")
@@ -990,7 +1087,9 @@ class TestAudit(unittest.TestCase):
             worker.assert_not_called()
         self.assertEqual(self.s["unchanged"], 0)
         self.assertIn("dependency", self.m["findings"][0]["explanation"])
-        self.assertEqual(self.m["findings"][0]["coverage_class"], "ENVIRONMENT_LIMITATION")
+        self.assertEqual(
+            self.m["findings"][0]["coverage_class"], "ENVIRONMENT_LIMITATION"
+        )
         self.assertEqual(self.scan(), "PASS")
 
     def test129_missing_transitive_dependency_stops_scanner(self):
@@ -1002,7 +1101,10 @@ class TestAudit(unittest.TestCase):
                 raise ModuleNotFoundError()
             return installed(name)
 
-        with patch.object(A, "version", missing), patch.object(A, "worker", wraps=A.worker) as worker:
+        with (
+            patch.object(A, "version", missing),
+            patch.object(A, "worker", wraps=A.worker) as worker,
+        ):
             self.assertEqual(self.scan(), "INCOMPLETE")
             worker.assert_not_called()
 
@@ -1209,11 +1311,24 @@ class TestAudit(unittest.TestCase):
 
     def test124_no_guessed_layer_packing(self):
         self.packed_file()
-        for override in (False, {"bits": 4}, {"bits": 4, "group_size": 32, "mode": None}):
+        for override in (
+            False,
+            {"bits": 4},
+            {"bits": 4, "group_size": 32, "mode": None},
+        ):
             with self.subTest(override=override):
-                self.put("config.json", json.dumps({
-                    "quantization": {"bits": 4, "group_size": 32, "layer": override}
-                }).encode())
+                self.put(
+                    "config.json",
+                    json.dumps(
+                        {
+                            "quantization": {
+                                "bits": 4,
+                                "group_size": 32,
+                                "layer": override,
+                            }
+                        }
+                    ).encode(),
+                )
                 self.assertEqual(self.scan(), "INCOMPLETE")
                 a = next(x for x in self.m["artifacts"] if x["format"] == "safetensors")
                 self.assertNotIn("MLX_AFFINE_4", a["numeric"]["by_dtype"])
@@ -1222,7 +1337,10 @@ class TestAudit(unittest.TestCase):
 
     def test125_foreign_quantizer_not_mlx(self):
         self.packed_file()
-        self.put("config.json", b'{"quantization_config":{"quant_method":"other","bits":4,"group_size":32}}')
+        self.put(
+            "config.json",
+            b'{"quantization_config":{"quant_method":"other","bits":4,"group_size":32}}',
+        )
         self.assertEqual(self.scan(), "INCOMPLETE")
         a = next(x for x in self.m["artifacts"] if x["format"] == "safetensors")
         self.assertEqual(a["numeric"]["unsupported_tensors"], 1)

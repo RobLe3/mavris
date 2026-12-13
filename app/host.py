@@ -10,8 +10,10 @@ import sys
 def target(system, machine):
     family = {"darwin": "macos", "linux": "linux", "win32": "windows"}.get(system)
     arch = {
-        "arm64": "arm64", "aarch64": "arm64",
-        "x86_64": "x86_64", "amd64": "x86_64",
+        "arm64": "arm64",
+        "aarch64": "arm64",
+        "x86_64": "x86_64",
+        "amd64": "x86_64",
     }.get(machine.lower())
     if not family or not arch:
         raise ValueError("unrecognized operating system or architecture")

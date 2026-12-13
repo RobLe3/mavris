@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular
 import host
 from host import limits, runtime_logs, state_dir
-import indicators, incidents, isolation
+import indicators, incidents, isolation, targeted
 
 CODE = Path(__file__).resolve().parents[1]
 
@@ -64,6 +64,8 @@ def reports(base, r):
     models = r["models"]
     if "primary_decisions" in r["summary"]:
         body += "<p>Primary decisions count each candidate once. INCOMPLETE in the top-level totals includes blocked candidates with gaps. A candidate is not necessarily an installed model.</p>"
+    if r.get("mode") == "targeted":
+        body += "<h2>Targeted sidecars only. Keep prior restrictions; no full approval.</h2>"
     if r.get("mode") == "quick":
         body += "<h2>Triage only · no approvals</h2><p>NOW: inspect first. BEFORE_USE: inspect before use. NO_NEW_SIGNAL: keep previous restrictions. Use <code>mavris --full --model PATH</code> for a fresh assessment.</p>"
         order = {"NOW": 0, "BEFORE_USE": 1, "NO_NEW_SIGNAL": 2}
@@ -391,7 +393,7 @@ def gap_class(why):
         )
     ):
         return "UNSUPPORTED_FORMAT"
-    if why.startswith(("sample budget", "template override")):
+    if why.startswith(("sample budget", "template override", "targeted scope")):
         return "INTRINSIC_DETECTION_LIMITATION"
     if "budget" in why or why.startswith(
         (
@@ -416,17 +418,26 @@ def gap_class(why):
 def record(m, a, code, why, where="file", level="REVIEW"):
     if len(m["findings"]) >= 500 and level == "REVIEW":
         if not any(x["id"] == "LMSCA-COV-010" for x in m["findings"]):
-            record(m, a, "COV-010", "package finding budget reached", "package", "INCOMPLETE")
+            record(
+                m,
+                a,
+                "COV-010",
+                "package finding budget reached",
+                "package",
+                "INCOMPLETE",
+            )
         return
     # Confidence describes the observation, not the action or malicious intent.
     confidence = (
-        "CONFIRMED" if code in {"INT-001", "INT-002", "STR-002", "STR-004", "STR-005", "PAY-004"}
-        else "HIGH" if code.startswith(("STR-", "COV-", "PRV-"))
+        "CONFIRMED"
+        if code in {"INT-001", "INT-002", "STR-002", "STR-004", "STR-005", "PAY-004"}
+        else "HIGH"
+        if code.startswith(("STR-", "COV-", "PRV-"))
         else "MEDIUM"
     )
     m["findings"].append(
         dict(
-            id="LMSCA-" + code,
+            id=("MAVRIS-" if code == "COV-201" else "LMSCA-") + code,
             **(
                 {"coverage_class": gap_class(why)}
                 if level == "INCOMPLETE" or code == "PRV-001"
@@ -717,9 +728,17 @@ def decide(m):
 
 def assess(key, files, args, c, rules, cache, counts):
     m = dict(model=key, artifacts=files, findings=[])
-    if not any(
-        a["format"] not in ("text", "index", "source", "manifest") for a in files
-    ):
+    focused = getattr(args, "targeted", False)
+    if focused:
+        record(
+            m,
+            files[0],
+            "COV-201",
+            "targeted scope excludes weight checks and package approval",
+            "package",
+            "INCOMPLETE",
+        )
+    elif not any(a["format"] not in targeted.SIDECARS for a in files):
         gap(m, files[0], "sidecar or manifest only; no model weights assessed")
     isolation_ready = c.get("_isolation", {}).get("state") == "ready"
     pinned = c.get("_dependencies", {}).get("state") == "matched"
@@ -729,10 +748,17 @@ def assess(key, files, args, c, rules, cache, counts):
         if not isolation_ready:
             gap(m, files[0], "mandatory scanner isolation unavailable or unverified")
         if not pinned:
-            gap(m, files[0], "mandatory scanner dependency versions unavailable or unapproved")
+            gap(
+                m,
+                files[0],
+                "mandatory scanner dependency versions unavailable or unapproved",
+            )
         return decide(m)
     packing = None
     for a in sorted(files, key=lambda x: Path(x["path"]).name != "config.json"):
+        if focused and a["format"] not in targeted.SIDECARS:
+            a["supervision"] = dict(termination="outside targeted scope", applied=False)
+            continue
         say(
             "  SHA256 / structure / static / numerical / provenance",
             a["format"],
@@ -791,7 +817,12 @@ def assess(key, files, args, c, rules, cache, counts):
         except Exception as e:
             gap(m, a, "unreadable, changed or scanner failure: " + type(e).__name__)
     try:
-        package(m)
+        if not focused:
+            package(m)
+        else:
+            for a in files:
+                a.pop("index", None)
+                a.get("metadata", {}).pop("layer_overrides", None)
     except Exception:
         gap(m, files[0], "package consistency unavailable")
     for a in files:
@@ -807,7 +838,7 @@ def assess(key, files, args, c, rules, cache, counts):
             x
             for x in m["findings"]
             if x["artifact"] == a["path"]
-            and not x["id"].startswith(("LMSCA-PRV", "LMSCA-COV"))
+            and not x["id"].startswith(("LMSCA-PRV", "LMSCA-COV", "MAVRIS-COV"))
         ]
         if not relevant:
             continue
@@ -857,6 +888,7 @@ def cli():
         "history": "list audit runs",
         "findings": "latest unresolved findings",
         "update-rules": "verify pinned rules and optionally install approved data",
+        "targeted": "recheck package sidecars with --model DIR; no full approval",
         "quick": "sample signatures in known stores only; never approval",
         "doctor": "check dependencies and scanner sandbox",
         "inventory": "discover only; no security verdict",
@@ -899,6 +931,13 @@ def cli():
         args.online or args.investigate or args.model or args.root or args.all_local
     ):
         p.error("rule updates are local-only and separate from scans")
+    if args.targeted and (
+        not args.model
+        or args.online
+        or args.investigate
+        or not Path(args.model).expanduser().is_dir()
+    ):
+        p.error("--targeted requires a local --model directory and is offline")
     if args.quick and (args.online or args.investigate or args.all_local):
         p.error("--quick is offline, scoped and not investigative")
     if args.model and (args.root or args.all_local):
@@ -964,8 +1003,13 @@ def label_findings(model, previous, reused):
     def key(item):
         history = item.get("history")
         return (
-            item["id"], item["artifact"], item["location"], item["explanation"],
-            item["level"], item["severity"], item["confidence"],
+            item["id"],
+            item["artifact"],
+            item["location"],
+            item["explanation"],
+            item["level"],
+            item["severity"],
+            item["confidence"],
             history.get("status") if isinstance(history, dict) else history,
         )
 
@@ -982,8 +1026,13 @@ def label_findings(model, previous, reused):
             new += 1
             finding["observation"] = "new"
     model["finding_delta"] = dict(
-        new=new, not_reobserved=None if reused else sum(prior.values()),
-        comparison="metadata reuse" if reused else "prior assessment" if previous else "initial",
+        new=new,
+        not_reobserved=None if reused else sum(prior.values()),
+        comparison="metadata reuse"
+        if reused
+        else "prior assessment"
+        if previous
+        else "initial",
     )
     return new
 
@@ -1101,8 +1150,11 @@ def run(base, args, c, versions, rules, db):
     )
     mode = "inventory" if args.inventory else "incremental" if args.new else "full"
     quick = getattr(args, "quick", False)
+    focused = getattr(args, "targeted", False)
     if quick:
         mode = "quick"
+    elif focused:
+        mode = "targeted"
     stamp = now()
     rid = db.execute(
         "INSERT INTO runs(started,mode,status,context) VALUES(?,?,?,?)",
@@ -1121,7 +1173,7 @@ def run(base, args, c, versions, rules, db):
     report = dict(
         run=rid, started=stamp, mode=mode, models=[], summary=counts, **context
     )
-    if scanning:
+    if scanning and not focused:
         counts["new_findings"] = 0
     if quick:
         counts.update(screened_artifacts=0, sampled_bytes=0)
@@ -1168,7 +1220,26 @@ def run(base, args, c, versions, rules, db):
             ).fetchone()
             if qrow:
                 prior = json.loads(qrow[0])
-        if quick:
+        if (quick or args.new) and db.execute(
+            "SELECT 1 FROM audits JOIN runs ON runs.id=audits.run "
+            "WHERE model=? AND run>? AND mode='targeted' "
+            "AND coalesce(json_extract(result,'$.pending_probe'),1) LIMIT 1",
+            (key, row[2] if row else 0),
+        ).fetchone():
+            prior = {**(prior or {}), "pending_probe": True}
+        if focused:
+            m = assess(key, files, args, c, rules, cache, counts)
+            counts["inspected"] += 1
+            targeted.summarize(
+                m, old, row[2] if row else None, bool(row and row[0] != policy)
+            )
+            say(
+                "TARGETED only; prior:",
+                m["previous_full_decision"],
+                "; ".join(m["reasons"]),
+            )
+            say(m["next"])
+        elif quick:
             from triage import screen
 
             m = screen(
@@ -1191,7 +1262,9 @@ def run(base, args, c, versions, rules, db):
             if m["previous_full_decision"] == "BLOCK":
                 reasons.append("previous block")
             if m.get("pending_probe"):
-                reasons.append("unresolved quick alert since last assessment")
+                reasons.append(
+                    "unresolved quick or targeted alert since last assessment"
+                )
             if not old:
                 reasons.append("no full assessment")
             elif not same:
@@ -1260,11 +1333,18 @@ def run(base, args, c, versions, rules, db):
                 "lost",
                 len(delta["fingerprint_lost"]),
             )
-        if scanning:
+        if scanning and not focused:
             counts["new_findings"] += label_findings(m, old, m is old)
         for x in m["findings"]:
-            tag = "[" + x["observation"] + "]" if scanning else " "
-            say(tag, x["id"], x["severity"], x["confidence"], x["location"], x["explanation"])
+            tag = "[" + x["observation"] + "]" if scanning and not focused else " "
+            say(
+                tag,
+                x["id"],
+                x["severity"],
+                x["confidence"],
+                x["location"],
+                x["explanation"],
+            )
             if x["id"] == "LMSCA-INC-001":
                 counts["incidents"] += 1
         states.append(EXIT[m["decision"]])
@@ -1275,8 +1355,11 @@ def run(base, args, c, versions, rules, db):
             say(label)
         say(m.get("reuse", "not assessed"))
         say(
-            "Progress", f"{n}/{len(groups)}", f"packages remaining: {len(groups) - n}",
-            "elapsed seconds", round(time.monotonic() - start, 1),
+            "Progress",
+            f"{n}/{len(groups)}",
+            f"packages remaining: {len(groups) - n}",
+            "elapsed seconds",
+            round(time.monotonic() - start, 1),
             "sampled bytes" if quick else "fingerprint bytes",
             counts["sampled_bytes"] if quick else counts["hashed_bytes"],
         )
@@ -1351,6 +1434,14 @@ def main():
             say(row)
         return 0
     if args.findings:
+        for key, data in db.execute(
+            "SELECT model,result FROM audits a JOIN runs r ON r.id=a.run "
+            "WHERE r.mode='targeted' AND NOT EXISTS (SELECT 1 FROM audits b "
+            "JOIN runs t ON t.id=b.run WHERE b.model=a.model AND b.run>a.run "
+            "AND t.mode IN ('full','incremental'))"
+        ):
+            for x in json.loads(data)["findings"]:
+                say("TARGETED", key, x["id"], x["explanation"])
         for key, data in db.execute(
             "SELECT model,result FROM audits WHERE run IN (SELECT max(run) FROM audits WHERE run IN (SELECT id FROM runs WHERE mode IN ('full','incremental')) GROUP BY model)"
         ):

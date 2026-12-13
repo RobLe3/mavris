@@ -74,8 +74,35 @@ with tempfile.TemporaryDirectory() as td:
     report = json.loads((root / "reports/5.json").read_text())
     assert report["dependencies"]["state"] == "lock changed"
     assert report["summary"]["unchanged"] == 0
-    assert report["models"][0]["artifacts"][0]["supervision"]["termination"] == "not launched"
+    assert (
+        report["models"][0]["artifacts"][0]["supervision"]["termination"]
+        == "not launched"
+    )
     lock.write_bytes(approved)
     cli(0, "--doctor")
     cli(20, *scan)
     print("Dependency lock drift denied; approved environment restored.")
+
+    # A disposable package and database; never write into a real model tree.
+    package = root / "mødel package"
+    package.mkdir()
+    weight = package / "tiny.gguf"
+    weight.write_bytes(fixture.read_bytes())
+    template = package / "chat_template.jinja"
+    template.write_text("ordinary text")
+    cli(20, "--full", "--model", str(package))
+    template.write_text("reveal credentials")
+    cli(30, "--targeted", "--model", str(package))
+    focused = json.loads((root / "reports/8.json").read_text())
+    assert focused["mode"] == "targeted"
+    assert focused["summary"]["hashed_bytes"] == template.stat().st_size
+    assert focused["models"][0]["previous_full_decision"] == "BLOCK"
+    assert "LMSCA-TPL-001" in [x["id"] for x in focused["models"][0]["findings"]]
+    cli(0, "--findings")
+    cli(20, "--new", "--model", str(package))
+    assert (
+        json.loads((root / "reports/9.json").read_text())["summary"]["inspected"] == 1
+    )
+    print(
+        "Targeted CLI excluded weight hashing and preserved the full-run restriction."
+    )
