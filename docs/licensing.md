@@ -734,3 +734,17 @@ and redistribution approval remain open.
     macOS ARM64 archive   f1ea5b04a04aa80406a73ed31da5f434ba4061bfbc123eef5cbb0ded1a5c88f7
     Linux ARM64 archive   6b594d6fd1cde7853ee77797e85572df6ba935ba760445a1945c68d2267d43e4
     SHA256SUMS            1db65237216457364ea8bdbc28c6be396a80ca33e747c0036a743a4035c6cb8a
+
+## dev13 discovery build
+
+Private, unsigned application and installer 46fdfc4. Source and wheel contents
+passed the allowlist check. Six CycloneDX XML files validated and 201 release
+manifest entries matched. These are local integrity measurements, not
+publisher signatures or redistribution permission.
+
+    wheel                 8b5e4b840c80f184dfc8fcd385125ceadaf75da719063d40b7cbcc32f2302784
+    sdist                 baf26980870174aee7bb09690af6abaa69165f309ad64c798732cec38a28fadc
+    scripts/setup.py      9b549d67a6e4fcb0a0d74fb82f79674e6e1299a5820db22024000e60a4d82dae
+    macOS ARM64 archive   cb0c165567058a365f31ece5bdac432481e0e0590b6b0c6e4e70451fc328c63c
+    Linux ARM64 archive   820e6248a1852bf9181b41e97a310ef90f961d65fd2cd8af2ec474178067f75d
+    SHA256SUMS            a7c19df6a7a4e3ec9403b99c6b51320a13af9a7e60cd622f391c6c24c4c0ccb0

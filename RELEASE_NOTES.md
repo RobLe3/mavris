@@ -1,9 +1,13 @@
-# MAVRIS 1.1.0.dev12 · private engineering build
+# MAVRIS 1.1.0.dev13 · private engineering build
 
 **Unsigned. Not a stable release. Do not redistribute.** Application
-source: [8177382](https://github.com/RobLe3/mavris/commit/8177382).
+source: [46fdfc4](https://github.com/RobLe3/mavris/commit/46fdfc4).
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
+
+Discovery now ignores commented JSONC paths and reports invalid settings
+instead of extracting paths from partial files. LM Studio inventory matching
+uses the same index snapshot as discovery. See [the controls](docs/platform-support.md#discovery-snapshots).
 
 Package assessments distinguish configured source files, relative import
 markers and other utilities. No matching link is not proof of isolation.
@@ -40,7 +44,7 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Offline setup passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#supervised-dev12-installers).
+and [archive checksums](docs/licensing.md#dev13-discovery-build).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

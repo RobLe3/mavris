@@ -4,6 +4,14 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev13 · experimental
+
+- Ignore commented OpenCode paths. Decode JSON escapes and reject duplicate
+  settings keys rather than silently expanding the discovery scope.
+- Resolve LM Studio inventory matches from the same bounded index snapshot
+  used for discovery. An unreadable or malformed snapshot now records a
+  discovery gap. Missing optional settings do not count as errors.
+
 ## 1.1.0.dev12 · experimental
 
 Terminal, JSON and HTML explain which sibling modules configuration maps,

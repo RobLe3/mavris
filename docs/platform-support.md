@@ -654,3 +654,23 @@ and 199 evidence-only manifest checks passed. This does not establish
 whether each dependency's code actually runs, license clearance, or
 bit-for-bit reproducible builds. The existing installer archives were
 not replaced by this evidence-only rehearsal.
+
+## Discovery snapshots
+
+Dev13 (46fdfc4) uses the platform location provider but parses settings
+in shared code. T152 rejects ambiguous and oversized inputs while retaining
+quoted and Unicode paths. T153 reports an invalid file as a run-level gap
+(exit 30), then verifies a fresh inspection after correction. T154 simulates
+LM Studio inventory and checks a single index read, matching and digest.
+These are inert controls, not a live runtime compatibility claim.
+
+In a temporary macOS home, the installed experimental CLI screened a
+76-byte fixture from outside the checkout. Commented settings produced
+zero discovery errors; duplicate keys produced one. Both screens returned
+BEFORE_USE and exit 30. QUICK did not grant approval.
+
+Local macOS and Debian container (ARM64, versions in the table above):
+154/154 shared tests on each, 32/32 pack tests per source and wheel on each.
+Evidence checks: 22 passed on Mac with one Linux-only libseccomp skip,
+23 passed on Linux. All 23 normalized wheel cases matched one another and
+the prior dev12 sample. This does not qualify other architectures.
