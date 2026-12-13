@@ -2,9 +2,9 @@ import hashlib, json, os, stat, re, time
 from pathlib import Path
 
 if __package__:
-    from . import host
+    from . import host, indicators
 else:
-    import host
+    import host, indicators
 
 H = Path.home()
 WEIGHTS = set("gguf safetensors pt pth ckpt pkl pickle onnx npy npz bin".split())
@@ -62,7 +62,6 @@ def identify(p, name, explicit=False):
 
 def runtime():
     roots, config, _ = host.locations(H)
-    local = host.local_check()
     for k in (
         "HF_HOME",
         "HF_HUB_CACHE",
@@ -82,16 +81,109 @@ def runtime():
         config / "opencode/opencode.json",
         config / "opencode/opencode.jsonc",
     ):
-        if local(p) and p.is_file() and not p.is_symlink() and p.resolve() == p:
-            yield p, False
-            for x in re.findall(
-                rb'"(?:downloadsFolder|rootAbsolutePath|models?Directory|models?Dir|modelPath|models?Folder|model_path|modelsPath)"\s*:\s*"(/[^"\n]+)"',
-                small(p),
-                re.I,
-            ):
-                roots.append(Path(os.fsdecode(x)))
+        yield p, False
     for p in roots:
         yield p, True
+
+
+ROOT_KEYS = frozenset(
+    "downloadsfolder rootabsolutepath modeldirectory modelsdirectory modeldir modelsdir "
+    "modelpath modelfolder modelsfolder model_path modelspath".split()
+)
+
+
+def jsonc_text(text):
+    """Skip comments outside strings. Do not join split tokens or repair invalid JSON."""
+    text = text.replace("\r\n", "\n").replace("\r", "\n")
+    pieces = []
+    pos = start = 0
+    while pos < len(text):
+        if text[pos] == '"':
+            _, pos = json.decoder.scanstring(text, pos + 1)
+            continue
+        if text.startswith("//", pos):
+            end = text.find("\n", pos + 2)
+            end = len(text) if end < 0 else end
+        elif text.startswith("/*", pos):
+            end = text.find("*/", pos + 2)
+            if end < 0:
+                raise ValueError("unfinished comment")
+            end += 2
+        else:
+            pos += 1
+            continue
+        pieces.extend((text[start:pos], " "))
+        start = pos = end
+    pieces.append(text[start:])
+    return "".join(pieces)
+
+
+def reject_nonfinite(_):
+    raise ValueError("invalid JSON number")
+
+
+def runtime_snapshot(path):
+    index = path.name == "model-index-cache.json"
+    limit = (8 if index else 1) << 20
+    before = host.artifact_identity(regular(path))
+    raw = small(path, limit + 1)
+    if (
+        len(raw) > limit
+        or len(raw) != before[2]
+        or before != host.artifact_identity(regular(path))
+    ):
+        raise ValueError("unavailable settings snapshot")
+    text = raw.decode("utf-8-sig")
+    if path.suffix == ".jsonc":
+        text = jsonc_text(text)
+    if sum(text.count(c) for c in ",[{") > 200000:
+        raise ValueError("excessive settings complexity")
+    doc = json.loads(
+        text, object_pairs_hook=indicators.pairs, parse_constant=reject_nonfinite
+    )
+    if not isinstance(doc, dict):
+        raise ValueError("expected settings object")
+    rows = doc.get("models") if index else []
+    if (
+        not isinstance(rows, list)
+        or len(rows) > 16384
+        or not all(isinstance(item, dict) for item in rows)
+    ):
+        raise ValueError("invalid index")
+    paths = {}
+    pending = [doc]
+    while pending:
+        obj = pending.pop()
+        if isinstance(obj, list):
+            pending.extend(x for x in obj if isinstance(x, (list, dict)))
+        elif isinstance(obj, dict):
+            for key, value in obj.items():
+                if isinstance(value, (list, dict)):
+                    pending.append(value)
+                elif isinstance(value, str) and key.lower() in ROOT_KEYS and value:
+                    candidate = Path(value)
+                    if candidate.is_absolute():
+                        value.encode("utf-8")
+                        if (
+                            not candidate.name
+                            or ".." in candidate.parts
+                            or "\0" in value
+                            or value.startswith("//")
+                            or len(paths) >= 1024
+                            and candidate not in paths
+                        ):
+                            raise ValueError("unsafe or excessive runtime roots")
+                        paths[candidate] = None
+    return (
+        dict(
+            sha256=hashlib.sha256(raw).hexdigest(),
+            size=len(raw),
+            modified_ns=before[3],
+            changed_ns=before[4],
+        ),
+        list(paths),
+        rows,
+    )
 
 
 def resolve_lms(row, groups, index_rows):
@@ -152,18 +244,31 @@ def discover(args, config, base):
     context = {}
     roots = []
     local = host.local_check()
+    index_rows = []
     for p, isroot in runtime():
         if isroot:
             if not args.model:
                 roots.append(p)
-        else:
-            st = regular(p)
-            context[str(p)] = {
-                "prefix_sha256": hashlib.sha256(small(p)).hexdigest(),
-                "size": st.st_size,
-                "modified_ns": st.st_mtime_ns,
-                "changed_ns": st.st_ctime_ns,
-            }
+            continue
+        try:
+            if not local(p) or any(
+                parent.is_symlink() for parent in reversed(p.parents)
+            ):
+                raise OSError("unverified location")
+            try:
+                p.lstat()
+            except FileNotFoundError:
+                continue
+            snapshot, configured, rows = runtime_snapshot(p)
+            context[str(p)] = snapshot
+            if not args.model:
+                roots.extend(configured)
+                index_rows.extend(rows)
+        except (OSError, ValueError, RecursionError):
+            context[str(p)] = {"unverified": True}
+            errors.append(
+                str(p) + " runtime configuration unreadable, invalid or beyond limits"
+            )
     requested = [args.model] if args.model else config["roots"] + args.root
     required = list(dict.fromkeys(Path(p).expanduser().absolute() for p in requested))
     if args.model:
@@ -696,17 +801,8 @@ def discover(args, config, base):
             for parent in parents
         ):
             del groups[child]
-    index_rows = []
-    if inventory:
-        try:
-            if not local(H / ".lmstudio/.internal/model-index-cache.json"):
-                raise OSError("unverified index location")
-            index = json.loads(
-                small(H / ".lmstudio/.internal/model-index-cache.json", 8 << 20)
-            )
-            index_rows = [x for x in index["models"] if isinstance(x, dict)]
-        except (OSError, ValueError, TypeError, KeyError):
-            notes.append("LM Studio virtual index not available")
+    if inventory and not index_rows:
+        notes.append("LM Studio virtual index not available")
     for row in inventory:
         resolve_lms(row, groups, index_rows)
         if not row["matched"]:

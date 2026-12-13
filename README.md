@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev12 experimental source**. The installed
+The checkout now contains **1.1.0.dev13 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev12
+## Private installation · 1.1.0.dev13
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev12-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev13-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev12-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev13-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev12-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev13-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -300,6 +300,13 @@ Keep tool access disabled while the evidence is incomplete. A targeted
 report does not verify weights, package completeness or behavior.
 
 ## Configuration and trust
+
+In dev13 discovery reads each supported settings file once (1 MiB maximum,
+8 MiB for the LM Studio index). LM Studio matching uses that same snapshot.
+OpenCode JSONC accepts line and block comments, but otherwise requires strict
+JSON, without trailing commas. Missing optional settings are skipped. Duplicate
+keys, malformed files and oversized snapshots leave discovery incomplete;
+MAVRIS does not recover paths by searching the raw text.
 
 Set roots to an array of absolute local paths. Home discovery is best effort;
 see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.

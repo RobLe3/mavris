@@ -83,6 +83,73 @@ class TestAudit(unittest.TestCase):
         self.codes = {x["id"][6:] for x in self.m["findings"]}
         return self.m["decision"]
 
+    def test152_runtime_comments_and_escapes(self):
+        config = self.b / "opencode.jsonc"
+        real = self.b / 'root Ω "quoted"'
+        config.write_text(
+            '{// "modelPath":"/ignored"\r'
+            ' "description":"https://example.invalid/a/*literal*/",'
+            ' /* "modelPath":"/ignored-too" */'
+            ' "nested":[{"modelPath":' + json.dumps(str(real)) + "}]}"
+        )
+        context, paths, rows = D.runtime_snapshot(config)
+        self.assertEqual(paths, [real])
+        self.assertEqual(context["sha256"], A.sha(config.read_bytes()))
+        self.assertEqual(rows, [])
+        for bad in (
+            '{"modelPath":"/one","modelPath":"/two"}',
+            '{"modelPath":"/"}',
+            '{"modelPath":"//server/share"}',
+            '{"modelPath":"/a/../b"}',
+            '{"x":NaN}',
+            '{"x":1/*bad*/2}',
+            '{"modelPath":"/one"}/*',
+            "{}" + (" " * (1 << 20)),
+        ):
+            config.write_text(bad)
+            with self.assertRaises(ValueError):
+                D.runtime_snapshot(config)
+
+    def test153_runtime_errors_invalidate_discovery(self):
+        settings = self.b / "settings.json"
+        settings.write_text('{"modelPath":"/never-read"')
+        self.put(trust=True)
+        with patch.object(D, "runtime", return_value=[(settings, False)]):
+            self.scan()
+            self.assertEqual(self.rc, 30)
+            self.assertEqual(self.s["coverage_errors"], 1)
+            settings.write_text("{}")
+            self.assertEqual(self.scan(), "PASS")
+            self.assertEqual(self.rc, 0)
+            self.assertEqual(self.s["inspected"], 1)
+
+    def test154_single_index_snapshot(self):
+        index = self.b / "model-index-cache.json"
+        self.put()
+        index.write_text(json.dumps({"models": [{"rootAbsolutePath": str(self.d)}]}))
+        self.args.model = None
+        self.args.quick = True
+        original = D.small
+        reads = []
+
+        def capture(path, *args):
+            if path == index:
+                reads.append(path)
+            return original(path, *args)
+
+        with (
+            patch.object(D, "runtime", return_value=[(index, False)]),
+            patch.object(D.host, "lms_inventory", return_value=b'[{"path":"models"}]'),
+            patch.object(D, "small", side_effect=capture),
+        ):
+            groups, scope = D.discover(self.args, self.c, self.b)
+        self.assertEqual(reads, [index])
+        self.assertIn(str(self.d), groups)
+        self.assertTrue(scope["lms"][0]["matched"])
+        self.assertEqual(
+            scope["runtime"][str(index)]["sha256"], A.sha(index.read_bytes())
+        )
+
     def test150_explain_package_load_roles(self):
         self.put(trust=True)
         self.put(
