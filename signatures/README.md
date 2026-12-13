@@ -126,3 +126,41 @@ registry trusts its local storage and clock; it cannot detect restoration
 of an entire older database. No production trust anchors, individual rule
 revocation protocol, automatic cache invalidation, YARA import, report
 integration or network freshness service is provided by this library.
+
+## Historical receipts and legacy compatibility
+
+The registry stores the Ed25519 **public** key and application version
+with the staging event. `history_report(publisher, pack, version)` returns
+one JSON-ready record, not a current authorization. It checks the signature
+at the original intake time, looks up the key pin then in force, verifies
+the predecessor and checks the order of local review events. This permits
+review after key rotation and expiry. It reports the declared license, not
+redistribution permission. Keep notes free of secrets; treat report values
+as data, never as markup. There is no network retrieval.
+
+Current use additionally requires a valid current signature, key, time
+and compatible application. Missing approval evidence stops use even if
+the publisher signature verifies. Withdrawal remains possible. Development
+registries predating receipts cannot reconstruct them from a current key;
+do not infer earlier approvals or rewrite history. These controls assume
+trusted local storage. Neither the review notes nor the database are signed
+by the publisher. This report is separate from application audit reports.
+
+Reproduce on a disposable checkout with locked dependencies:
+
+    python3.12 -IB tests/test_signature_pack.py
+    python3.12 -IB tests/test_pack_registry.py
+    python3.12 -IB tests/test_audit.py -k test71 -k test72 -k test73 -k test74 -k test75
+    python3.12 -IB tests/rules_cli.py --coexist
+
+The last command inserts an inert signed release in the same disposable
+database as an installed legacy supplement. Their rule IDs and digests
+coincide but their confidence differs. It checks both histories across a
+failed legacy update, the retained BLOCK, and all finding fields including
+the expected change to `observation=reused`. The current CLI deliberately
+only consumes the legacy supplement. Repeat this gate when integrating
+signed content, checking that neither source overwrites the other.
+
+At 5410f90 both ARM64 environments above passed 6 verifier, 11 registry and
+5 legacy tests each, plus the CLI coexistence scenario. This does not
+qualify a packaged signed-pack installer or the production audit path.
