@@ -54,6 +54,7 @@ def dashboard():
         "| Definition of Done | Progress | Verified |",
         "|---|---|---:|",
     ]
+    verified = applicable = 0
     for key, rows in groups.items():
         if not rows or set(rows) != {f"{key}{n:02}" for n in range(1, len(rows) + 1)}:
             raise ValueError(f"Missing criteria in milestone {key}")
@@ -62,8 +63,17 @@ def dashboard():
         total = len(rows) - states.count("NOT_APPLICABLE")
         bar = progress(done, total)
         if key == "S":
-            lines.extend(["", f"Successor · {LABELS[key]}: {bar} ({done}/{total})"])
+            lines.extend(
+                [
+                    "",
+                    f"Overall · A–E: {progress(verified, applicable)} ({verified}/{applicable})",
+                    "",
+                    f"Successor · {LABELS[key]}: {bar} ({done}/{total})",
+                ]
+            )
         else:
+            verified += done
+            applicable += total
             lines.append(f"| {key} · {LABELS[key]} | {bar} | {done}/{total} |")
     lines.extend(
         [
@@ -81,9 +91,15 @@ if __name__ == "__main__":
     )
     args = parser.parse_args()
     try:
+        deadline = time.monotonic()
         dashboard()
         while args.watch:
-            time.sleep(600)
+            deadline += 600
+            time.sleep(max(0, deadline - time.monotonic()))
+            # After a long suspension show one update, not every missed tick.
+            now = time.monotonic()
+            if now - deadline >= 600:
+                deadline = now
             dashboard()
     except KeyboardInterrupt:
         pass

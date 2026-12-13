@@ -17,7 +17,9 @@ likelihood of success, scanner recall, model approvals or permission to publish.
 
 From the repository root, run `python3 scripts/dashboard.py --watch` to see
 these counts now and every ten minutes. Ctrl-C stops the display. Without
-`--watch` it prints once. It reads only this ledger and starts no scans.
+`--watch` it prints once. It reads this ledger and the version in pyproject.toml.
+The overall count sums A–E; S is reported separately. This foreground
+display starts no scans and does not send chat notifications.
 
 **Revision key.** RC15 = [15e8509](https://github.com/RobLe3/mavris/commit/15e8509) ([test record](../../results/acceptance-rc15.txt));
 RC14 = [5fe2bdd](https://github.com/RobLe3/mavris/commit/5fe2bdd) ([test record](../../results/acceptance-rc14.txt));
