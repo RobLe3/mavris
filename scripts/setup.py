@@ -1,0 +1,566 @@
+"""Private per-user installer. The reviewed checkout is the trust anchor."""
+
+import argparse
+import contextlib
+import hashlib
+import json
+import http.client
+import os
+from pathlib import Path
+import platform
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+# Private build from 0a9b904. Refresh only after source and wheel review.
+VERSION = "1.1.0.dev1"
+WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
+DIGEST = "82ca9ba13ce49bd081cd78d066a4867caa76a1779aea43d4f7d363a38eb9f309"
+BUILD = (
+    "requirements/build-cp312-macos-arm64.lock",
+    "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
+    "requirements/build-sources.tsv",
+    "fa653d225086ae6dc274e88501c441ae8405e71c30fc5b1e6cddf45f2d9ee7d3",
+)
+LOCKS = {
+    "darwin": (
+        "requirements.lock",
+        "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664",
+        "sources.tsv",
+        "e911df71941e52ea45543396b95dd637e335e1217e944851d3b44edcbb38a787",
+    ),
+    "linux": (
+        "requirements/cp312-linux-arm64.lock",
+        "d8728fd72a514f1803140808f9647720582d2385ac8e5aff795fae4d5d9a3ac8",
+        "requirements/cp312-linux-arm64.tsv",
+        "9fc0302eec7d1d8df716c465b7ac5093530f288de72b39c6e21d9bd48eb3ad09",
+    ),
+}
+
+
+def require(ok, message):
+    if not ok:
+        raise RuntimeError(message)
+
+
+def digest(path):
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def pins(profile):
+    lock, expected, sources, source_hash = profile
+    require(
+        digest(ROOT / lock) == expected and digest(ROOT / sources) == source_hash,
+        "Unapproved dependency lock or sources",
+    )
+    urls = dict(line.split("\t") for line in (ROOT / sources).read_text().splitlines())
+    for line in (ROOT / lock).read_text().splitlines():
+        pin, checksum = line.split(" --hash=sha256:")
+        name = pin.split("==")[0]
+        url = urls.pop(name)
+        require(
+            re.fullmatch(
+                r"https://files\.pythonhosted\.org/packages/[a-f0-9/]+/[A-Za-z0-9_.+-]+\.whl",
+                url,
+            ),
+            "Invalid wheel URL",
+        )
+        yield url.rsplit("/", 1)[1], checksum, url
+    require(not urls, "Unexpected dependency source")
+
+
+def download(url, dest):
+    # No redirect, proxy, cookies, credentials, index lookup or sdist.
+    client = http.client.HTTPSConnection("files.pythonhosted.org", timeout=30)
+    try:
+        client.request("GET", url.removeprefix("https://files.pythonhosted.org"))
+        response = client.getresponse()
+        require(response.status == 200, "Wheel download failed")
+        total = 0
+        with dest.open("xb") as f:
+            while block := response.read(1 << 20):
+                total += len(block)
+                require(total <= 128 << 20, "Wheel exceeds size budget")
+                f.write(block)
+    finally:
+        client.close()
+
+
+def collect(profile, args, folder):
+    for name, checksum, url in pins(profile):
+        dest = folder / name
+        if not dest.exists():
+            source = next(
+                (base / name for base in args.wheelhouse if (base / name).is_file()),
+                None,
+            )
+            if source:
+                require(
+                    not source.is_symlink() and source.stat().st_size <= 128 << 20,
+                    "Invalid local wheel",
+                )
+                shutil.copyfile(source, dest)
+            else:
+                require(not args.offline, "Offline wheel missing: " + name)
+                download(url, dest)
+        require(digest(dest) == checksum, "Integrity failure: " + name)
+
+
+def execute(cmd, cwd, home, **extra):
+    env = dict(
+        HOME=str(home),
+        PATH="/usr/bin:/bin",
+        PIP_CONFIG_FILE=os.devnull,
+        PYTHONDONTWRITEBYTECODE="1",
+        PYTHONNOUSERSITE="1",
+        **extra,
+    )
+    subprocess.run(
+        cmd, cwd=cwd, env=env, check=True, timeout=600, stdin=subprocess.DEVNULL
+    )
+
+
+def provision(env, profile, folder, scratch, application=False):
+    execute([sys.executable, "-IB", "-m", "venv", env], scratch, scratch)
+    python = env / "bin/python"
+    pip = [
+        python,
+        "-IB",
+        "-m",
+        "pip",
+        "--isolated",
+        "--disable-pip-version-check",
+        "--no-cache-dir",
+    ]
+    cmd = [
+        *pip,
+        "install",
+        "-q",
+        "--no-index",
+        "--only-binary=:all:",
+        "--require-hashes",
+        "--find-links",
+        folder,
+        "-r",
+        ROOT / profile[0],
+    ]
+    if application:
+        app_lock = scratch / "application.lock"
+        app_lock.write_text(f"mavris=={VERSION} --hash=sha256:{DIGEST}\n")
+        cmd += ["-r", app_lock]
+    execute(cmd, scratch, scratch)
+    execute([*pip, "check"], scratch, scratch)
+    return python
+
+
+def prepare(args, scratch):
+    folder = scratch / "wheels"
+    folder.mkdir()
+    if args.wheel:
+        require(
+            args.wheel.name == WHEEL
+            and args.wheel.is_file()
+            and args.wheel.stat().st_size < 4 << 20,
+            "Expected " + WHEEL,
+        )
+        shutil.copyfile(args.wheel, folder / WHEEL)
+    else:
+        collect(BUILD, args, folder)
+        python = provision(scratch / "builder", BUILD, folder, scratch)
+        # Build only from the reviewed checkout. Do not copy its state or caches.
+        execute(
+            [
+                python,
+                "-IB",
+                "-m",
+                "build",
+                "--no-isolation",
+                "--outdir",
+                scratch / "out",
+                ROOT,
+            ],
+            scratch,
+            scratch,
+        )
+        shutil.copyfile(scratch / "out" / WHEEL, folder / WHEEL)
+    require(
+        digest(folder / WHEEL) == DIGEST,
+        "Application wheel does not match the reviewed build",
+    )
+    print("Application wheel verified", flush=True)
+    collect(LOCKS[sys.platform], args, folder)
+    print("Runtime wheels verified", flush=True)
+    return folder
+
+
+def preflight(uninstall=False):
+    require(
+        sys.version_info[:2] == (3, 12)
+        and platform.python_implementation() == "CPython",
+        "CPython 3.12 required",
+    )
+    require(
+        sys.platform in LOCKS and platform.machine().lower() in ("arm64", "aarch64"),
+        "Experimental installer requires macOS or Linux ARM64",
+    )
+    require(os.geteuid() != 0, "Run as the intended user, not root")
+    if uninstall:
+        return
+    import ensurepip
+    import venv
+
+    require(
+        ensurepip.version() and venv.EnvBuilder, "Python venv and ensurepip required"
+    )
+
+    if sys.platform == "linux":
+        import ctypes
+
+        ctypes.CDLL("libseccomp.so.2")
+        libc, version = platform.libc_ver()
+        require(
+            libc == "glibc"
+            and tuple(map(int, version.split(".")[:2])) >= (2, 28)
+            and Path("/proc/self/statm").is_file(),
+            "Linux requires glibc >= 2.28 and procfs",
+        )
+        require(
+            ctypes.CDLL(None).syscall(444, None, 0, 1) >= 3,
+            "Linux requires Landlock ABI >= 3",
+        )
+    else:
+        require(os.access("/usr/bin/sandbox-exec", os.X_OK), "Missing sandbox-exec")
+    print(
+        "MAVRIS private setup ·",
+        sys.platform,
+        platform.machine(),
+        platform.python_version(),
+        flush=True,
+    )
+
+
+def safe_dir(path):
+    require(
+        path.resolve() == path
+        and path.is_dir()
+        and path.stat().st_uid == os.getuid()
+        and not path.stat().st_mode & 0o022,
+        "Unsafe directory permissions or owner",
+    )
+
+
+@contextlib.contextmanager
+def lock(path):
+    import fcntl
+
+    with os.fdopen(
+        os.open(path, os.O_NOFOLLOW | os.O_CREAT | os.O_RDWR | os.O_NONBLOCK, 0o600),
+        "r+",
+    ) as stream:
+        require(
+            path.is_file() and os.fstat(stream.fileno()).st_uid == os.getuid(),
+            "Invalid lock",
+        )
+        try:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError as exc:
+            raise RuntimeError("Setup or audit active; retry when finished") from exc
+        yield
+
+
+def switch(current, release):
+    with tempfile.TemporaryDirectory(dir=current.parent) as tmp:
+        link = Path(tmp) / "link"
+        link.symlink_to(release.name)
+        os.replace(link, current)
+
+
+def plan(args, *, staged=False):
+    home = Path.home()
+    prefix = args.prefix or home / ".local"
+    require(
+        prefix.is_absolute()
+        and prefix.resolve() == prefix
+        and prefix.is_relative_to(home)
+        and not re.search(r"""['"$`\\\x00-\x1f:]""", str(prefix)),
+        "Use a canonical per-user prefix without shell metacharacters",
+    )
+    lib = prefix / "lib/mavris-wheels"
+    current = lib / "current"
+    commands = {
+        prefix / "bin" / name: current / "bin" / name
+        for name in ("mavris", "model-audit")
+    }
+    for path in (home, prefix, prefix / "lib", lib, prefix / "bin"):
+        if os.path.lexists(path):
+            safe_dir(path)
+    state = home / "Library/Application Support/mavris"
+    if sys.platform == "linux":
+        data = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
+        require(data.is_absolute(), "XDG_DATA_HOME must be absolute")
+        state = data / "mavris"
+    else:
+        require(
+            not os.path.lexists(home / ".local/share/model-audit")
+            and not os.path.lexists(home / ".local/lib/mavris/current"),
+            "Existing source deployment protected; use a clean test home",
+        )
+    require(
+        state.resolve() == state
+        and not lib.is_relative_to(state)
+        and not state.is_relative_to(lib),
+        "Unsafe state location",
+    )
+    existing = current.is_symlink()
+    require(existing or not os.path.lexists(current), "Unmanaged installation")
+    if existing:
+        target = current.readlink()
+        require(
+            re.fullmatch("release-[a-zA-Z0-9_-]+", str(target))
+            and current.resolve() == lib / target,
+            "Invalid current release",
+        )
+        safe_dir(lib / target)
+        require(
+            (lib / target / ".mavris-state").read_text() == str(state),
+            "State binding changed",
+        )
+        require(
+            (state / "registry.sqlite3").is_file()
+            and (state / "config.toml").is_file(),
+            "Restore existing state before setup",
+        )
+    require(
+        existing == (args.repair or args.upgrade or args.uninstall),
+        "Use --upgrade or --repair for a managed installation, neither for a fresh one",
+    )
+    for path, dest in commands.items():
+        if os.path.lexists(path):
+            require(
+                existing and path.is_symlink() and path.readlink() == dest,
+                "Refusing to overwrite an existing command",
+            )
+        elif existing:
+            require(args.repair or args.uninstall, "Missing command; use --repair")
+    for path in (
+        () if args.uninstall or staged else (prefix, Path(tempfile.gettempdir()))
+    ):
+        base = path if path.exists() else home
+        require(
+            shutil.disk_usage(base).free >= 700 << 20, "Need 700 MiB free for setup"
+        )
+    return home, lib, current, commands, state
+
+
+def contents(release):
+    # Never follow directory symlinks or claim ownership of later additions.
+    records = {}
+    for path in release.rglob("*"):
+        rel = str(path.relative_to(release))
+        if path.is_symlink():
+            records[rel] = ["link", str(path.readlink())]
+        elif path.is_dir():
+            records[rel] = ["directory"]
+        elif path.is_file() and rel != ".mavris-files.json":
+            records[rel] = ["file", digest(path)]
+    return records
+
+
+def remove(lib, current, commands, state):
+    with lock(state / "audit.lock"):
+        owned = []
+        directories = []
+        for release in lib.glob("release-*"):
+            safe_dir(release)
+            manifest = release / ".mavris-files.json"
+            if not os.path.lexists(manifest) and release != current.resolve():
+                continue  # Unmanaged leftovers or an interrupted staging directory
+            directories.append(release)
+            require(
+                manifest.is_file()
+                and not manifest.is_symlink()
+                and (release / ".mavris-state").read_text() == str(state),
+                "Unknown release directory; refusing removal",
+            )
+            entries = json.loads(manifest.read_text())
+            require(isinstance(entries, dict), "Invalid release manifest")
+            # Verify paths by walking the actual tree rather than accepting
+            # arbitrary filesystem paths from a manifest.
+            for path in release.rglob("*"):
+                rel = str(path.relative_to(release))
+                if rel not in entries:
+                    continue
+                if path.is_symlink():
+                    record = ["link", str(path.readlink())]
+                elif path.is_dir() and entries[rel] == ["directory"]:
+                    directories.append(path)
+                    continue
+                elif path.is_file():
+                    record = ["file", digest(path)]
+                else:
+                    continue
+                if entries[rel] == record:
+                    owned.append(path)
+            owned.append(manifest)
+        for path, dest in commands.items():
+            if path.is_symlink() and path.readlink() == dest:
+                path.unlink()
+        current.unlink()
+        for path in owned:
+            path.unlink()
+        for path in sorted(directories, key=lambda p: len(p.parts), reverse=True):
+            with contextlib.suppress(OSError):
+                path.rmdir()
+            if path.parent == lib and path.exists():
+                print("Modified or additional files retained in", path.name)
+    print("Application removed. Configuration, registry and reports retained.")
+
+
+def install(args):
+    preflight(args.uninstall)
+    home, lib, current, commands, state = plan(args)
+    if args.uninstall:
+        print("Uninstall application only; keep all user data.")
+        if not args.dry_run:
+            require(
+                args.yes
+                or input("Remove managed commands and installed files? [y/N] ").lower()
+                in ("y", "yes"),
+                "Cancelled",
+            )
+            with lock(lib / "setup.lock"):
+                plan(args)
+                remove(lib, current, commands, state)
+        return
+    print(
+        "Mode:",
+        "offline" if args.offline else "pinned PyPI wheels",
+        "·",
+        "wheel" if args.wheel else "source",
+    )
+    if args.dry_run:
+        print("Prerequisites checked only. No installation or scanner verification.")
+        return
+    if not args.yes:
+        require(
+            input(
+                "Install this experimental build for the current user? [y/N] "
+            ).lower()
+            in ("y", "yes"),
+            "Cancelled",
+        )
+    lib.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with lock(lib / "setup.lock"), tempfile.TemporaryDirectory() as tmp:
+        plan(args)
+        if state.exists():
+            safe_dir(state)
+            require((state / "audit.lock").is_file(), "Existing state incomplete")
+            with lock(state / "audit.lock"):
+                pass
+        scratch = Path(tmp).resolve()
+        folder = prepare(args, scratch)
+        release = Path(tempfile.mkdtemp(prefix="release-", dir=lib))
+        added = []
+        try:
+            provision(release, LOCKS[sys.platform], folder, scratch, True)
+            doctor = [release / "bin/mavris", "--doctor"]
+            execute(doctor, scratch, scratch)
+            print("Isolated doctor passed", flush=True)
+            plan(args, staged=True)
+            extra = (
+                {"XDG_DATA_HOME": str(state.parent)} if sys.platform == "linux" else {}
+            )
+            execute(doctor, scratch, home, **extra)
+            require(
+                (state / "registry.sqlite3").is_file(), "Registry verification failed"
+            )
+            (release / ".mavris-state").write_text(str(state))
+            (release / ".mavris-files.json").write_text(
+                json.dumps(contents(release), sort_keys=True)
+            )
+            with lock(state / "audit.lock"):
+                for path, dest in commands.items():
+                    path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+                    if not os.path.lexists(path):
+                        path.symlink_to(dest)
+                        added.append(path)
+                    else:
+                        require(
+                            path.is_symlink() and path.readlink() == dest,
+                            "Command changed during installation",
+                        )
+                switch(current, release)
+        except BaseException:
+            if current.resolve() != release:
+                for path in added:
+                    if path.is_symlink() and path.readlink() == commands[path]:
+                        path.unlink()
+                shutil.rmtree(release)
+            raise
+    print("MAVRIS installed. No models scanned.")
+    primary = next(iter(commands))
+    print(
+        "Run:",
+        "mavris --doctor"
+        if shutil.which("mavris") == str(primary)
+        else repr(str(primary)) + " --doctor",
+    )
+
+
+def main():
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--prefix", type=Path)
+    parser.add_argument(
+        "--wheel",
+        type=Path,
+        help="Use reviewed MAVRIS wheel instead of building from source",
+    )
+    parser.add_argument(
+        "--wheelhouse",
+        type=Path,
+        action="append",
+        default=[],
+        help="Local directory of pinned dependency wheels (repeatable)",
+    )
+    parser.add_argument(
+        "--offline",
+        action="store_true",
+        help="Never download wheels; require local files",
+    )
+    parser.add_argument("--yes", action="store_true")
+    parser.add_argument("--dry-run", action="store_true")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--upgrade", action="store_true")
+    group.add_argument("--repair", action="store_true")
+    group.add_argument(
+        "--uninstall",
+        action="store_true",
+        help="Remove managed files only; always keep user data",
+    )
+    install(parser.parse_args())
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except (
+        RuntimeError,
+        OSError,
+        ValueError,
+        ImportError,
+        subprocess.SubprocessError,
+        EOFError,
+        http.client.HTTPException,
+        KeyboardInterrupt,
+    ) as exc:
+        print(
+            "Setup stopped:",
+            str(exc) if isinstance(exc, RuntimeError) else type(exc).__name__,
+            file=sys.stderr,
+        )
+        sys.exit(40)
