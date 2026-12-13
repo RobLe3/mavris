@@ -1,6 +1,6 @@
 # Verification · 13 December 2026
 
-**Release candidate, not an approval gate.** The current build passed 103 synthetic
+**Release candidate, not an approval gate.** The current build passed 110 synthetic
 tests including all 30 requested scenarios. See acceptance.txt. Registry responses
 were simulated, not queried with workstation identities. No inference was run.
 The macOS sandbox controls allowed reading an inert marker, denied creating a
@@ -205,3 +205,26 @@ template selection, packed layouts, and a NumPy archive exceeding budget.
 Full-run reconciliation passed for the registry, restricted reports, decisions
 and exit code. This is evidence for an experimental macOS baseline, not a release
 qualification or a finding that the models are safe.
+
+## rc8 · corrections after the full audit
+
+110 main tests and seven report controls passed, plus the sandbox and disposable
+rule-update controls. New cases cover invalid shard numbers and conflicting
+totals, partial downloads alongside complete packages, changes of fingerprint
+availability vs changes of content, overlapping coverage totals and a template
+finding retained despite an unsupported GGUF layout. The installed files matched
+the checkout. Configuration digest and registry identity were preserved.
+Doctor passed from an unrelated directory.
+
+Rechecking the 1,844,472,032-byte GGUF with unknown tensor type 36 took 8.49 s.
+Its hash matched the previous run. A single template was now examined by Radar
+AST without a template finding. The directory was complete but the tensor
+representation was not supported. The result stayed INCOMPLETE (exit 30), not
+a full Radar clearance. Report reconciliation passed.
+
+The known-store quick run took 6.85 s internally: 276 probes, 27,873,471 bytes,
+48 model candidates, six partial downloads and two unresolved groups. 15 NOW,
+41 BEFORE_USE, zero NO_NEW_SIGNAL. Prior results used an earlier code policy.
+The change of policy is itself a reason to reassess before use. These are not
+malware counts. The broad results above are rc7 evidence; rc8 was tested on a
+specific real GGUF and in quick mode, not a second broad full audit.

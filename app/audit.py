@@ -7,7 +7,7 @@ from discovery import discover, regular, H
 import indicators, incidents
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc7"
+APP = "1.0.0-rc8"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -60,12 +60,18 @@ def reports(base, r):
         + "</pre>"
     )
     models = r["models"]
+    if "primary_decisions" in r["summary"]:
+        body += "<p>Primary decisions count each candidate once. INCOMPLETE in the top-level totals includes blocked candidates with gaps. A candidate is not necessarily an installed model.</p>"
     if r.get("mode") == "quick":
         body += "<h2>Triage only · no approvals</h2><p>NOW: inspect first. BEFORE_USE: inspect before use. NO_NEW_SIGNAL: keep previous restrictions. Use <code>model-audit --full --model PATH</code> for a fresh assessment.</p>"
         order = {"NOW": 0, "BEFORE_USE": 1, "NO_NEW_SIGNAL": 2}
         models = sorted(models, key=lambda m: order[m["priority"]])
     for m in models:
         headline = m.get("priority", m["decision"]) + " · " + m["model"]
+        if m.get("inventory_class") == "PARTIAL_DOWNLOAD":
+            headline += " · partial download"
+        if m["decision"] == "BLOCK" and m.get("incomplete"):
+            headline += " · coverage gaps"
         if "reasons" in m:
             headline += " — " + "; ".join(m["reasons"])
         body += (
@@ -502,18 +508,21 @@ def package(m):
     templates = []
     layout = {}
     validated = set()
+    shards = {}
     metadata = {}
     for a in files:
         name = relative(a)
         metadata.update(a.get("metadata", {}))
         templates.extend(a.get("templates", {}))
-        match = re.search(r"-(\d{5})-of-(\d{5})", name)
-        if match and not all(
-            name[: match.start()] + f"-{i:05d}-of-" + name[match.start() + 10 :]
-            in names
-            for i in range(1, int(match[2]) + 1)
-        ):
-            gap(m, a, "missing shard")
+        match = re.search(r"-([0-9]{5})-of-([0-9]{5})(?=\.|$)", name)
+        if match:
+            start, total = map(int, match.groups())
+            family = (name[: match.start()], name[match.end() :])
+            if not 1 <= start <= total:
+                gap(m, a, "invalid shard ordinal or count")
+            else:
+                totals = shards.setdefault(family, {})
+                totals.setdefault(total, set()).add(start)
         if "tensors" in a:
             validated.add(name)
         layout.update(a.get("tensors", {}))
@@ -521,6 +530,11 @@ def package(m):
             if t in seen:
                 record(m, a, "STR-004", "duplicate tensor across shards", t, "BLOCK")
             seen[t] = name
+    for totals in shards.values():
+        if len(totals) > 1:
+            gap(m, files[0], "conflicting shard counts")
+        if any(len(part_ids) != total for total, part_ids in totals.items()):
+            gap(m, files[0], "missing shard")
     for a in files:
         if "index" in a:
             for t, n in a["index"].items():
@@ -537,7 +551,7 @@ def package(m):
                 record(m, a, "STR-006", "unindexed tensors")
         a["tensor_count"] = len(a.pop("tensors", {}))
         a.pop("index", None)
-    if any(a["path"].endswith((".incomplete", ".download", ".partial")) for a in files):
+    if inventory_class(files) == "PARTIAL_DOWNLOAD":
         gap(m, files[0], "unfinished download marker; not an installed release")
     if len(templates) > 1:
         gap(m, files[0], "template override precedence unresolved")
@@ -839,6 +853,46 @@ def can_reuse(old, files, c, args):
         return False
 
 
+def fingerprint_changes(before, after):
+    """Compare only stable SHA-256 pairs at the same logical path."""
+
+    def usable(items):
+        return {
+            a["path"]: a.get("sha256")
+            if not a.get("invalid")
+            and re.fullmatch("[0-9a-f]{64}", a.get("sha256") or "")
+            else None
+            for a in items
+        }
+
+    old, new = usable(before), usable(after)
+    common = old.keys() & new.keys()
+    comparable = {p for p in common if old[p] and new[p]}
+    return dict(
+        changed_paths=sorted(p for p in comparable if old[p] != new[p]),
+        comparable_paths=len(comparable),
+        added_paths=sorted(new.keys() - old.keys()),
+        removed_paths=sorted(old.keys() - new.keys()),
+        first_fingerprint=sorted(p for p in common if new[p] and not old[p]),
+        fingerprint_lost=sorted(p for p in common if old[p] and not new[p]),
+        still_unverified=sorted(p for p in common if not old[p] and not new[p]),
+    )
+
+
+def inventory_class(files):
+    if any(
+        a["path"].lower().endswith((".incomplete", ".download", ".partial"))
+        for a in files
+    ):
+        return "PARTIAL_DOWNLOAD"
+    if any(
+        a["format"] in ("gguf", "safetensors", "numpy", "onnx", "pickle", "pytorch_zip")
+        for a in files
+    ):
+        return "MODEL_CANDIDATE"
+    return "UNRESOLVED"
+
+
 def run(base, args, c, versions, rules, db):
     start = time.monotonic()
     groups, scope = discover(args, c, base)
@@ -990,7 +1044,6 @@ def run(base, args, c, versions, rules, db):
             m = assess(key, files, args, c, rules, cache, counts)
             counts["inspected"] += 1
             m["reuse"] = "fresh attempt"
-            hashes = lambda items: {x["path"]: x.get("sha256") for x in items}
             m["changes"] = (
                 "first assessment"
                 if not old
@@ -998,15 +1051,22 @@ def run(base, args, c, versions, rules, db):
                     previous=row[2],
                     policy_changed=row[0] != policy,
                     metadata_changed=not unchanged_metadata,
-                    changed_paths=sorted(
-                        {
-                            x
-                            for x, v in hashes(files).items()
-                            ^ hashes(old["artifacts"]).items()
-                        }
-                    ),
+                    **fingerprint_changes(old["artifacts"], files),
                     previous_decision=old["decision"],
                 )
+            )
+        m["inventory_class"] = inventory_class(files)
+        if isinstance(m.get("changes"), dict) and "changed_paths" in m["changes"]:
+            delta = m["changes"]
+            say(
+                "  fingerprints compared",
+                delta["comparable_paths"],
+                "changed",
+                len(delta["changed_paths"]),
+                "newly available",
+                len(delta["first_fingerprint"]),
+                "lost",
+                len(delta["fingerprint_lost"]),
             )
         for x in m["findings"]:
             say(" ", x["id"], x["location"], x["explanation"])
@@ -1029,6 +1089,15 @@ def run(base, args, c, versions, rules, db):
             (x["incomplete"] if v == "INCOMPLETE" else x["decision"] == v)
             for x in report["models"]
         )
+    for category, field in (
+        ("primary_decisions", "decision"),
+        ("inventory_classes", "inventory_class"),
+    ):
+        tally = counts[category] = {}
+        for item in report["models"]:
+            value = item[field]
+            tally[value] = tally.get(value, 0) + 1
+    counts["groups_with_gaps"] = counts["INCOMPLETE"]
     counts["elapsed_seconds"] = round(time.monotonic() - start, 2)
     counts["exit"] = exitcode(states)
     reports(base, report)
@@ -1041,6 +1110,12 @@ def run(base, args, c, versions, rules, db):
         say(
             "Triage only. NOW = investigate signals promptly; BEFORE_USE = full scan before use; NO_NEW_SIGNAL preserves prior restrictions. Run model-audit --full --model PATH"
         )
+    say(
+        "Primary decisions",
+        counts["primary_decisions"],
+        "groups with gaps (may overlap)",
+        counts["groups_with_gaps"],
+    )
     say(counts)
     return counts["exit"]
 

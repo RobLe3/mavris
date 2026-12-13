@@ -1,4 +1,4 @@
-# model-audit · LMSCA 1.0.0-rc7
+# model-audit · LMSCA 1.0.0-rc8
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
@@ -43,6 +43,19 @@ explicit investigations and configured online checks are retried. --full rehashe
 initialization or infrastructure failure, 20 block, 30 incomplete, 10 review, 0 pass
 or a successful administrative operation. A block can also have incomplete coverage.
 Check the gaps and source scope even when no suspicious records appear.
+
+Read `primary_decisions` for mutually exclusive counts. `groups_with_gaps`
+includes blocked candidates whose coverage is incomplete, as does the legacy
+top-level `INCOMPLETE` count. `inventory_classes` separates partial downloads
+from model candidates and unresolved entries. Do not equate any of these counts
+with the number of runnable models. A separate partial download is still
+inspected and can block the overall run.
+
+Fresh comparisons report `changed_paths` only for differing valid hashes at
+the same logical path. Added or removed paths, first available fingerprints,
+lost fingerprints and paths still lacking a valid hash are separate fields.
+Before rc8, changes in hash availability could also appear in `changed_paths`.
+Neither a first local fingerprint nor repeated matching hashes prove authenticity.
 
 The launcher lives in ~/.local/bin. If needed, use the absolute path or add
 `alias model-audit="$HOME/.local/bin/model-audit"` to your own zsh configuration.
@@ -134,6 +147,9 @@ sources are recorded as gaps. Never supply password stores or secret files.
 ## Implementation and limits
 
 GGUF Radar supplies the maintained parser, local scan and Jinja AST analysis.
+When a parsed GGUF directory contains an unknown quantization type, LMSCA
+inspects available metadata and templates separately but does not guess tensor
+sizes, infer trailing payload regions or claim a full scanner verdict.
 ModelAudit is called through selected scanner classes, not the universal dispatcher.
 Safetensors uses safe_open without loading tensors. ONNX uses the format library,
 not an inference runtime. Static coverage of pickle, PyTorch ZIP, NumPy and ONNX

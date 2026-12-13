@@ -488,8 +488,21 @@ def structure(f, fmt, size, cap, packing=None):
         except (EOFError, struct.error):
             raise Invalid("truncated GGUF records")
         require(not r.duplicate_keys, "duplicate GGUF keys")
+        # A tensor-size table is not needed to inspect independently parsed KV
+        # records. Never infer offsets or scan slack from an unsupported layout.
         if r.unknown_quant_types or not r.tensor_dir_complete:
-            raise Limit("unsupported tensor layout")
+            out["checks"]["GGUF_directory"] = dict(
+                complete=r.tensor_dir_complete,
+                unknown_type_ids=sorted(r.unknown_quant_types)[:64],
+                declared_tensors=nt,
+            )
+            out["numeric"] = {"mode": "UNSUPPORTED"}
+            gap(
+                "unsupported tensor layout; no region validation or full scanner coverage"
+            )
+            inspect_data(r.get_kv_dict_last_wins())
+            out["checks"]["GGUF_metadata"] = "static fields inspected"
+            return
         align = r.alignment
         require(align > 0 and align % 8 == 0, "invalid alignment")
         if align > 1048576:
@@ -988,6 +1001,8 @@ def run(f, fmt, cap):
             if data:
                 packing = json.loads(data, object_pairs_hook=pairs)
         structure(f, fmt, size, cap, packing)
+        if fmt == "gguf" and "GGUF_directory" in out["checks"]:
+            return
     elif fmt in ("source", "text", "index", "manifest"):
         if size > cap:
             raise Limit("sidecar budget")

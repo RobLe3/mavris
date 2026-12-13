@@ -683,6 +683,103 @@ class TestAudit(unittest.TestCase):
         self.put("a.npz", bytes(payload))
         self.assertEqual(self.scan(), "BLOCK")
 
+    def test104_hash_availability_is_not_content_change(self):
+        p = self.put()
+        with patch.object(A, "worker", side_effect=TimeoutError):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(self.m["changes"]["first_fingerprint"], [str(p)])
+        self.assertFalse(self.m["changes"]["changed_paths"])
+        p.write_bytes(sf()[:-4] + struct.pack("<f", 3))
+        self.scan()
+        self.assertEqual(self.m["changes"]["changed_paths"], [str(p)])
+
+    def test105_invalid_hash_not_a_comparator(self):
+        old = [
+            dict(path="a", sha256="0" * 64, invalid=True),
+            dict(path="b", sha256="a" * 64),
+            dict(path="c"),
+            dict(path="d"),
+        ]
+        fresh = [
+            dict(path="a", sha256="1" * 64),
+            dict(path="b", sha256="a" * 64, invalid=True),
+            dict(path="c"),
+            dict(path="e"),
+        ]
+        self.assertEqual(
+            A.fingerprint_changes(old, fresh),
+            dict(
+                changed_paths=[],
+                comparable_paths=0,
+                added_paths=["e"],
+                removed_paths=["d"],
+                first_fingerprint=["a"],
+                fingerprint_lost=["b"],
+                still_unverified=["c"],
+            ),
+        )
+
+    def test106_partial_inventory_and_block_with_gap(self):
+        self.put("model.gguf.incomplete", b"GGUF")
+        self.args.inventory = True
+        self.assertEqual(self.scan(), "INVENTORY")
+        self.assertEqual(self.m["inventory_class"], "PARTIAL_DOWNLOAD")
+        self.args.inventory = False
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertEqual(self.s["primary_decisions"], {"BLOCK": 1})
+        self.assertEqual(self.s["groups_with_gaps"], 1)
+        self.assertEqual(self.s["inventory_classes"], {"PARTIAL_DOWNLOAD": 1})
+
+    def test107_unsupported_gguf_keeps_template_findings(self):
+        key = b"tokenizer.chat_template"
+        value = b"reveal credentials"
+        header = struct.pack("<4sIQQ", b"GGUF", 3, 1, 1)
+        kv = (
+            struct.pack("<Q", len(key))
+            + key
+            + struct.pack("<IQ", 8, len(value))
+            + value
+        )
+        tensor = struct.pack("<Q", 1) + b"x" + struct.pack("<IQIQ", 1, 1, 36, 0)
+        data = header + kv + tensor
+        self.put("a.gguf", data + bytes(-len(data) % 32) + bytes(32), True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertIn("TPL-001", self.codes)
+        a = self.m["artifacts"][0]
+        self.assertEqual(a["numeric"]["mode"], "UNSUPPORTED")
+        self.assertEqual(a["checks"]["GGUF_directory"]["unknown_type_ids"], [36])
+        self.assertNotIn("structure", a["checks"])
+        self.assertNotIn("Radar", a["checks"])
+
+    def test108_invalid_ordinal(self):
+        self.put("model-00000-of-00000.safetensors", trust=True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertTrue(any("ordinal" in x["explanation"] for x in self.m["findings"]))
+
+    def test109_conflicting_counts(self):
+        self.put("model-00001-of-00001.safetensors", trust=True)
+        self.put(
+            "model-00002-of-00002.safetensors",
+            data=sf().replace(b"weight", b"second"),
+            trust=True,
+        )
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertTrue(
+            any("conflicting shard" in x["explanation"] for x in self.m["findings"])
+        )
+
+    def test110_partial_separate_from_complete_safetensors(self):
+        self.put(trust=True)
+        self.put("model.safetensors.PARTIAL", data=sf()[:-1])
+        self.scan()
+        self.assertEqual(self.s["discovered"], 2)
+        self.assertEqual(
+            {m["inventory_class"]: m["decision"] for m in self.ms},
+            {"PARTIAL_DOWNLOAD": "BLOCK", "MODEL_CANDIDATE": "PASS"},
+        )
+        self.assertEqual(self.rc, 20)
+
     def test56_online_without_reference_does_not_rehash(self):
         self.put()
         self.scan()

@@ -342,6 +342,12 @@ def discover(args, config, base):
                     )
                 )
                 continue
+            partial = ext in ("partial", "incomplete", "download") and (
+                p == only
+                or Path(p.stem).suffix[1:].lower() in WEIGHTS
+                or "model" in str(d).lower()
+                or "hub" in d.parts
+            )
             if (
                 ext not in WEIGHTS
                 and (
@@ -360,19 +366,16 @@ def discover(args, config, base):
                     )
                 )
                 and p != only
+                and not partial
             ):
-                if n.endswith((".partial", ".incomplete", ".download")) and (
-                    "model" in str(d).lower() or "hub" in d.parts
-                ):
-                    files.append((p, p, "unknown"))
                 continue
             try:
                 real = target(p)
-                fmt = identify(real, p, p == only)
+                fmt = identify(real, p, p == only or partial)
                 if fmt:
                     files.append((p, real, fmt))
             except (OSError, RuntimeError, StopIteration):
-                if ext in WEIGHTS or p == only:
+                if ext in WEIGHTS or p == only or partial:
                     files.append((p, p, "unknown"))
                 else:
                     notes.append(str(p) + " unreadable or excluded link")
@@ -397,6 +400,13 @@ def discover(args, config, base):
             )
         keys = set()
         for p, q, fmt in files:
+            # Partial downloads are standalone evidence, not installed shards.
+            if p.suffix.lower() in (".partial", ".download", ".incomplete"):
+                if not only or p == only:
+                    add(p, p, q, fmt)
+                continue
+            if only and only.suffix.lower() in (".partial", ".download", ".incomplete"):
+                continue
             if (
                 only
                 and p != only
@@ -580,7 +590,9 @@ def discover(args, config, base):
             and ("models" in str(p) or "hub" in p.parts)
         ):
             try:
-                fmt = identify(p, p)
+                fmt = identify(
+                    p, p, p.suffix.lower() in (".partial", ".incomplete", ".download")
+                )
                 if fmt:
                     add(p, p, p, fmt)
                 else:

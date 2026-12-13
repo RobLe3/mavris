@@ -16,7 +16,14 @@ test100_onnx_skips_raw_tensor_data (__main__.TestAudit.test100_onnx_skips_raw_te
 test101_review_cannot_mask_missing_checks (__main__.TestAudit.test101_review_cannot_mask_missing_checks) ... ok
 test102_npz_traversal (__main__.TestAudit.test102_npz_traversal) ... ok
 test103_npz_bad_crc (__main__.TestAudit.test103_npz_bad_crc) ... ok
+test104_hash_availability_is_not_content_change (__main__.TestAudit.test104_hash_availability_is_not_content_change) ... ok
+test105_invalid_hash_not_a_comparator (__main__.TestAudit.test105_invalid_hash_not_a_comparator) ... ok
+test106_partial_inventory_and_block_with_gap (__main__.TestAudit.test106_partial_inventory_and_block_with_gap) ... ok
+test107_unsupported_gguf_keeps_template_findings (__main__.TestAudit.test107_unsupported_gguf_keeps_template_findings) ... ok
+test108_invalid_ordinal (__main__.TestAudit.test108_invalid_ordinal) ... ok
+test109_conflicting_counts (__main__.TestAudit.test109_conflicting_counts) ... ok
 test10_custom (__main__.TestAudit.test10_custom) ... ok
+test110_partial_separate_from_complete_safetensors (__main__.TestAudit.test110_partial_separate_from_complete_safetensors) ... ok
 test11_inert_header (__main__.TestAudit.test11_inert_header) ... ok
 test12_missing_shard (__main__.TestAudit.test12_missing_shard) ... ok
 test13_index (__main__.TestAudit.test13_index) ... ok
@@ -103,6 +110,6 @@ test87_unrelated_evidence_excluded (__main__.TraceTests.test87_unrelated_evidenc
 test88_permissions_not_execution (__main__.TraceTests.test88_permissions_not_execution) ... ok
 
 ----------------------------------------------------------------------
-Ran 103 tests in 44.746s
+Ran 110 tests in 50.763s
 
 OK
