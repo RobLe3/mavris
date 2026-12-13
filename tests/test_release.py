@@ -8,9 +8,36 @@ import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import release_evidence as release
+import native_links
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_native_architecture_and_complete_import_table(self):
+        blob = (
+            b"File: <stdin>\nFormat: elf64-x86-64\nArch: x86_64\n"
+            b"AddressSize: 64bit\nLoadName: <Not found>\nNeededLibraries [\n  libfixture.so\n]\n"
+        )
+        fmt, arch = native_links.PROFILES["linux-x86_64"][1:]
+        self.assertEqual(native_links.imports(blob, fmt, arch), ["libfixture.so"])
+        for bad in (blob[:-2], blob + blob, blob.replace(b"x86_64", b"aarch64")):
+            with self.assertRaises(RuntimeError):
+                native_links.imports(bad, fmt, arch)
+
+    def test_mach_install_name_is_not_import(self):
+        blob = (
+            b"MH_MAGIC_64 ARM64 ALL 0x00 DYLIB 2 100\n"
+            b"Load command 0\n cmd LC_ID_DYLIB\n name own.dylib (offset 24)\n"
+            b"Load command 1\n cmd LC_LOAD_DYLIB\n name @loader_path/other.dylib (offset 24)\n"
+        )
+        self.assertEqual(native_links.mac_imports(blob), ["@loader_path/other.dylib"])
+        for bad in (
+            blob.split(b"Load command 1")[0],
+            blob.replace(b"ARM64", b"X86_64"),
+            blob.replace(b"name @", b"bad @"),
+        ):
+            with self.assertRaises(RuntimeError):
+                native_links.mac_imports(bad)
+
     def test_windows_build_requires_colorama(self):
         rows = {"build": dict(requires=['colorama; os_name == "nt"'])}
         self.assertEqual(release.edges(rows, "linux-x86_64"), {"build": set()})

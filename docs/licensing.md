@@ -390,3 +390,57 @@ this build only; obtain them through a trusted channel independent of the archiv
 | scripts/setup.py | `e9c2a61c5a62d14491f4b30de6e08e4b1022f4b6b9b7aabdcd5058a130225ffb` |
 | mavris-1.1.0.dev6-linux-arm64-experimental.tar.gz | `599efa3425535740a138d785a9a5d3678e4437992f5650ed16e2d953cc67126b` |
 | mavris-1.1.0.dev6-macos-arm64-experimental.tar.gz | `1afd7626e75d5c7faeef9acbd77c7e2e23c54281fe63ac4695b01914392d316b` |
+
+### Native import evidence · dev6
+
+Private local review, not part of the application, installer or shipping
+dependency set. Use the existing locked review environment and an independently
+trusted installation of matching LLVM tools. The path below is an example.
+
+    python3.12 -IB scripts/native_links.py \
+        --llvm-readobj /opt/homebrew/opt/llvm/bin/llvm-readobj \
+        evidence/runtime-wheels evidence/linux-aarch64 \
+        evidence/linux-x86_64 evidence/windows-amd64
+
+This verifies the four lock/source pairs and wheel bytes, then pipes selected
+members to offline LLVM tools. It does not import wheel modules, run binaries,
+extract files or ask the host loader to resolve libraries. The JSON includes
+tool, wheel and member hashes. Exit 30 identifies unresolved dynamic members.
+Archive containers are recorded separately even on exit 0. No exit code
+grants redistribution approval.
+
+| CPython 3.12 target | Dynamic members read | Direct import entries | Archive members not analyzed |
+|---|---:|---:|---:|
+| macOS ARM64 | 157 | 237 | 2 |
+| Linux ARM64 | 158 | 382 | 2 |
+| Linux x86-64 | 160 | 421 | 2 |
+| Windows x86-64 | 158 | 1,437 | 127 |
+
+All 766 member identities matched their release inventories (review21
+ARM64 and candidate review19b x86-64). The first reader left seven
+universal Mac binaries unresolved and reported library install names as
+imports. The corrected pass selects the ARM64 slice, checks the Mach-O
+command count and excludes LC_ID_DYLIB. All 633 dynamic entries parsed.
+No Intel Mac slice was assessed. The 133 other files had archive magic;
+their constituent objects remain unassessed. Nine release tests passed,
+including wrong-architecture, incomplete table and self-name controls.
+
+**What changed:** both Linux YARA extensions name the corresponding
+bundled libcrypto in their ELF dependency tables. The macOS YARA extension
+names its bundled copy via @loader_path. Repeating the marker scan and
+joining on wheel and member SHA-256 confirmed the [versions above](#bundled-native-libraries)
+for those exact library files. Windows YARA imports CRYPT32.dll and had
+no direct libcrypto import. All four cryptography extensions contain the
+4.1.1 marker without a direct libcrypto import. That is not evidence that
+they lack statically linked cryptographic code.
+
+The review also identified CRC32C, OpenBLAS and compiler runtime libraries.
+Three Windows wheels (NumPy, ONNX and ml-dtypes) carry identical bytes of
+the renamed msvcp140 DLL. Count each redistribution separately. File names
+and direct imports do not establish supplier rights, compiler options,
+security patches, actual runtime resolution, delayed loads or reachable
+behavior. Native provenance, applicable notices and advisory assessment
+remain open. Neither the installed baseline nor scanner pins changed.
+
+Local run: Homebrew LLVM 23.1.7. JSON SHA-256
+`664c0339701b420ee9887935cf0b44a70173db421f466ee7afc742b556aa912c`.
