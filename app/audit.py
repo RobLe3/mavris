@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev1"
+APP = "1.1.0.dev2"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1428,6 +1428,94 @@ def run(base, args, c, versions, rules, db):
     return counts["exit"]
 
 
+def check_package():
+    """Detect installed resource drift, not an attacker controlling the interpreter."""
+    import base64
+    from importlib.metadata import distribution
+
+    dist = distribution("mavris")
+    if dist.version != APP or Path(dist.locate_file("mavris")).resolve() != MODULE:
+        raise ValueError("unexpected distribution")
+    expected = {
+        "config.example.toml",
+        "requirements.lock",
+        "sources.tsv",
+        "requirements/cp312-linux-arm64.lock",
+        "requirements/cp312-linux-arm64.tsv",
+        "rules/radar.yar",
+        "rules/seed.json",
+        "NOTICE.md",
+        "THIRD_PARTY_NOTICES.md",
+        "LICENSES/Promptfoo-MIT.txt",
+        "LICENSES/YARA-COPYING.txt",
+        "LICENSES/packageurl-python-MIT.txt",
+        "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
+    }
+    expected.update(
+        name + ".py"
+        for name in (
+            "__init__",
+            "__main__",
+            "audit",
+            "discovery",
+            "host",
+            "incidents",
+            "indicators",
+            "isolation",
+            "linux_guard",
+            "targeted",
+            "triage",
+            "worker",
+        )
+    )
+    seen = set()
+    for entry in dist.files or ():
+        if not str(entry).startswith("mavris/"):
+            continue
+        name = str(entry)[7:]
+        if name.startswith("__pycache__/") and name.endswith(".pyc"):
+            continue
+        if name not in expected or name in seen:
+            raise ValueError("unexpected package entry")
+        path = MODULE / name
+        if (
+            path.resolve() != path
+            or not path.is_file()
+            or path.stat().st_mode & 0o022
+            or path.stat().st_size != entry.size
+            or entry.size > 4 << 20
+            or not entry.hash
+            or entry.hash.mode != "sha256"
+        ):
+            raise ValueError("unsafe or missing package entry")
+        actual = (
+            base64.urlsafe_b64encode(hashlib.sha256(path.read_bytes()).digest())
+            .decode()
+            .rstrip("=")
+        )
+        if actual != entry.hash.value:
+            raise ValueError("package digest mismatch")
+        seen.add(name)
+    if seen != expected:
+        raise ValueError("incomplete package record")
+    for folder in ("", "LICENSES", "rules", "requirements"):
+        for path in (MODULE / folder).iterdir():
+            if path.is_symlink() or (
+                path.relative_to(MODULE).as_posix() not in expected
+                and not (
+                    not folder
+                    and path.is_dir()
+                    and path.name
+                    in ("LICENSES", "rules", "requirements", "__pycache__")
+                )
+            ):
+                raise ValueError("unrecorded package file")
+    say(
+        "Application integrity: installed package files match local wheel RECORD",
+        len(seen),
+    )
+
+
 def main():
     global BASE
     os.umask(0o077)
@@ -1444,7 +1532,15 @@ def main():
         say("Unsupported host:", reason)
         return 40
     if __package__:
+        if args.doctor:
+            try:
+                check_package()
+            except Exception:
+                say("Application integrity check failed; repair from a verified wheel")
+                return 40
         BASE = host.package_state(CODE)
+    elif args.doctor:
+        say("Source checkout: wheel RECORD verification not applicable")
     lock = open(BASE / "audit.lock", "a")
     host.lock_exclusive(lock)
     db = dbopen(BASE)
@@ -1541,6 +1637,14 @@ def main():
     if args.doctor:
         say("MAVRIS · Verify before you infer.")
         say(versions)
+        if db.execute("PRAGMA quick_check(1)").fetchone() != ("ok",):
+            raise RuntimeError("registry check failed")
+        if __package__:
+            host.check_state_files(BASE)
+            say("Private state permissions and registry quick_check OK")
+        say(
+            "Inspection: GGUF and Safetensors (including MLX packages); partial static checks for ONNX, NumPy, pickle and PyTorch. Coverage depends on representation and package completeness."
+        )
         dependencies = dependency_status()
         if dependencies["state"] != "matched":
             say("Unapproved dependency environment", dependencies)

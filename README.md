@@ -19,7 +19,7 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev1 experimental source**. The installed
+The checkout now contains **1.1.0.dev2 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
@@ -292,6 +292,12 @@ and check all locked package versions, including transitive dependencies.
 This checks installed version metadata, not every installed file. A mismatch
 or failed isolation control stops worker launch and reuse of prior approvals.
 The doctor fails with 40; an affected assessment is INCOMPLETE (30).
+For installed wheels, doctor also compares the MAVRIS package files
+against SHA-256 entries in the installed RECORD, checks private state
+permissions and runs SQLite quick_check. This detects drift, not tampering
+with both files and metadata. It does not authenticate the interpreter,
+bytecode, launchers or every dependency file. Source checkouts have no
+wheel RECORD. Startup checks do not qualify every model format.
 Rebuild the approved environment rather than editing the lock. Quick and
 inventory read dependency metadata without launching scanner workers.
 The loopback-bind and fork controls run separately in tests/controls.py.

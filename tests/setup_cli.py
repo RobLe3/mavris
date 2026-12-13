@@ -1,5 +1,6 @@
 """Private setup exercise. Supply a reviewed wheel and local dependency directories."""
 
+import argparse
 import fcntl
 import json
 import os
@@ -9,10 +10,17 @@ import sys
 import tempfile
 
 repo = Path(__file__).resolve().parents[1]
-wheel = Path(sys.argv[1]).resolve(strict=True)
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument(
+    "--previous", nargs=2, type=Path, metavar=("REVIEWED_CHECKOUT", "DEV1_WHEEL")
+)
+parser.add_argument("wheel", type=Path)
+parser.add_argument("sources", nargs="+")
+args = parser.parse_args()
+wheel = args.wheel.resolve(strict=True)
 sources = [
     arg
-    for path in sys.argv[2:]
+    for path in args.sources
     for arg in ("--wheelhouse", str(Path(path).resolve(strict=True)))
 ]
 assert sources
@@ -72,10 +80,17 @@ with tempfile.TemporaryDirectory() as tmp:
     assert b"overwrite" in run(setup, 40)
     assert foreign.read_text() == "unrelated test command"
     foreign.unlink()
-    run(setup)
+    initial = setup.copy()
+    if args.previous:
+        previous, old_wheel = args.previous
+        initial[0] = (previous / "install.sh").resolve(strict=True)
+        initial[initial.index(wheel)] = old_wheel.resolve(strict=True)
+    run(initial)
     assert current.is_symlink()
     original = current.readlink()
-    assert b"startup OK" in run(["mavris", "--doctor"])
+    startup = run(["mavris", "--doctor"])
+    assert b"startup OK" in startup
+    assert (b"1.1.0.dev1" if args.previous else b"1.1.0.dev2") in startup
     root = home / "fixtures"
     root.mkdir()
     sample = root / "synthetic.gguf"
@@ -106,12 +121,51 @@ with tempfile.TemporaryDirectory() as tmp:
     run([*setup, "--upgrade"])
     assert current.readlink() != original and (current.parent / original).is_dir()
     assert run(["mavris", "--history"]) == before
+    doctor = run(["mavris", "--doctor"])
+    for message in (
+        b"1.1.0.dev2",
+        b"match local wheel RECORD",
+        b"state permissions and registry quick_check OK",
+        b"GGUF and Safetensors",
+        b"partial static checks",
+    ):
+        assert message in doctor
+    assert run(["model-audit", "--doctor"]) == doctor
+    assert config.read_bytes() == custom and report.read_bytes() == saved
+    package = current / "lib/python3.12/site-packages/mavris"
+    extra = package / "unexpected.txt"
+    extra.write_bytes(b"inert")
+    assert b"integrity check failed" in run(["mavris", "--doctor"], 40)
+    extra.unlink()
+    config.chmod(0o644)
+    run(["mavris", "--doctor"], 40)
+    config.chmod(0o600)
+    registry = state / "registry.sqlite3"
+    alias = home / "db-alias"
+    os.link(registry, alias)
+    run(["mavris", "--doctor"], 40)
+    alias.unlink()
+    assert run(["mavris", "--doctor"]) == doctor
+    notice = package / "NOTICE.md"
+    content = notice.read_bytes()
+    notice.write_bytes(b"!" + content[1:])
+    assert b"integrity check failed" in run(["mavris", "--doctor"], 40)
+    # Restore the deliberately modified notice so removal can reconcile ownership.
+    notice.write_bytes(content)
+    print(
+        "Doctor rejected extra file, open config, linked registry and same-size resource drift",
+        flush=True,
+    )
     foreign.unlink()
     (current / "bin/mavris").unlink()
     run([*setup, "--repair"])
     assert run(["model-audit", "--history"]) == before
     assert b"startup OK" in run(["mavris", "--doctor"])
-    print("Same-version staged replacement, repair and history OK", flush=True)
+    print(
+        "dev1 to dev2" if args.previous else "Same-version",
+        "staged replacement, repair and history OK",
+        flush=True,
+    )
     marker = current.resolve() / "unmanaged.txt"
     marker.write_text("preserve")
     run([*setup, "--uninstall"])

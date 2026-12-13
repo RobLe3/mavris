@@ -1,0 +1,40 @@
+# MAVRIS changelog
+
+These are private engineering builds, not signed public releases.
+[Qualification status](docs/qualification/definition-of-done.md) is tracked
+separately from features. Earlier reports retain their original identities.
+
+## 1.1.0.dev2 · experimental
+
+* Installed-wheel doctor checks the 25 expected MAVRIS package files against
+  local RECORD hashes, rejects extra package files outside the bytecode cache,
+  checks SQLite with quick_check and describes the scope of format support.
+  This detects drift. It does not authenticate a compromised installation.
+* Wheel installations reject shared or linked configuration, lock and registry
+  files, including SQLite sidecars, before opening application state. Review the
+  ownership and origin of any flagged files rather than weakening checks.
+* No schema migration, new configuration key, scanner version change or newly
+  qualified operating system. The Mac rc15 source deployment is not upgraded.
+  See [private setup](docs/experimental-setup.md) for the disposable test path.
+
+## 1.1.0.dev1 · experimental
+
+* Added Python packaging, a staged per-user installer, pinned offline wheel
+  installation and tests on macOS ARM64 and a Debian ARM64 container.
+  The Linux adaptation uses Landlock and seccomp. Windows and Intel targets
+  remain unqualified. The installer checks the macOS 15 minimum of the pinned
+  YARA binding, Python components and Linux prerequisites before staging.
+* Added targeted sidecar assessment without implicitly refreshing weight
+  assurances. See [platform evidence](docs/platform-support.md) and the
+  [bounded scanner comparison](results/comparison-dev1.md).
+* Expanded license notices and generated private component inventories.
+  [Native linkage, license and redistribution review](docs/licensing.md)
+  remains open. Development wheels changed during this iteration; use exact
+  approved digests, not version strings alone.
+
+## 1.0.0-rc15 · scoped macOS baseline
+
+* Qualified the source deployment on macOS ARM64, retaining the historical
+  registry, evidence, finding IDs and legacy command. See the
+  [baseline review](results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026).
+  This did not approve every model or qualify portable packages.

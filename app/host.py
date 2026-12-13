@@ -152,6 +152,32 @@ def runtime_logs():
             continue
 
 
+def check_state_files(state):
+    """Reject unsafe pre-existing files before lock, SQLite or configuration access."""
+    import stat
+
+    for name in (
+        "config.toml",
+        "audit.lock",
+        "registry.sqlite3",
+        "registry.sqlite3-wal",
+        "registry.sqlite3-shm",
+        "registry.sqlite3-journal",
+        "rules/active.json",
+    ):
+        try:
+            info = (state / name).lstat()
+        except FileNotFoundError:
+            continue
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or info.st_uid != os.getuid()
+            or info.st_nlink != 1
+            or info.st_mode & 0o077
+        ):
+            raise RuntimeError("unsafe application state file")
+
+
 def package_state(code):
     """Separate wheel assets and user state. Never fork an existing registry."""
     from platformdirs import PlatformDirs
@@ -194,8 +220,9 @@ def package_state(code):
             raise RuntimeError("unsafe state link")
     for folder in (state, state / "reports", state / "rules", state / "logs"):
         folder.mkdir(parents=True, mode=0o700, exist_ok=True)
-        if folder.stat().st_mode & 0o077:
+        if folder.stat().st_uid != os.getuid() or folder.stat().st_mode & 0o077:
             raise RuntimeError("state directory must be private")
+    check_state_files(state)
     if not (state / "config.toml").exists():
         with (state / "config.toml").open("xb") as f:
             f.write((code / "config.example.toml").read_bytes())
