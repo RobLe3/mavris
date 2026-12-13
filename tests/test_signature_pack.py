@@ -12,8 +12,12 @@ import unittest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "signatures"))
-import verify as V
+WHEEL = os.environ.get("MAVRIS_TEST_WHEEL") == "1"
+if WHEEL:
+    from mavris import verify as V
+else:
+    sys.path.insert(0, str(ROOT / "signatures"))
+    import verify as V
 
 
 def sha(data):
@@ -191,7 +195,7 @@ class PackTests(unittest.TestCase):
             cmd = [
                 sys.executable,
                 "-IB",
-                str(ROOT / "signatures/verify.py"),
+                *(["-m", "mavris.verify"] if WHEEL else [str(ROOT / "signatures/verify.py")]),
                 str(folder),
                 "--publisher",
                 "lab",

@@ -4,9 +4,14 @@ import json
 import re
 import tomllib
 
-import registry
-from indicators import DIGEST, FORMAT, NAME, TYPES, matches, require
-from targeted import SIDECARS
+if __package__:
+    from . import registry
+    from .indicators import DIGEST, FORMAT, NAME, TYPES, matches, require
+    from .targeted import SIDECARS
+else:
+    import registry
+    from indicators import DIGEST, FORMAT, NAME, TYPES, matches, require
+    from targeted import SIDECARS
 
 
 def declarations(configs):

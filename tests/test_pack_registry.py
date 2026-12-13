@@ -10,7 +10,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_signature_pack as fixtures
-import registry as R
+if fixtures.WHEEL:
+    from mavris import registry as R
+else:
+    import registry as R
 
 scope = ("lab", "test")
 sha = fixtures.sha

@@ -5,8 +5,12 @@ import datetime as dt
 import hashlib
 import json
 import re
-import verify as V
-from indicators import require, matches
+if __package__:
+    from . import verify as V
+    from .indicators import require, matches
+else:
+    import verify as V
+    from indicators import require, matches
 
 # Same connection as the audit registry; no default path, network or key discovery.
 TABLES = (
@@ -31,6 +35,14 @@ TABLES = (
 )
 
 
+def _review_module():
+    if __package__:
+        from . import yara_review
+    else:
+        import yara_review
+    return yara_review
+
+
 def sha(data):
     return hashlib.sha256(data).hexdigest()
 
@@ -46,7 +58,7 @@ def members(manifest, signature, content):
 
 def authenticate(files, **kwargs):
     if "rule.yar" in files:
-        import yara_review as Y
+        Y = _review_module()
 
         return Y.verify(files, **kwargs)
     return V.verify(files, **kwargs)
@@ -58,7 +70,7 @@ def decoded(manifest, content):
         return V.indicators.validate(
             content, m["contents"]["indicators.json"]["sha256"]
         )
-    import yara_review as Y
+    Y = _review_module()
 
     checksum = m["contents"]["rule.yar"]["sha256"]
     _, name = Y.profile(content, checksum)
@@ -192,7 +204,7 @@ class PackRegistry:
         self, publisher, pack, path, *, reviewed_manifest, credit, positive, negative
     ):
         """Review signed source with local controls. Staging never authorizes use."""
-        import yara_review as Y
+        Y = _review_module()
 
         scope = publisher, pack
         with self.record_rejection(scope, "YARA review or intake failed"):
@@ -236,7 +248,7 @@ class PackRegistry:
 
     def inspect_yara(self, publisher, pack, version, digest, *, region, data, size):
         """Only for an exact, currently active schema-2 release."""
-        import yara_review as Y
+        Y = _review_module()
 
         scope = publisher, pack
         with self.transaction():

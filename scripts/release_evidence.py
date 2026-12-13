@@ -47,7 +47,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "589eb73707547537f3defe2ec19577a1da2d7051ef6e39ee8af13f1a164518c1"
+SDIST_HASH = "5a54a3742920f71192883788a3e03c4e59b71d0604e5954e282cfff6d1806468"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (

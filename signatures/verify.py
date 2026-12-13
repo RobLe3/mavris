@@ -13,10 +13,14 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from packaging.version import Version
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import indicators
-import host
-from indicators import require, RuleError
+if __package__:
+    from . import indicators, host
+    from .indicators import require, RuleError
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import indicators
+    import host
+    from indicators import require, RuleError
 
 LIMITS = {
     "manifest.json": 16384,
@@ -260,7 +264,10 @@ def main():
     try:
         require(re.fullmatch(indicators.DIGEST, args.public_key), "invalid public key")
         previous = None if args.first else (int(args.previous[0]), args.previous[1])
-        import audit
+        if __package__:
+            from . import audit
+        else:
+            import audit
 
         result = verify(
             read_pack(args.directory),

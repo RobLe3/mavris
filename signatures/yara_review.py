@@ -8,9 +8,13 @@ import re
 import sys
 import tempfile
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import audit as A
-from indicators import require
+if __package__:
+    from . import audit as A
+    from .indicators import require
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import audit as A
+    from indicators import require
 
 LIMIT = 512 << 10
 # Fixed program. Candidate bytes and controls only travel on stdin.
@@ -225,13 +229,19 @@ CREDIT = ("author", "modified", "revision", "source", "region", "license")
 
 
 def read_pack(path):
-    import verify as V
+    if __package__:
+        from . import verify as V
+    else:
+        import verify as V
 
     return V._read_pack(path, LIMITS)
 
 
 def verify(files, *, publisher, pack, public_key, current_version, now, previous):
-    import verify as V
+    if __package__:
+        from . import verify as V
+    else:
+        import verify as V
 
     m, receipt = V._envelope(
         files,

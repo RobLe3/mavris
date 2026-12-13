@@ -39,6 +39,9 @@ resources = {
     "requirements/cp312-linux-arm64.tsv",
 }
 source = {f"app/{module}.py" for module in modules} | resources
+helpers = {"verify", "registry", "reassess", "yara_review"}
+source |= {f"signatures/{name}.py" for name in helpers}
+modules |= helpers
 source |= {
     "README.md",
     "pyproject.toml",
@@ -75,8 +78,9 @@ with zipfile.ZipFile(wheel) as archive:
     for name in resources:
         assert archive.read("mavris/" + name) == (root / name).read_bytes()
     for name in modules:
+        directory = "signatures" if name in helpers else "app"
         assert (
-            archive.read(f"mavris/{name}.py") == (root / f"app/{name}.py").read_bytes()
+            archive.read(f"mavris/{name}.py") == (root / f"{directory}/{name}.py").read_bytes()
         )
     assert (
         archive.read(meta + "licenses/NOTICE.md") == (root / "NOTICE.md").read_bytes()

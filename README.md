@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev7 experimental source**. The installed
+The checkout now contains **1.1.0.dev8 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev7
+## Private installation · 1.1.0.dev8
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev8-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev8-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev7-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev8-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -286,7 +286,11 @@ not reads by separate parsers, discovery or the OS.
 
 Set roots to an array of absolute local paths. Home discovery is best effort;
 see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.
-Development dev7 checks macOS ARM64 mount flags before accepting roots and
+The dev8 wheel includes an offline JSON pack verifier. Run
+`python -IB -m mavris.verify --help` with the locked environment’s Python.
+Verification does not import content, grant trust or change audit decisions.
+
+Development dev8 checks macOS ARM64 mount flags before accepting roots and
 rejects indirect cache links. This snapshot cannot prevent a mount change
 during discovery or guarantee that filesystem metadata never triggers I/O.
 Missing or excluded explicit roots count as coverage errors even when another

@@ -7,8 +7,15 @@ from unittest.mock import patch
 import sys
 import json
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "signatures"))
-import yara_review as Y
+import os
+
+if os.environ.get("MAVRIS_TEST_WHEEL") == "1":
+    from mavris import yara_review as Y, registry as R, reassess as replay
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "signatures"))
+    import yara_review as Y
+    import registry as R
+    import reassess as replay
 
 RULE = b"""rule MAVRIS_Fixture
 {
@@ -124,8 +131,6 @@ class RuleTests(unittest.TestCase):
 
         sys.path.insert(0, str(Path(__file__).resolve().parent))
         import test_signature_pack as fixtures
-        import registry as R
-        import reassess as replay
         from contextlib import closing
 
         f = fixtures.PackTests()

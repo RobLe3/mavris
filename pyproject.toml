@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mavris"
-version = "1.1.0.dev7"
+version = "1.1.0.dev8"
 description = "MAVRIS — Model Artifact Verification, Risk and Integrity Scanner"
 requires-python = ">=3.12,<3.13"
 readme = "README.md"
@@ -13,6 +13,7 @@ dependencies = ["platformdirs==4.14.10"]
 
 [project.optional-dependencies]
 scanners = [
+  "cryptography==51.0.1", "packaging==26.4",
   "gguf-radar==0.2.0", "modelaudit==0.3.0", "safetensors==0.8.0",
   "gguf==0.19.0", "numpy==2.5.5", "onnx==1.23.2", "yara-python==4.5.4"
 ]
@@ -23,6 +24,7 @@ model-audit = "mavris.audit:entry"
 
 [tool.hatch.build.targets.sdist]
 include = [
+  "/signatures/verify.py", "/signatures/registry.py", "/signatures/reassess.py", "/signatures/yara_review.py",
   "/app/*.py", "/rules/radar.yar", "/rules/seed.json", "/NOTICE.md",
   "/LICENSES/Promptfoo-MIT.txt", "/LICENSES/YARA-COPYING.txt", "/LICENSES/packageurl-python-MIT.txt",
   "/THIRD_PARTY_NOTICES.md", "/LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
@@ -52,3 +54,7 @@ exclude = ["**/__pycache__/**", "**/*.pyc"]
 "LICENSES/Promptfoo-MIT.txt" = "mavris/LICENSES/Promptfoo-MIT.txt"
 "LICENSES/YARA-COPYING.txt" = "mavris/LICENSES/YARA-COPYING.txt"
 "LICENSES/packageurl-python-MIT.txt" = "mavris/LICENSES/packageurl-python-MIT.txt"
+"signatures/verify.py" = "mavris/verify.py"
+"signatures/registry.py" = "mavris/registry.py"
+"signatures/reassess.py" = "mavris/reassess.py"
+"signatures/yara_review.py" = "mavris/yara_review.py"

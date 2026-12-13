@@ -9,7 +9,10 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_pack_registry import fixtures, R, scope, sha
-import reassess as review
+if fixtures.WHEEL:
+    from mavris import reassess as review
+else:
+    import reassess as review
 
 EMPTY = dict(releases=[], gaps=[])
 CONFIG = b'[runtime_versions]\nrunner="1.2.0"\n'

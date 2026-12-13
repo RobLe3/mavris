@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev7"
+APP = "1.1.0.dev8"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1388,6 +1388,10 @@ def check_package():
             "targeted",
             "triage",
             "worker",
+            "verify",
+            "registry",
+            "reassess",
+            "yara_review",
         )
     )
     seen = set()
