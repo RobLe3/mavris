@@ -216,3 +216,37 @@ These are private, unsigned SHA-256 values:
 * SHA256SUMS: `701ba2f4779279e6d7b7ddf0fec16a29983988f3157c7ff7699c6d48ee801ceb`
 
 No new upstream scanner release or redistribution approval is implied.
+
+### Private offline archive review · cd8dd51
+
+The same release generator now accepts --offline-bundles. Run locally
+with the reviewed build15 archives, locked Python environment and approved
+wheel directories. The destination must be new. This is a private test
+build, not permission to redistribute any component.
+
+    python3.12 -IB scripts/release_evidence.py --offline-bundles \
+        evidence/build15 evidence/review16 evidence/runtime-wheels \
+        evidence/build-wheels evidence/linux-aarch64
+    (cd evidence/review16 && shasum -a 256 -c SHA256SUMS)
+
+All three XML inventories validated and 147/147 entries in the outer
+manifest verified. These **unsigned** SHA-256 values identify the exact
+local test artifacts. New inventories can have different IDs or timestamps;
+do not assume identical archive bytes across builds.
+
+| File | SHA-256 |
+|---|---|
+| SHA256SUMS | `1cabff3179bd5199ce4dcd60b495d53bcfc52a1223632ea3a6174c7ad13eca9b` |
+| install.sh (checkout) | `6086c4f4bbc227c169ebcf678af337f4455889ac98e92db06d451c12363df134` |
+| scripts/setup.py | `f271baf24e0e5764aa9171444ca932d0078f854510cbfc71d50b86185ebe3363` |
+| mavris-1.1.0.dev2-macos-arm64-experimental.tar.gz | `f7bfde50eef5c457f2d2ab1ff8adcbe5f9ac8a4042f3a3e551c47054ddad5b2c` |
+| mavris-1.1.0.dev2-linux-arm64-experimental.tar.gz | `ee91011557c3e54b8d52c2ce2b8e6e39553bc252e978314bf14541dd5fa48c96` |
+
+The archive launcher selects offline_setup.py, a byte copy of the
+checkout installer. Each inner manifest covers the launcher, installer,
+90 wheels (including MAVRIS), target lock and sources, CycloneDX JSON,
+inventory, target marker, release notes and notices. Notice files are
+addressed by SHA-256 with their original member names in inventory.json.
+Every identified notice matched its inventory hash. **This does not
+establish completeness of upstream notices or redistribution rights.**
+No Python runtime is redistributed. No signing identity was created.

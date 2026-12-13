@@ -11,6 +11,58 @@ import tarfile
 import tempfile
 
 
+def linux_egress_control():
+    """Test-only inherited restriction. Leave doctor's local bind control intact."""
+    import ctypes as c
+    import signal
+    import socket
+
+    if sys.platform != "linux":
+        raise RuntimeError("Linux only")
+    sec = c.CDLL("libseccomp.so.2")
+    sec.seccomp_init.argtypes = [c.c_uint32]
+    sec.seccomp_init.restype = c.c_void_p
+    sec.seccomp_syscall_resolve_name.argtypes = [c.c_char_p]
+    sec.seccomp_rule_add.argtypes = [c.c_void_p, c.c_uint32, c.c_int, c.c_uint]
+    sec.seccomp_load.argtypes = [c.c_void_p]
+    sec.seccomp_release.argtypes = [c.c_void_p]
+    sec.seccomp_release.restype = None
+    ctx = sec.seccomp_init(0x7FFF0000)  # SCMP_ACT_ALLOW
+    assert ctx
+    with socket.socket() as listener:
+        listener.bind(("127.0.0.1", 0))
+        listener.listen(1)
+        cmd = [
+            sys.executable,
+            "-IB",
+            "-c",
+            "import socket,sys;socket.create_connection(('127.0.0.1',int(sys.argv[1])),2).close()",
+            str(listener.getsockname()[1]),
+        ]
+        subprocess.run(cmd, check=True, timeout=5)
+        listener.settimeout(3)
+        listener.accept()[0].close()
+        try:
+            for name in (
+                b"connect",
+                b"sendto",
+                b"sendmsg",
+                b"sendmmsg",
+                b"io_uring_setup",
+            ):
+                nr = sec.seccomp_syscall_resolve_name(name)
+                # SCMP_ACT_KILL_PROCESS: an ordinary connection failure cannot pass the control.
+                assert nr >= 0 and sec.seccomp_rule_add(ctx, 0x80000000, nr, 0) == 0
+            assert sec.seccomp_load(ctx) == 0
+        finally:
+            sec.seccomp_release(ctx)
+        assert subprocess.run(cmd, timeout=5).returncode == -signal.SIGSYS
+    print(
+        "Loopback connect succeeded before filtering and was terminated after; inherited egress filter active",
+        flush=True,
+    )
+
+
 def digest(path):
     with path.open("rb") as stream:
         return hashlib.file_digest(stream, "sha256").hexdigest()
@@ -122,6 +174,9 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("sha256")
+    parser.add_argument("--linux-egress-control", action="store_true")
     args = parser.parse_args()
+    if args.linux_egress_control:
+        linux_egress_control()
     with tempfile.TemporaryDirectory() as tmp:
         exercise(args.archive.resolve(strict=True), args.sha256, Path(tmp).resolve())

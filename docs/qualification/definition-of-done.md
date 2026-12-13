@@ -71,7 +71,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C02 | Install per-user from pinned artifacts automatically | 088a2e3 [setup_cli.py](../experimental-setup.md#test-record--088a2e3) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | 088a2e3 offline wheelhouse | IN_PROGRESS | Self-contained bundle and network attempt tests outstanding |
+| C05 | Install complete verified bundle without network attempts | cd8dd51 [ARM64 archives](../experimental-setup.md#offline-archive-tests) | IN_PROGRESS | Both installs passed; Linux egress controls only, no complete network-attempt evidence |
 | C06 | Upgrade preserving state and refusing active audits | b123e01 [dev1 to dev2](../experimental-setup.md#dev2-upgrade) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
 | C07 | Repair damaged components without changing evidence | 088a2e3 setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
 | C08 | Demonstrate rollback after failed upgrade | 088a2e3 setup_cli.py | SATISFIED | Injected staging failure retained prior commands on both arm64 test targets; not database rollback |
@@ -82,7 +82,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C13 | Verify third-party obligations and include texts | b829d51 [source notices](../../THIRD_PARTY_NOTICES.md) | IN_PROGRESS | Remaining native linkage and rights review |
 | C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | 5242ef8 [advisory comparison](../licensing.md) | IN_PROGRESS | Native OpenSSL markers require review; incomplete linkage and license evidence |
 | C15 | Generate and validate standard SBOM | f392e12 release_evidence.py, test_release.py | SATISFIED | CycloneDX 1.6 XML validated for both arm64 wheel sets and build pins; repeat per release |
-| C16 | Verify SHA-256 manifests, installer integrity and signing status | b829d51 [private manifest](../licensing.md) | IN_PROGRESS | Unsigned private candidate verified; full installer bundles still pending |
+| C16 | Verify SHA-256 manifests, installer integrity and signing status | cd8dd51 [offline installers](../licensing.md#private-offline-archive-review--cd8dd51) | SATISFIED | Unsigned private ARM64 candidates; not redistribution approval |
 | C17 | Verify independent installation, CLI, configuration and operation from README | M README | IN_PROGRESS | Release commands missing |
 | C18 | Document security, limitations and supported platforms | M README | IN_PROGRESS | Per-target evidence missing |
 | C19 | Test troubleshooting and recovery instructions | M README | IN_PROGRESS | Setup failure paths missing |

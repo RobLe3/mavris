@@ -59,7 +59,50 @@ application wheel against its own approved SHA-256. A changed README, source,
 toolchain or resource can invalidate this pin. Stop and review the build;
 never substitute a locally computed digest just to bypass a mismatch.
 
-## Offline or prebuilt
+## Private offline archives
+
+The two [reviewed ARM64 archives](licensing.md#private-offline-archive-review--cd8dd51)
+include MAVRIS, all locked scanner wheels, rules and default configuration.
+No source checkout or network download is needed at installation time.
+The host still needs CPython 3.12 and the native prerequisites above.
+Use only a disposable account, not the rc15 workstation installation.
+These unsigned test artifacts are not cleared for distribution.
+
+1. Select the matching archive. On macOS use
+   `shasum -a 256 mavris-1.1.0.dev2-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev2-linux-arm64-experimental.tar.gz`.
+   Compare against the exact trusted review record **before extraction**.
+   Stop on mismatch. The inner manifest cannot authenticate its own installer.
+2. Extract into a fresh user-only directory. Open the extracted directory
+   in a terminal and run `./install.sh`. Keep the tree unchanged for later
+   maintenance. Extra files such as Finder metadata can invalidate verification.
+   Use `--yes` for unattended operation, or `--dry-run` to validate the
+   archive and prerequisites without installing. Do not supply external wheels.
+3. Run `mavris --doctor` using the command path printed by setup.
+   The same archive supports `--repair`, `--upgrade` and `--uninstall`.
+   Removal keeps audit data. Use a fresh verified archive if a file is missing.
+
+### Offline archive tests
+
+From the reviewed checkout, pass the archive and the separately trusted
+hex digest to `python3.12 -IB tests/offline_cli.py ARCHIVE SHA256`.
+On macOS 27.2.1 ARM64 and Debian 13 ARM64 in a network-disabled container,
+both archives passed 212/212 internal hash checks each. Missing, changed
+and external wheels were refused before installation. Both fresh installs
+worked from outside the checkout, passed doctor via both commands and
+had empty history before an explicitly requested synthetic QUICK scan.
+Removal left the model bytes and registry intact. No live model was used.
+
+A second Debian run used `--linux-egress-control` in the same unprivileged,
+network-disabled disposable container with core dumps disabled. A loopback
+connection succeeded before the filter and the same subprocess was terminated
+by SIGSYS afterwards. Setup and the remaining tests completed with an inherited
+filter terminating processes on connect, sendto, sendmsg, sendmmsg or
+io_uring_setup. Doctor still probes local bind. This is denial evidence for
+those operations, not a complete trace of every descendant or a macOS
+network-attempt test. Offline qualification remains open.
+
+## Offline or prebuilt from the checkout
 
 With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
@@ -70,7 +113,7 @@ wheel, from the checkout root:
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
 Missing local files stop offline setup. This mode requires a prepared
-checkout and compatible Python, not yet a self-contained offline archive.
+checkout and compatible Python. The archive procedure above is separate.
 Do not place wheels or environments under version control.
 
 ## Verification and maintenance
