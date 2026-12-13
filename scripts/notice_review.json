@@ -1,0 +1,126 @@
+{
+  "colorama": {
+    "attribution": "Jonathan Hartley",
+    "identifiers": [
+      "BSD-3-Clause"
+    ],
+    "path": "colorama-0.4.6.dist-info/licenses/LICENSE.txt",
+    "scope": "Project notice only",
+    "sha256": [
+      "cac35c02686e5d04a5a7140bfb3b36e73aed496656e891102e428886d7930318"
+    ],
+    "version": "0.4.6"
+  },
+  "gguf": {
+    "attribution": "Georgi Gerganov",
+    "identifiers": [
+      "MIT"
+    ],
+    "path": "gguf-0.19.0.dist-info/licenses/LICENSE",
+    "scope": "Project notice only",
+    "sha256": [
+      "ef78c7e6659e34c798194f0d344e807c722de70cbca1359ef54772661e11ca38"
+    ],
+    "version": "0.19.0"
+  },
+  "jinja2": {
+    "attribution": "Pallets",
+    "identifiers": [
+      "BSD-3-Clause"
+    ],
+    "path": "jinja2-3.1.6.dist-info/licenses/LICENSE.txt",
+    "scope": "Project notice only",
+    "sha256": [
+      "3b49dcee4105eb37bac10faf1be260408fe85d252b8e9df2e0979fc1e094437b"
+    ],
+    "version": "3.1.6"
+  },
+  "pathspec": {
+    "attribution": null,
+    "identifiers": [
+      "MPL-2.0"
+    ],
+    "path": "pathspec-1.1.1.dist-info/licenses/LICENSE",
+    "scope": "Project notice only",
+    "sha256": [
+      "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+    ],
+    "version": "1.1.1"
+  },
+  "pyasn1-modules": {
+    "attribution": "Ilya Etingof",
+    "identifiers": [
+      "BSD-2-Clause"
+    ],
+    "path": "pyasn1_modules-0.4.2.dist-info/licenses/LICENSE.txt",
+    "scope": "Project notice only",
+    "sha256": [
+      "2aad5fc00f705c4a1addb83eed10a6a75d286a3779f0cf8519d87e62bc4735fd"
+    ],
+    "version": "0.4.2"
+  },
+  "python-dateutil": {
+    "attribution": "Paul Ganssle, dateutil contributors and prior authors listed in the notice",
+    "identifiers": [
+      "Apache-2.0",
+      "BSD-3-Clause"
+    ],
+    "path": "python_dateutil-2.9.0.post0.dist-info/LICENSE",
+    "scope": "Separate contribution scopes; not an OR grant. Review cutoff and relicensing in notice.",
+    "sha256": [
+      "ba00f51a0d92823b5a1cde27d8b5b9d2321e67ed8da9bc163eff96d5e17e577e"
+    ],
+    "version": "2.9.0.post0"
+  },
+  "s3fs": {
+    "attribution": "Continuum Analytics, Inc. and contributors",
+    "identifiers": [
+      "BSD-3-Clause"
+    ],
+    "path": "s3fs-2026.9.0.dist-info/licenses/LICENSE.txt",
+    "scope": "Project notice only",
+    "sha256": [
+      "dc3599fa66bc1bcffa236838be2fb4e15f84ce4801244eec93d90e515cfc58d1"
+    ],
+    "version": "2026.9.0"
+  },
+  "safetensors": {
+    "attribution": null,
+    "identifiers": [
+      "Apache-2.0"
+    ],
+    "path": "safetensors-0.8.0.dist-info/licenses/LICENSE",
+    "scope": "Project license text only, not linked native dependencies",
+    "sha256": [
+      "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4",
+      "1eb85fc97224598dad1852b5d6483bbcf0aa8608790dcc657a5a2a761ae9c8c6"
+    ],
+    "version": "0.8.0"
+  },
+  "scipy": {
+    "attribution": "Enthought, Inc. and SciPy Developers",
+    "identifiers": [
+      "BSD-3-Clause"
+    ],
+    "path": "scipy-1.18.1.dist-info/LICENSE.txt",
+    "scope": "Opening project notice only; excludes conditional bundled-library terms",
+    "sha256": [
+      "17e7db9ffa4913121fa2df484633a362456a482da736c99db4711a98473770ea",
+      "f0f5c56b298ec9795df1199edc328a987242716d14a1bde6813112e22dc15f99",
+      "09a1b9e19573045b0784a181cc4bef677039d4f2111631c747bf72b7f19017d4"
+    ],
+    "version": "1.18.1"
+  },
+  "trove-classifiers": {
+    "attribution": null,
+    "identifiers": [
+      "Apache-2.0"
+    ],
+    "path": "trove_classifiers-2026.9.21.13.dist-info/licenses/LICENSE",
+    "scope": "Project notice only",
+    "sha256": [
+      "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+    ],
+    "version": "2026.9.21.13"
+  }
+}

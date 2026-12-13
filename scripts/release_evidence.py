@@ -110,6 +110,45 @@ ASSETS = {
 }
 
 
+# Reviewed notice identities, not package-wide licensing conclusions.
+NOTICE_REVIEW = json.loads((ROOT / "scripts/notice_review.json").read_bytes())
+
+
+def notice_evidence(name, version, notices):
+    review = NOTICE_REVIEW.get(name)
+    if not review:
+        return None
+    member = review["path"]
+    checksum = notices.get(member)
+    require(
+        version == review["version"] and checksum and checksum in review["sha256"],
+        "Notice changed; repeat source review: " + name,
+    )
+    ids = review["identifiers"]
+    require(
+        ids and all(canonicalize_license_expression(i) == i for i in ids),
+        "Invalid notice identifier",
+    )
+    return dict(
+        member=member,
+        sha256=checksum,
+        identifiers=ids,
+        scope=review["scope"],
+        attribution=review["attribution"],
+    )
+
+
+def notice_properties(row):
+    evidence = row.get("notice_evidence")
+    if not evidence:
+        return {}
+    return {
+        "mavris:notice:" + k: ", ".join(value) if isinstance(value, list) else value
+        for k, value in evidence.items()
+        if value is not None
+    }
+
+
 def declaration(meta):
     raw = meta.get("License-Expression") or meta.get("License") or ""
     first = raw.splitlines()[0].strip() if raw else ""
@@ -331,6 +370,7 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
             c for c in meta.get_all("Classifier", []) if c.startswith("License ::")
         ],
         notices=notices,
+        notice_evidence=notice_evidence(name, str(v), notices),
         native=native,
         modified=False,
         review=gaps,
@@ -364,6 +404,7 @@ def component(row):
         hashes=[HashType(alg=HashAlgorithm.SHA_256, content=row["sha256"])],
         licenses=[LicenseExpression(row["declared"])] if row["declared"] else [],
         properties=[
+            *(Property(name=k, value=v) for k, v in notice_properties(row).items()),
             Property(name="mavris:source", value=row["source"]),
             Property(name="mavris:review", value="; ".join(row["review"])),
         ],
@@ -440,6 +481,15 @@ def export(rows, system, target, out):
     for item in exported:
         require(
             {
+                p["name"]: p["value"]
+                for p in item.get("properties", [])
+                if p["name"].startswith("mavris:notice:")
+            }
+            == notice_properties(rows[item["bom-ref"]]),
+            "Lost JSON notice evidence",
+        )
+        require(
+            {
                 child["name"]: child["hashes"][0]["content"]
                 for child in item.get("components", [])
             }
@@ -465,6 +515,17 @@ def export(rows, system, target, out):
             {key + ":" + member: h for member, h in row.get("native", {}).items()}
         )
     components_xml = tree.findall(".//c:component", namespace)
+    for c in components_xml:
+        if c.attrib["bom-ref"] in rows:
+            require(
+                {
+                    p.attrib["name"]: p.text
+                    for p in c.findall("c:properties/c:property", namespace)
+                    if p.attrib["name"].startswith("mavris:notice:")
+                }
+                == notice_properties(rows[c.attrib["bom-ref"]]),
+                "Lost XML notice evidence",
+            )
     require(
         len(components_xml) == len(expected)
         and {

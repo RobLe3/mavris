@@ -302,6 +302,32 @@ class EvidenceTests(unittest.TestCase):
         )
         self.assertFalse(any(release.edges(rows, "darwin").values()))
 
+    def test_notice_review_is_scoped_and_digest_bound(self):
+        for name, row in release.NOTICE_REVIEW.items():
+            member = row["path"]
+            for checksum in row["sha256"]:
+                evidence = release.notice_evidence(
+                    name, row["version"], {member: checksum}
+                )
+                self.assertEqual(evidence["sha256"], checksum)
+                self.assertEqual(evidence["identifiers"], row["identifiers"])
+            for version, notices in (
+                ("other", {member: checksum}),
+                (row["version"], {}),
+                (row["version"], {member: "0" * 64}),
+                (row["version"], {"other": checksum}),
+            ):
+                with self.assertRaises(RuntimeError):
+                    release.notice_evidence(name, version, notices)
+        self.assertIsNone(release.notice_evidence("unreviewed", "1", {}))
+        row = release.NOTICE_REVIEW["python-dateutil"]
+        e = release.notice_evidence(
+            "python-dateutil", row["version"], {row["path"]: row["sha256"][0]}
+        )
+        props = release.notice_properties(dict(notice_evidence=e))
+        self.assertEqual(props["mavris:notice:identifiers"], "Apache-2.0, BSD-3-Clause")
+        self.assertNotIn("declared", e)
+
     def test_no_license_inference_from_classifiers(self):
         self.assertIsNone(
             release.declaration(
