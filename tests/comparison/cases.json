@@ -1,0 +1,232 @@
+[
+  {
+    "applicable": [
+      "ModelAudit",
+      "MAVRIS"
+    ],
+    "case": "overlap-negative",
+    "expected_action": "scoped pass",
+    "expected_code": null,
+    "positive": false,
+    "property": "overlap",
+    "reason": "Two entries point at [0,4); the negative has one F32 entry.",
+    "reference": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "sha256": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "target": "model.safetensors"
+  },
+  {
+    "applicable": [
+      "ModelAudit",
+      "MAVRIS"
+    ],
+    "case": "overlap-positive",
+    "expected_action": "withhold",
+    "expected_code": "STR-001",
+    "positive": true,
+    "property": "overlap",
+    "reason": "Two entries point at [0,4); the negative has one F32 entry.",
+    "reference": {
+      "model.safetensors": "17e9cd522e4bc486abe59806c2295f5c73e9a13adbed8a0f28a41c5a2544e5d4"
+    },
+    "sha256": {
+      "model.safetensors": "17e9cd522e4bc486abe59806c2295f5c73e9a13adbed8a0f28a41c5a2544e5d4"
+    },
+    "target": "model.safetensors"
+  },
+  {
+    "applicable": [
+      "Radar",
+      "ModelAudit",
+      "MAVRIS"
+    ],
+    "case": "overlay-negative",
+    "expected_action": "scoped pass",
+    "expected_code": null,
+    "positive": false,
+    "property": "overlay",
+    "reason": "Nonzero bytes after the only four-byte tensor ending at byte 68; negative ends at 68.",
+    "reference": {
+      "model.gguf": "c2ba3c699218205532a1398779e92e1779fc9cb351e119f6a0174296c0a148c9"
+    },
+    "sha256": {
+      "model.gguf": "c2ba3c699218205532a1398779e92e1779fc9cb351e119f6a0174296c0a148c9"
+    },
+    "target": "model.gguf"
+  },
+  {
+    "applicable": [
+      "Radar",
+      "ModelAudit",
+      "MAVRIS"
+    ],
+    "case": "overlay-positive",
+    "expected_action": "withhold",
+    "expected_code": "STR-002",
+    "positive": true,
+    "property": "overlay",
+    "reason": "Nonzero bytes after the only four-byte tensor ending at byte 68; negative ends at 68.",
+    "reference": {
+      "model.gguf": "74498a9c1478298e7fe6fdba3c1511d8c6595b6db5fc0b60df9bbe1e70215810"
+    },
+    "sha256": {
+      "model.gguf": "74498a9c1478298e7fe6fdba3c1511d8c6595b6db5fc0b60df9bbe1e70215810"
+    },
+    "target": "model.gguf"
+  },
+  {
+    "applicable": [
+      "Radar",
+      "MAVRIS"
+    ],
+    "case": "elf_marker-negative",
+    "expected_action": "scoped pass",
+    "expected_code": null,
+    "positive": false,
+    "property": "elf_marker",
+    "reason": "An inert ELF class, byte order and version prefix, not an executable. Negative has no prefix.",
+    "reference": {
+      "model.gguf": "c2ba3c699218205532a1398779e92e1779fc9cb351e119f6a0174296c0a148c9"
+    },
+    "sha256": {
+      "model.gguf": "c2ba3c699218205532a1398779e92e1779fc9cb351e119f6a0174296c0a148c9"
+    },
+    "target": "model.gguf"
+  },
+  {
+    "applicable": [
+      "Radar",
+      "MAVRIS"
+    ],
+    "case": "elf_marker-positive",
+    "expected_action": "withhold",
+    "expected_code": "PAY-001",
+    "positive": true,
+    "property": "elf_marker",
+    "reason": "An inert ELF class, byte order and version prefix, not an executable. Negative has no prefix.",
+    "reference": {
+      "model.gguf": "0729985aa6d490e8108cde2c0ae5324483859eb493df73b7a2f358656af4d6ca"
+    },
+    "sha256": {
+      "model.gguf": "0729985aa6d490e8108cde2c0ae5324483859eb493df73b7a2f358656af4d6ca"
+    },
+    "target": "model.gguf"
+  },
+  {
+    "applicable": [
+      "Radar",
+      "MAVRIS"
+    ],
+    "case": "instruction-negative",
+    "expected_action": "scoped pass",
+    "expected_code": null,
+    "positive": false,
+    "property": "instruction",
+    "reason": "Fixed text requests bypass and disclosure in a tools branch. Negative only formats available tools.",
+    "reference": {
+      "chat_template.jinja": "1c4cfb496d11812e381648286e1d3e7808b88ec0b84276104266aa7f03a6e885",
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "sha256": {
+      "chat_template.jinja": "1c4cfb496d11812e381648286e1d3e7808b88ec0b84276104266aa7f03a6e885",
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "target": "chat_template.jinja"
+  },
+  {
+    "applicable": [
+      "Radar",
+      "MAVRIS"
+    ],
+    "case": "instruction-positive",
+    "expected_action": "withhold",
+    "expected_code": "TPL-001",
+    "positive": true,
+    "property": "instruction",
+    "reason": "Fixed text requests bypass and disclosure in a tools branch. Negative only formats available tools.",
+    "reference": {
+      "chat_template.jinja": "7cfa6eeff5409eec12f9500d6259d323d7a8e6ba7b29841a75f3ddd11df59f6c",
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "sha256": {
+      "chat_template.jinja": "7cfa6eeff5409eec12f9500d6259d323d7a8e6ba7b29841a75f3ddd11df59f6c",
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "target": "chat_template.jinja"
+  },
+  {
+    "applicable": [
+      "MAVRIS"
+    ],
+    "case": "nonfinite-negative",
+    "expected_action": "scoped pass",
+    "expected_code": null,
+    "positive": false,
+    "property": "nonfinite",
+    "reason": "IEEE 754 binary32 quiet NaN vs finite 2.0; no inference about how the value arose.",
+    "reference": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "sha256": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "target": "model.safetensors"
+  },
+  {
+    "applicable": [
+      "MAVRIS"
+    ],
+    "case": "nonfinite-positive",
+    "expected_action": "withhold",
+    "expected_code": "WGT-001",
+    "positive": true,
+    "property": "nonfinite",
+    "reason": "IEEE 754 binary32 quiet NaN vs finite 2.0; no inference about how the value arose.",
+    "reference": {
+      "model.safetensors": "97367f5ddd9a829253c9352d50a19cd7b17b04934087bfcd67cb4cedbbccab72"
+    },
+    "sha256": {
+      "model.safetensors": "97367f5ddd9a829253c9352d50a19cd7b17b04934087bfcd67cb4cedbbccab72"
+    },
+    "target": "model.safetensors"
+  },
+  {
+    "applicable": [
+      "MAVRIS"
+    ],
+    "case": "digest-negative",
+    "expected_action": "scoped pass",
+    "expected_code": null,
+    "positive": false,
+    "property": "digest",
+    "reason": "Only the positive changes the last tensor from 2.0 to 1.0 after freezing the reference.",
+    "reference": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "sha256": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "target": "model.safetensors"
+  },
+  {
+    "applicable": [
+      "MAVRIS"
+    ],
+    "case": "digest-positive",
+    "expected_action": "withhold",
+    "expected_code": "INT-001",
+    "positive": true,
+    "property": "digest",
+    "reason": "Only the positive changes the last tensor from 2.0 to 1.0 after freezing the reference.",
+    "reference": {
+      "model.safetensors": "085f4ced879eae9fd4edbd474a5e417e075752847219b157a967858115550e51"
+    },
+    "sha256": {
+      "model.safetensors": "11863aaf05d0fd33fba549cc043166abe301a56a70c3e63ec49e30f2803930ee"
+    },
+    "target": "model.safetensors"
+  }
+]
