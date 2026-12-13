@@ -2,6 +2,8 @@
 
 import argparse
 import email
+import gzip
+import tarfile
 import hashlib
 from importlib.metadata import version
 import json
@@ -296,6 +298,95 @@ def export(rows, system, target, out):
     )
 
 
+def bundle(system, wheels, out):
+    """Construct a private installer from the same inventory and pinned artifacts."""
+    target = ("macos" if system == "darwin" else system) + "-arm64"
+    inventory = out / target / "inventory.json"
+    rows = json.loads(inventory.read_bytes())
+    name = f"mavris-{setup.VERSION}-{target}-experimental"
+    with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
+        base = Path(tmp) / name
+        base.mkdir(mode=0o700)
+
+        def add(src, dest, checksum=None):
+            path = base / dest
+            require(
+                src.is_file() and not src.is_symlink() and not path.exists(),
+                "Invalid bundle input",
+            )
+            path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(src, path)
+            if checksum:
+                require(digest(path) == checksum, "Bundle integrity mismatch")
+
+        for item in ("NOTICE.md", "THIRD_PARTY_NOTICES.md", *setup.LOCKS[system][::2]):
+            add(out / item, item)
+        for item in ("SBOM.cdx.json", "inventory.json"):
+            add(out / target / item, item)
+        for source in sorted((ROOT / "LICENSES").glob("*.txt")):
+            # Only include individually reviewed notice files in the release evidence.
+            if (out / "LICENSES" / source.name).is_file():
+                add(out / "LICENSES" / source.name, "LICENSES/" + source.name)
+        for value in sorted(
+            {v for r in rows.values() for v in r.get("notices", {}).values()}
+        ):
+            item = "LICENSES/" + value + ".txt"
+            add(out / item, item, value)
+        add(out / setup.WHEEL, "wheels/" + setup.WHEEL, setup.DIGEST)
+        for filename, checksum, _ in setup.pins(setup.LOCKS[system]):
+            source = next(
+                (d / filename for d in wheels if (d / filename).is_file()), None
+            )
+            require(source is not None, "Missing offline dependency")
+            add(source, "wheels/" + filename, checksum)
+        add(out / "scripts/setup.py", "scripts/offline_setup.py")
+        launcher = (out / "install.sh").read_text()
+        require(
+            launcher.count("scripts/setup.py") == 1, "Unexpected installer launcher"
+        )
+        (base / "install.sh").write_text(
+            launcher.replace("scripts/setup.py", "scripts/offline_setup.py")
+        )
+        (base / "install.sh").chmod(0o700)
+        (base / "TARGET").write_text(system + "-arm64\n")
+        (base / "RELEASE_NOTES.md").write_text(
+            f"# {name}\n\n"
+            + (out / "REVIEW.txt").read_text()
+            + "\nNeeds CPython 3.12 with venv and ensurepip. "
+            + (
+                "macOS 15+, sandbox-exec and ps."
+                if system == "darwin"
+                else "Linux glibc 2.28+, readable procfs, Landlock ABI 3+ and libseccomp.so.2."
+            )
+            + " Verify archive SHA-256 against a trusted independent record before extraction. "
+            "Use a clean disposable account. Keep the extracted directory unchanged. "
+            "Run ./install.sh, then mavris --doctor. No model scan starts during setup. "
+            "Use --upgrade or --repair for managed installations only. "
+            "--uninstall retains audit history. Python is not bundled. "
+            "See inventory.json for notice mappings and unresolved component reviews.\n"
+        )
+        files = sorted(p for p in base.rglob("*") if p.is_file())
+        (base / "SHA256SUMS").write_text(
+            "".join(f"{digest(p)}  {p.relative_to(base).as_posix()}\n" for p in files)
+        )
+        # Explicit regular files only: no workstation metadata, symlinks or ambient files.
+        output = out / (name + ".tar.gz")
+        with (
+            output.open("xb") as dest,
+            gzip.GzipFile(
+                filename="", mode="wb", fileobj=dest, compresslevel=1, mtime=0
+            ) as stream,
+            tarfile.open(fileobj=stream, mode="w|") as archive,
+        ):
+            for path in [*files, base / "SHA256SUMS"]:
+                info = tarfile.TarInfo(path.relative_to(base.parent).as_posix())
+                info.size = path.stat().st_size
+                info.mode = 0o700 if path == base / "install.sh" else 0o600
+                with path.open("rb") as src:
+                    archive.addfile(info, src)
+        print(name, len(files), "manifest entries")
+
+
 def generate(args, out):
     require(all(version(k) == v for k, v in TOOLS.items()), "Unexpected evidence tools")
     (out / "LICENSES").mkdir()
@@ -390,6 +481,9 @@ def generate(args, out):
         and digest(out / sdist.name) == SDIST_HASH,
         "Distribution changed while collecting evidence",
     )
+    if args.offline_bundles:
+        for system in setup.LOCKS:
+            bundle(system, args.wheels, out)
     files = {
         p.relative_to(out).as_posix(): digest(p) for p in out.rglob("*") if p.is_file()
     }
@@ -401,6 +495,11 @@ def generate(args, out):
 if __name__ == "__main__":
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--offline-bundles",
+        action="store_true",
+        help="Include private experimental offline installers; not for redistribution",
+    )
     parser.add_argument("dist", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("wheels", type=Path, nargs="+")

@@ -599,6 +599,78 @@ def install(args):
     )
 
 
+def offline_profile(args):
+    """The offline archive never falls back to checkout installation."""
+    require(
+        not args.wheel and not args.wheelhouse,
+        "Offline archive uses its own wheels only",
+    )
+    manifest = ROOT / "SHA256SUMS"
+    require(
+        manifest.is_file()
+        and not manifest.is_symlink()
+        and manifest.stat().st_size <= 128 << 10,
+        "Missing or invalid offline manifest",
+    )
+    expected = {}
+    for line in manifest.read_text("ascii").splitlines():
+        checksum, separator, name = line.partition("  ")
+        require(
+            separator
+            and re.fullmatch("[0-9a-f]{64}", checksum)
+            and re.fullmatch(r"[a-zA-Z0-9+._/-]+", name)
+            and name not in expected,
+            "Invalid offline manifest entry",
+        )
+        expected[name] = checksum
+    actual = {}
+    for path in ROOT.rglob("*"):
+        require(not path.is_symlink(), "Unexpected link in offline archive")
+        if path.is_dir() or path == manifest:
+            continue
+        name = path.relative_to(ROOT).as_posix()
+        require(
+            path.is_file() and name in expected and path.stat().st_size <= 128 << 20,
+            "Unexpected file in offline archive",
+        )
+        actual[name] = digest(path)
+    require(
+        expected == actual,
+        "Offline archive incomplete or changed; restore the verified archive",
+    )
+    require(
+        sys.platform in LOCKS
+        and (ROOT / "TARGET").read_text("ascii") == sys.platform + "-arm64\n",
+        "Wrong offline archive for this platform",
+    )
+    required = {
+        "install.sh",
+        "scripts/offline_setup.py",
+        "NOTICE.md",
+        "THIRD_PARTY_NOTICES.md",
+        "SBOM.cdx.json",
+        "RELEASE_NOTES.md",
+        "inventory.json",
+        *LOCKS[sys.platform][::2],
+    }
+    require(required <= actual.keys(), "Offline installer resources incomplete")
+    approved = {
+        "wheels/" + name: checksum for name, checksum, _ in pins(LOCKS[sys.platform])
+    }
+    approved["wheels/" + WHEEL] = DIGEST
+    require(
+        approved
+        == {
+            name: value for name, value in actual.items() if name.startswith("wheels/")
+        },
+        "Unapproved or missing offline wheels",
+    )
+    args.offline = True
+    args.wheelhouse = [ROOT / "wheels"]
+    args.wheel = ROOT / "wheels" / WHEEL
+    print("Offline manifest and pinned wheel set verified", flush=True)
+
+
 def main():
     os.umask(0o077)
     parser = argparse.ArgumentParser(description=__doc__)
@@ -630,7 +702,10 @@ def main():
         action="store_true",
         help="Remove managed files only; always keep user data",
     )
-    install(parser.parse_args())
+    args = parser.parse_args()
+    if Path(__file__).name == "offline_setup.py":
+        offline_profile(args)
+    install(args)
 
 
 if __name__ == "__main__":
