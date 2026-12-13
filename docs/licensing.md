@@ -182,3 +182,14 @@ and the component and graph counts were unchanged. Unsigned SHA-256:
 * Wheel: `be2ea04521a8cdf99e90cec12a7c6102b2a6419f7282add758384f59ad5f79e9`
 * Source: `2c7949d18a3d767941388f76bd89e759cc69e8e6bd5e17d0d99571128b9721f1`
 * This run's SHA256SUMS: `e3e3fbb790982c67a69fd45d8e51d733540ee619f8a9abc97c9a36825a87714c`
+
+### Installer prerequisite changes · a306e95
+
+Re-ran release_evidence.py against build13 using evidence/review14.
+All three XML inventories validated and 145/145 SHA256SUMS entries
+verified locally. The app archives were unchanged. Unsigned SHA-256:
+
+* scripts/setup.py: `31906eca25a90d1083637ebded742b5b8475a30a64497b784f9cba277116e69e`
+* SHA256SUMS: `b62fc1a5f0abf53e7c7f8ae3561ba42c6c813ecfc9778259620dc63bf1932695`
+
+This refresh does not resolve outstanding rights or native linkage questions.

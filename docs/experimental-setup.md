@@ -8,7 +8,7 @@ checkout, **not** a checksum supplied alongside an unknown installer.
 
 ## Requirements
 
-* macOS ARM64 with sandbox-exec or Linux ARM64 with glibc 2.28+, procfs,
+* macOS 15+ ARM64 with sandbox-exec and /bin/ps or Linux ARM64 with glibc 2.28+, procfs,
   Landlock ABI 3+, libseccomp.so.2 and a recognized local state filesystem.
   See [tested environments and restrictions](platform-support.md).
 * CPython 3.12 with venv and ensurepip. Use python.org on macOS or the
@@ -27,7 +27,26 @@ From the checkout root, check the target without installing:
 
 Set MAVRIS_PYTHON to the absolute path of a trusted CPython 3.12 interpreter
 if python3.12 is not on PATH. The dry run does not download or validate the
-wheel set, execute scanner probes or certify installation.
+wheel set, execute scanner probes or certify installation. It verifies
+the selected lock and source list against pins and checks native
+prerequisites. On Linux the distribution ID is informational. A kernel
+or library version alone does not demonstrate enforced isolation.
+
+If setup stops before staging:
+
+* On macOS, the pinned yara-python 4.5.4 wheel targets macosx_15_0_arm64.
+  A Mac running an earlier OS needs a different approved wheel set.
+  Do not bypass the minimum by renaming the file.
+* On Linux, check the exact diagnostic for glibc, procfs, Landlock or
+  libseccomp. Use the distribution's libseccomp runtime package if absent;
+  ask the system administrator if a required kernel control is unavailable.
+  The installer never elevates privileges or changes kernel settings.
+* If Python lacks venv, ensurepip, SQLite, SSL, ctypes, resource or fcntl,
+  select a complete CPython 3.12 installation. If lock checks fail, restore
+  the reviewed checkout. Do not copy hashes from unverified downloads.
+* Free the requested space on the actual prefix and temporary filesystems,
+  then repeat the dry run. A cancelled prompt or closed standard input
+  stops with exit 40. Use --yes only for intentional unattended setup.
 
     ./install.sh
 
@@ -152,3 +171,20 @@ The new source build passed offline installation, doctor, history and
 state-preserving removal in the Debian arm64 container. The matching
 wheel passed setup_cli.py on macOS arm64. These tests do not clear the
 native dependency review.
+
+### Prerequisite verification · a306e95
+
+On macOS 27.2.1 ARM64 and the unprivileged, network-disabled Debian 13
+ARM64 container, `python3.12 -IB tests/test_setup.py` passed **9/9 on each**.
+Both accepted the real host in dry run. Simulated failures covered root,
+interpreter and processor mismatch, missing Python modules, Mac wheel floor
+and tools, libc, procfs, libseccomp, Landlock, space and missing lock files.
+Shell tests exercised missing Python, declined confirmation and closed input
+in disposable homes with no installation writes. No actual host restrictions
+were removed. Simulated version checks do not qualify older OS releases.
+
+The offline wheel lifecycle test above also passed on both hosts with
+the same reviewed build13 application wheel. It verified startup, quick
+screening, active-lock refusals, recovery from failed activation, same-version
+replacement, repair and retention after removal. This is not a previous-version
+upgrade or qualification of another architecture. No user state was migrated.

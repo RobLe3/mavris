@@ -67,7 +67,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
 | B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at 0a8a0f5; repeat on other targets |
 | B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
-| C01 | Validate prerequisites and diagnose failures without escalation | 088a2e3 test_setup.py | IN_PROGRESS | Missing system prerequisite diagnostics need broader coverage |
+| C01 | Validate prerequisites and diagnose failures without escalation | a306e95 [prerequisite controls](../experimental-setup.md#prerequisite-verification--a306e95) | SATISFIED | Current ARM64 installer targets only; wider qualification under C11 |
 | C02 | Install per-user from pinned artifacts automatically | 088a2e3 [setup_cli.py](../experimental-setup.md#test-record--088a2e3) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
