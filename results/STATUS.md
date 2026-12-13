@@ -383,3 +383,32 @@ reverification. Five inaccessible directories in the home sweep outside
 application stores were recorded as coverage errors. Inventory returned 30,
 with zero model assessments and no new approval. No permission changes,
 inference, external provenance requests or new workstation-wide weight scan.
+
+## MAVRIS 1.0.0-rc13 · 803f9c7
+
+macOS 27.2.1 arm64, Python 3.12.8, same 89 pins and scanner versions as
+rc12. The previous doctor checked versions, but normal scans could run or
+reuse an assessment under unapproved versions. A missing transitive package
+and a changed scanner version each reproduced an incorrect PASS in inert
+tests. The old preflight also accepted profiles missing the network or fork
+restriction. Only synthetic controls used those deliberately weakened profiles.
+
+T128–130 verify denial and recovery. The disposable CLI detected a changed
+lock, refused doctor verification (40), skipped worker launch and reuse (30),
+then recovered the previous decision after restoration. The first suite run
+caught a QUICK policy-key mismatch (T89). Reading the same version metadata
+for all modes corrected it without adding a scanner invocation to QUICK.
+Final [130/130 shared tests](acceptance-rc13.txt), 9/9 reporting and binding
+tests and independent sandbox controls passed. Outside the sandbox the
+selected and sibling reads, write, loopback bind and fork succeeded. Inside
+only the selected read succeeded. No outbound connection was attempted.
+
+Both launchers agreed on doctor, help, findings and history from outside
+the checkout. A pre/post deployment snapshot and SQLite integrity check
+preserved all 41 runs, 1,543 assessments and 82 reports before rechecking.
+Two targeted full rechecks compared six cryptographic fingerprints against
+earlier records (398,778,145 bytes). All matched. The GGUF retained REVIEW
+(10); the incomplete MLX package retained INCOMPLETE (30). Subsequent legacy
+--new calls reused the GGUF metadata only (zero bytes hashed) and retried
+the incomplete package (314,671,521 bytes hashed). Finding IDs, dispositions,
+exit codes, SQLite, JSON and HTML agreed. No new broad model audit.

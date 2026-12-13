@@ -15,7 +15,7 @@ not gates for the Python distribution. BLOCKED names a dependency, not a reason
 to halt unrelated work. These are counts of criteria, not elapsed effort,
 likelihood of success, scanner recall, model approvals or permission to publish.
 
-**Revision key.** Z = [92a3579](https://github.com/RobLe3/mavris/commit/92a3579) (rc12, [test record](../../results/acceptance-rc12.txt)); Y = [4bc0de6](https://github.com/RobLe3/mavris/commit/4bc0de6) (rc11, [test record](../../results/acceptance-rc11.txt)); X = [ba34334](https://github.com/RobLe3/mavris/commit/ba34334) (rc10, [test record](../../results/acceptance-rc10.txt)); M = [6b6ab14](https://github.com/RobLe3/mavris/commit/6b6ab14)
+**Revision key.** RC13 = [803f9c7](https://github.com/RobLe3/mavris/commit/803f9c7) ([test record](../../results/acceptance-rc13.txt)); Z = [92a3579](https://github.com/RobLe3/mavris/commit/92a3579) (rc12, [test record](../../results/acceptance-rc12.txt)); Y = [4bc0de6](https://github.com/RobLe3/mavris/commit/4bc0de6) (rc11, [test record](../../results/acceptance-rc11.txt)); X = [ba34334](https://github.com/RobLe3/mavris/commit/ba34334) (rc10, [test record](../../results/acceptance-rc10.txt)); M = [6b6ab14](https://github.com/RobLe3/mavris/commit/6b6ab14)
 (MAVRIS rc9); S = [c42dfd7](https://github.com/RobLe3/mavris/commit/c42dfd7)
 (scanner corrections); F = [839a767](https://github.com/RobLe3/mavris/commit/839a767)
 (rc7 broad run); P = [qualification plan](../qualification-plan.md) as of M.
@@ -29,13 +29,13 @@ limits and sanitized evidence. Keep private operational evidence local.
 
 | ID | Acceptance condition and verification method | Revision / evidence | Status | Missing evidence or blocker |
 |---|---|---|---|---|
-| A01 | Execute all 30 original scenarios successfully | Z T01–30 | SATISFIED | — |
-| A02 | Run applicable shared regression suite without failures | Z 127/127, rule CLI | SATISFIED | — |
-| A03 | Detect report inconsistencies; reconcile actual completed runs | Z R 9/9; F, S, Y, Z reports | SATISFIED | — |
-| A04 | Verify installed commands from unrelated cwd and doctor | M migration; Z installed CLI comparison | SATISFIED | — |
+| A01 | Execute all 30 original scenarios successfully | RC13 T01–30 | SATISFIED | — |
+| A02 | Run applicable shared regression suite without failures | RC13 130/130, rule CLI | SATISFIED | — |
+| A03 | Detect report inconsistencies; reconcile actual completed runs | RC13 R 9/9; F, S, Y, Z, RC13 reports | SATISFIED | — |
+| A04 | Verify installed commands from unrelated cwd and doctor | M migration; RC13 installed CLI comparison | SATISFIED | — |
 | A05 | Reconcile discovery, deduplication, shards and inventory limits | F and Z inventory; Z T12–19,31–32,108–119,126–127, 7 LM entries | SATISFIED | — |
 | A06 | Exercise approved static scanners with inert and local inputs | S T01–11,66,100–103,111–112, targeted checks | SATISFIED | — |
-| A07 | Run positive/denial isolation controls and prove fail-closed behavior | Z controls.py, T114–115 | SATISFIED | macOS profile only |
+| A07 | Run positive/denial isolation controls and prove fail-closed behavior | RC13 controls.py, T114–115,128–130 | SATISFIED | macOS profile only |
 | A08 | Validate streaming digests, changes and invalidation on mutation | F independent hashes; M T14,20,104–105 | SATISFIED | — |
 | A09 | Verify applicable structural, numerical and quantization checks | Y T03–07,33,41,50–54,61–66,92–100,124–125; 69 headers and one full package | SATISFIED | Unsupported packing and architecture assumptions remain explicit |
 | A10 | Every failed or unsupported mandatory check stays visible | X T25–26,52,101,107,114,120–121 | SATISFIED | Tested rc10 contracts; new formats require fresh evidence |
@@ -43,8 +43,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A12 | Verify local trust comparison and constrained online contracts | M T14–15,34–38,56–57,69–76 | SATISFIED | Mock endpoints; no claim about installed publisher identity |
 | A13 | Verify metadata reuse, invalidation, resume and non-approving triage | M T21–24,45–49,55–60,89–91 | SATISFIED | — |
 | A14 | Verify finding-specific correlation using inert authorized traces | M T28–29,77–88 | SATISFIED | Not host investigation |
-| A15 | Preserve existing configuration, registry, findings and reports | M, X snapshot comparisons, R | SATISFIED | — |
-| A16 | Record final build-specific qualification and required targeted rechecks | F, S, M, X, Y, Z results | IN_PROGRESS | Candidate evidence, not final baseline sign-off |
+| A15 | Preserve existing configuration, registry, findings and reports | M, X, RC13 snapshot comparisons, R | SATISFIED | — |
+| A16 | Record final build-specific qualification and required targeted rechecks | F, S, M, X, Y, Z, RC13 results | IN_PROGRESS | Candidate evidence, not final baseline sign-off |
 | A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | M [invariants](../architecture/security-invariants.md) | IN_PROGRESS | A16 and final review outstanding |
 | B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |

@@ -94,3 +94,8 @@ and unreadable directory entries (T126–127). Five inaccessible directories
 observed on the host are an ENVIRONMENT_LIMITATION. Their contents remain
 unknown. Inventory completeness and assessment of discovered packages are
 separate questions.
+
+rc13: dependency drift during normal auditing and incomplete sandbox preflight
+were IMPLEMENTATION_DEFECTs (T128–130, disposable CLI). Version and lock
+checks are not installed-file attestation. The sandbox enforces a profile;
+testing a local bind is not evidence that every network operation was exercised.
