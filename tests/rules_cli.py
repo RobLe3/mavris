@@ -88,6 +88,9 @@ with tempfile.TemporaryDirectory() as td:
         for state in ("VALIDATED", "APPROVED", "ACTIVE"):
             store.transition(*scope, 1, release["manifest_sha256"], state, "control")
         historical = store.history_report(*scope, 1)
+        import reassess
+
+        snapshot = store.snapshot()
         assert R.V.indicators.current(db) == before
         db.close()
     cli(40, *update, "1" * 64)
@@ -151,3 +154,26 @@ with tempfile.TemporaryDirectory() as td:
     print(
         "Targeted CLI excluded weight hashing and preserved the full-run restriction."
     )
+
+    if "--coexist" in sys.argv:
+        # Only after all cache controls: a rename changes filesystem identity metadata.
+        fixture.rename(root / "held")
+        package.rename(root / "held-package")
+        db = sqlite3.connect(
+            (root / "registry.sqlite3").as_uri() + "?mode=ro", uri=True
+        )
+        db.execute("PRAGMA query_only=ON")
+        rows = [
+            r
+            for r in reassess.reassess(db, dict(releases=[], gaps=[]), snapshot)
+            if r["run"] <= 4
+        ]
+        assert [r["run"] for r in rows] == [1, 3]
+        assert all(
+            r["status"] == "HISTORICAL_MATCH" and r["recheck"] == "FULL" for r in rows
+        )
+        assert not list(reassess.reassess(db, snapshot, snapshot))
+        db.close()
+        print(
+            "Replayed original hash records without model access, excluding cached repeats."
+        )
