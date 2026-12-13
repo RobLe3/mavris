@@ -435,6 +435,34 @@ def numerical(f, regions, budget=16_777_216, packing=None):
         gap("no nonempty numerical data")
 
 
+def trailing_evidence(f, end, size, align):
+    """Hash undeclared bytes without extracting or interpreting a payload."""
+    aligned = ((end + align - 1) // align) * align
+    f.seek(end)
+    pad = f.read(min(size, aligned) - end)
+    if size <= aligned and not any(pad):
+        return
+    issue("STR-002", f"unexpected trailing length {size - end}", end, "BLOCK")
+    if size - end > 64 << 20:
+        gap("undeclared region exceeds 64 MiB digest budget")
+        return
+    streams = {end: hashlib.sha256(pad)}
+    if end < aligned < size and not any(pad):
+        streams[aligned] = hashlib.sha256()
+    remaining = size - min(size, aligned)
+    while remaining:
+        chunk = f.read(min(remaining, 1 << 20))
+        if not chunk:
+            raise Limit("short undeclared region")
+        for h in streams.values():
+            h.update(chunk)
+        remaining -= len(chunk)
+    out["checks"]["trailing_regions"] = [
+        dict(offset=start, length=size - start, sha256=h.hexdigest())
+        for start, h in streams.items()
+    ]
+
+
 def structure(f, fmt, size, cap, packing=None):
     regions = []
     align = 1
@@ -548,9 +576,7 @@ def structure(f, fmt, size, cap, packing=None):
                 issue("PAY-002", f"nonzero padding length {a - end}", end)
         end = b
     if size > end:
-        f.seek(end)
-        if size > ((end + align - 1) // align) * align or any(f.read(size - end)):
-            issue("STR-002", f"unexpected trailing length {size - end}", end, "BLOCK")
+        trailing_evidence(f, end, size, align)
     if fmt == "safetensors":
         from safetensors import safe_open, SafetensorError
 

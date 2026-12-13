@@ -679,6 +679,354 @@ class TestAudit(unittest.TestCase):
             any(f["explanation"] == "sidecar budget" for f in self.m["findings"])
         )
 
+    def rule(self, kind, value, fmt="any", confidence="HIGH"):
+        return dict(
+            id="fixture-" + kind,
+            type=kind,
+            value=value,
+            source="https://example.invalid/research",
+            date="2026-01-01",
+            confidence=confidence,
+            format=fmt,
+            applies="synthetic control only",
+        )
+
+    def activate(self, *entries, v=1, pin=None):
+        data = json.dumps(dict(version=v, indicators=entries)).encode()
+        file = self.b / "rules.json"
+        file.write_bytes(data)
+        self.rules["supplement"] = A.indicators.install(
+            self.db, file, pin or A.sha(data), A.now()
+        )
+
+    def test69_verified_change_invalidates_cached_pass(self):
+        p = self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        self.activate(
+            self.rule("artifact_sha256", A.sha(p.read_bytes()), "safetensors")
+        )
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertEqual(self.s["unchanged"], 0)
+        self.assertIn("IOC-003", self.codes)
+        self.assertEqual(
+            self.m["findings"][0]["source"], "https://example.invalid/research"
+        )
+        self.args.quick = True
+        self.scan()
+        self.assertIn("IOC-101", self.codes)
+
+    def test70_bad_updates_leave_previous_active(self):
+        self.activate(self.rule("publisher", "fixture"), v=2)
+        previous = A.indicators.current(self.db)
+        with self.assertRaises(A.indicators.RuleError):
+            self.activate(v=3, pin="a" * 64)
+        with self.assertRaises(A.indicators.RuleError):
+            self.activate(v=1)
+        with self.assertRaises(A.indicators.RuleError):
+            self.activate(v=2)
+        self.assertEqual(A.indicators.current(self.db), previous)
+        self.activate(v=3)
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM indicator_updates").fetchone()[0], 2
+        )
+
+    def test71_strict_data_schema(self):
+        valid = self.rule("publisher", "control")
+        for update in (
+            {"command": "inert"},
+            {"format": "*"},
+            {"confidence": "CERTAIN"},
+            {"date": "yesterday"},
+            {"source": "file:///local"},
+            {"type": "python"},
+            {"value": "too many words"},
+        ):
+            with self.assertRaises(A.indicators.RuleError):
+                self.activate({**valid, **update})
+        with self.assertRaises(A.indicators.RuleError):
+            self.activate(valid, valid)
+        raw = b'{"version":1,"version":2,"indicators":[]}'
+        with self.assertRaises(A.indicators.RuleError):
+            A.indicators.validate(raw, A.sha(raw))
+        self.assertIsNone(A.indicators.current(self.db))
+
+    def test72_identity_never_blocks_and_revision_scoped(self):
+        p = self.put(trust=True)
+        self.c["references"][str(p)].update(repo="lab/toy", revision="a" * 40)
+        self.c["runtime_versions"] = {"toy": "1.0"}
+        self.activate(
+            self.rule("publisher", "lab"),
+            self.rule("repository", "lab/toy"),
+            self.rule("revision", "other/toy@" + "a" * 40),
+            self.rule("runtime", "toy@1.0"),
+        )
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(self.codes, {"IOC-006", "IOC-007", "IOC-009"})
+        self.activate(self.rule("revision", "lab/toy@" + "a" * 40), v=2)
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(self.codes, {"IOC-008"})
+
+    def test73_template_hash_and_format(self):
+        self.put(trust=True)
+        text = b"fixture"
+        self.put("chat_template.jinja", text, True)
+        self.activate(self.rule("template_sha256", A.sha(text), "gguf"))
+        self.assertEqual(self.scan(), "PASS")
+        self.activate(self.rule("template_sha256", A.sha(text), "text"), v=2)
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertIn("IOC-004", self.codes)
+
+    def test74_trailer_hash_excludes_only_legal_padding(self):
+        tail = b"test-trailing-fixture"
+        p = self.put("a.gguf", gg() + bytes(28) + tail)
+        self.activate(self.rule("payload_sha256", A.sha(tail), "gguf"))
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertIn("IOC-005", self.codes)
+        self.assertEqual(
+            self.m["artifacts"][0]["checks"]["trailing_regions"][-1]["offset"], 96
+        )
+        p.write_bytes(gg() + bytes(28))
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertNotIn("IOC-005", self.codes)
+        self.assertNotIn("STR-002", self.codes)
+
+    def test75_supplement_symlink_and_corruption(self):
+        self.activate(self.rule("publisher", "toy"))
+        l = self.b / "link"
+        l.symlink_to(self.b / "rules.json")
+        with self.assertRaises(A.indicators.RuleError):
+            A.indicators.install(
+                self.db, l, self.rules["supplement"]["digest"], A.now()
+            )
+        self.db.execute("UPDATE indicator_updates SET bundle=?", (b"{}",))
+        with self.assertRaises(A.indicators.RuleError):
+            A.indicators.current(self.db)
+
+    def test76_low_confidence_digest_is_review_only(self):
+        p = self.put(trust=True)
+        self.activate(
+            self.rule("artifact_sha256", A.sha(p.read_bytes()), confidence="LOW")
+        )
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(self.m["findings"][0]["confidence"], "LOW")
+
+
+class TraceTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        self.a = dict(path=str(self.root / "x.gguf"), sha256="a" * 64)
+        self.code = "LMSCA-TPL-001"
+        self.other = "LMSCA-COD-003"
+        self.codes = {self.code, self.other}
+
+    def event(self, event, **kwargs):
+        return {
+            **dict(
+                model_sha256=self.a["sha256"],
+                event=event,
+                finding=self.code,
+                session="private-session",
+                call_id="private-call",
+            ),
+            **kwargs,
+        }
+
+    def trace(self, *events, name="export"):
+        p = self.root / name
+        p.write_text(
+            "".join(
+                json.dumps(self.event(e) if isinstance(e, str) else e) + "\n"
+                for e in events
+            )
+        )
+        return str(p)
+
+    def verify(self, *paths):
+        from incidents import correlate
+
+        return correlate(self.a, paths, self.codes, [])
+
+    def test77_distinct_actions_and_private_ids(self):
+        result = self.verify(self.trace("load", "request", "file_write"))
+        self.assertEqual(result["status"], "CONFIRMED")
+        self.assertEqual(result["by_finding"][self.other], "POSSIBLE")
+        self.assertEqual(result["by_finding"][self.code], "CONFIRMED")
+        self.assertEqual(len(result["evidence"]), 3)
+        self.assertNotIn("private-session", json.dumps(result))
+        self.assertNotIn("private-call", json.dumps(result))
+
+    def test78_denied_and_unsuccessful(self):
+        for terminal in [
+            "denied",
+            self.event("process_exec", executed=False),
+            self.event("connection", success=False),
+            self.event("file_write", status="denied"),
+        ]:
+            result = self.verify(self.trace("load", "request", terminal))
+            self.assertEqual(result["status"], "CORRELATED")
+            self.assertFalse(result["execution_linked"])
+            self.assertFalse(result["direct_event_findings"])
+        self.assertIn(self.code, result["denied_findings"])
+
+    def test79_session_and_source_boundaries(self):
+        result = self.verify(
+            self.trace("load", "request"), self.trace("process_exec", name="export2")
+        )
+        self.assertFalse(result["execution_linked"])
+        for wrong in [
+            dict(session="s2"),
+            dict(call_id="call2"),
+            dict(model_sha256="b" * 64),
+            dict(finding=self.other),
+        ]:
+            result = self.verify(
+                self.trace("load", "request", self.event("process_exec", **wrong))
+            )
+            self.assertFalse(result["execution_linked"])
+
+    def test80_load_epoch_and_order(self):
+        for events in [
+            ("request", "load", "process_exec"),
+            ("load", "request", "unload", "process_exec"),
+            (
+                "load",
+                "request",
+                self.event("load", model_sha256="b" * 64),
+                "process_exec",
+            ),
+            ("load", "request", "denied", "process_exec"),
+            ("load", "request", "request", "process_exec"),
+        ]:
+            self.assertFalse(self.verify(self.trace(*events))["execution_linked"])
+
+    def test81_timestamps_never_override_identity(self):
+        t1 = "2026-01-01T10:00:00Z"
+        t2 = "2026-01-01T10:01:00Z"
+        self.assertFalse(
+            self.verify(
+                self.trace(
+                    self.event("load", time=t1),
+                    self.event("request", time=t2),
+                    self.event("process_exec", time=t1),
+                )
+            )["execution_linked"]
+        )
+        self.assertFalse(
+            self.verify(
+                self.trace(
+                    self.event("load", time=t1),
+                    self.event("request", time=t1),
+                    self.event("process_exec", time=t1, call_id="wrong"),
+                )
+            )["execution_linked"]
+        )
+
+    def test82_absence_scope(self):
+        self.assertEqual(self.verify()["status"], "UNKNOWN")
+        self.assertEqual(
+            self.verify(self.trace(self.event("load", model_sha256="b" * 64)))[
+                "status"
+            ],
+            "NOT_OBSERVED",
+        )
+        self.assertEqual(self.verify(self.trace("load"))["status"], "POSSIBLE")
+        self.assertEqual(
+            self.verify(self.trace("load", "request"))["status"], "CORRELATED"
+        )
+        self.assertEqual(self.verify(str(self.root / "missing"))["status"], "UNKNOWN")
+
+    def test83_runtime_logs_are_not_trusted_exports(self):
+        from incidents import correlate
+
+        p = self.trace("load", "request", "process_exec")
+        result = correlate(self.a, [], self.codes, [p])
+        self.assertEqual(result["status"], "POSSIBLE")
+        self.assertFalse(result["load_observed"])
+        self.assertFalse(result["execution_linked"])
+
+    def test84_duplicate_json_fields_and_oversize(self):
+        p = Path(self.trace("load", "request"))
+        for raw in [b'{"event":"test","event":"test"}', b"x" * 65537]:
+            p.write_bytes(raw)
+            result = self.verify(str(p))
+            self.assertEqual(result["status"], "UNKNOWN")
+            self.assertIn(str(p), result["unreadable"])
+
+    def test85_scoped_native_leads_not_execution(self):
+        import incidents
+
+        specs = []
+        for kind, body in [
+            ("shell", ": 1767225600:0;placeholder private-test-value"),
+            ("git", "a" * 40 + " " + "b" * 40 + " actor 1767225600 +0000\tchange"),
+            ("endpoint", "2026-01-01T00:00:00Z process_exec"),
+            ("unified", "network_connect"),
+            ("agent", "tool_request"),
+            ("opencode", "file_write"),
+            ("ollama", "load"),
+            ("lmstudio", "runner started"),
+        ]:
+            p = self.root / kind
+            p.write_text(body + " " + self.a["sha256"] + "\n")
+            specs.append({"kind": kind, "path": str(p)})
+        incidents.validate_config(dict(incident_sources=specs))
+        result = incidents.correlate(self.a, [], self.codes, [], specs)
+        self.assertEqual(len(result["evidence"]), 8)
+        self.assertEqual(result["status"], "POSSIBLE")
+        self.assertFalse(result["execution_linked"])
+        self.assertNotIn("private-test-value", json.dumps(result))
+        self.assertEqual(result["evidence"][0]["time"], "2026-01-01T00:00:00+00:00")
+
+    def test86_conflicting_evidence_sources_rejected(self):
+        import incidents
+
+        source = self.trace("load")
+        with self.assertRaises(ValueError):
+            incidents.validate_config(
+                dict(
+                    log_files=[source],
+                    incident_sources=[{"path": source, "kind": "agent"}],
+                )
+            )
+        with self.assertRaises(ValueError):
+            incidents.validate_config(dict(runtime_permissions={"network": "yes"}))
+        with self.assertRaises(ValueError):
+            incidents.validate_config(
+                dict(incident_sources=[{"path": source, "kind": "any"}])
+            )
+
+    def test87_unrelated_evidence_excluded(self):
+        import incidents
+
+        result = incidents.correlate(
+            self.a,
+            [],
+            self.codes,
+            [],
+            [
+                dict(
+                    kind="agent",
+                    path=self.trace(self.event("process_exec", model_sha256="b" * 64)),
+                )
+            ],
+        )
+        self.assertEqual(result["status"], "NOT_OBSERVED")
+        self.assertFalse(result["evidence"])
+
+    def test88_permissions_not_execution(self):
+        import incidents
+
+        result = incidents.impact(
+            dict(id=self.code, behavior="download and execute content"),
+            {"shell": False},
+        )
+        self.assertEqual(
+            result["declared_capabilities"], dict(network="unknown", shell=False)
+        )
+        self.assertNotIn("CONFIRMED", str(result))
+
 
 class RegistryTests(unittest.TestCase):
     def setUp(self):

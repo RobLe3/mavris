@@ -1,4 +1,4 @@
-# model-audit · LMSCA 1.0.0-rc4
+# model-audit · LMSCA 1.0.0-rc5
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
@@ -69,16 +69,62 @@ configured public repo and commit to huggingface.co via HTTPS, never local files
 names of local paths, tokens or logs. No redirects. Only matching LFS SHA-256
 is accepted. Git IDs and Xet IDs are not byte hashes. A configured template_sha256
 checks a trusted template fingerprint. No automatic upstream selection.
---update-rules installs the pinned local indicator snapshot, not an Internet feed.
+--update-rules verifies the pinned snapshot and the latest approved supplement.
+Use [the offline rule update guide](rules/README.md) to install a strictly validated
+JSON supplement with an independently verified digest. No downloaded code or
+Internet feed is used. Untrusted identity matches do not establish compromise.
 See NOTICE.md for attribution and limits on applicability.
 
-For --investigate set log_files to absolute paths of trusted local JSONL exports.
-Each event must provide model_sha256, session, event and time. Use event load,
-request, process_exec, file_write or connection. For request and execution supply
-the same call_id and finding (e.g. LMSCA-TPL-001). Evidence is limited to the last
-8 MiB per export. CONFIRMED refers to a matching recorded event, not compromise,
-intent, authorization or proof that a model caused it. No matching evidence does
-not exclude execution. Do not point the auditor at personal documents or secrets.
+## Incident evidence
+
+No retrospective search runs unless you request --investigate and the scan finds
+a relevant issue. The default local runtime logs can yield leads, not proof.
+For stronger evidence add absolute paths to trusted JSONL exports to log_files
+at the top of the installed config. Never use untrusted model output as that export.
+For optional additional leads use incident_sources. Example, with placeholders:
+
+    log_files = ["/absolute/path/authorized-execution-trace.jsonl"]
+    incident_sources = [
+      {kind="endpoint",path="/absolute/path/authorized-endpoint-export.log"},
+      {kind="shell",path="/absolute/path/scoped-history-excerpt"}
+    ]
+
+    [runtime_permissions]
+    shell = false
+    network = true
+
+Runtime capabilities are optional owner declarations (shell, file_write, network,
+tools, custom_code), never evidence of past grants. Allowed lead sources: shell,
+git, unified, endpoint, agent, opencode, ollama and lmstudio. Select relevant
+local log files, Git reflog/diff excerpts or approved text exports only. The tool
+does not run Git hooks or collect system-wide history, conversation stores, or
+unified logs wholesale. It looks for the exact artifact hash or path with relevant
+activity. It stores source locations, recognized event types and selected timestamps,
+not commands, log messages or raw session, call or event IDs. Use scoped sources:
+a path match is weak evidence and absence cannot exclude activity.
+
+A trusted JSONL record has model_sha256 (the exact inspected artifact digest),
+session, event, and preferably an offset-aware ISO time and record_id. Event is load,
+unload, request, denied, process_exec, file_write, connection or persistence_change.
+Supply finding (e.g. LMSCA-TPL-001) and call_id on requests, denials and direct
+events. Tool or model text that merely asks for execution is a request. Only use
+process_exec for a directly recorded execution, not a plan or proposed command.
+Each sidecar finding requires its own artifact binding: a weight digest alone
+does not identify the sidecar used. Classification is per finding.
+
+* UNKNOWN: no usable source, or relevant coverage is unavailable.
+* NOT_OBSERVED: no match in the readable window. Not proof of absence.
+* POSSIBLE: runtime lead or unlinked event.
+* CORRELATED: load and request, or request and direct event, without a complete chain.
+* CONFIRMED: a load, unique request and matching direct event, in that order, in
+  the same export, session and loading epoch. A denial invalidates a pending call.
+  Available timestamps must not contradict file order. Even this does not prove
+  causality, intent or whether a specific action was authorized.
+
+Windows are limited to the last 8 MiB per file, 64 KiB per record and 4,096
+matching records. Offset references assume the source has not since rotated.
+At most 100 records are included in each artifact report. Unreadable or changing
+sources are recorded as gaps. Never supply password stores or secret files.
 
 ## Implementation and limits
 

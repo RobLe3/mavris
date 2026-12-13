@@ -91,3 +91,22 @@ under the separate sidecar limit. No file was modified to resolve a discrepancy.
 A new quick run found 56 groups/276 artifacts in 6.81 s and matched seven LM Studio
 entries. Priorities: 16 NOW, 39 BEFORE_USE, one NO_NEW_SIGNAL. Policy changes since
 older full runs now trigger escalation. These are not counts of malicious models.
+
+## rc5 · scoped indicators and historical evidence
+
+88 tests passed. A separate CLI test in a disposable directory verified that a
+bad rule pin does not replace the approved data, a correctly pinned synthetic
+digest triggers a new full check and block, and a later rejected update preserves
+that block. No synthetic rules were installed in production. The sandbox controls
+also passed again.
+
+The trace tests distinguish a mere load or history reference from a request
+and a directly linked recorded event. Different files, sessions, calls, load
+epochs, timestamps out of order, denied and unsuccessful events did not qualify
+as confirmed execution. These are synthetic controls, not findings about the host.
+
+On the same 84,106,624-byte GGUF, full inspection took 1.39 seconds and reported
+only missing independent provenance. The hash matched the previous local record.
+The incremental run reused REVIEW and hashed zero bytes. Quick screening took
+5.93 seconds for 56 groups and 276 artifacts, returning 16 NOW, 39 BEFORE_USE and
+one NO_NEW_SIGNAL. There was no inventory-wide full reassessment in this step.

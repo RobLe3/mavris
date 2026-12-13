@@ -4,9 +4,10 @@ from importlib.metadata import version
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular, H
+import indicators, incidents
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc4"
+APP = "1.0.0-rc5"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -317,120 +318,8 @@ def runtime_logs():
             continue
 
 
-def investigate(a, files, codes):
-    # Explicit trusted local JSONL audit exports, never model-provided evidence paths.
-    evidence = []
-    loads = set()
-    requests = set()
-    executed = set()
-    read = 0
-    missed = []
-    seen_logs = set()
-    for name in [*files, *runtime_logs()]:
-        if name in seen_logs:
-            continue
-        seen_logs.add(name)
-        p = Path(name).expanduser()
-        try:
-            if p.resolve() != p:
-                raise ValueError()
-            regular(p)
-            with os.fdopen(
-                os.open(p, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb"
-            ) as f:
-                f.seek(max(0, p.stat().st_size - (8 << 20)))
-                if f.tell():
-                    f.readline(65536)
-                while (off := f.tell()) >= 0:
-                    line = f.readline(65537)
-                    if not line:
-                        break
-                    if len(line) > 65536:
-                        raise ValueError()
-                    read += 1
-                    digest_hit = a["sha256"].encode() in line
-                    path_hit = os.fsencode(a["path"]) in line
-                    if not (digest_hit or path_hit):
-                        continue
-                    if (
-                        re.search(
-                            rb"\b(load(?:ed|ing)?|model_load|runner started)\b",
-                            line,
-                            re.I,
-                        )
-                        and len(evidence) < 100
-                    ):
-                        evidence.append(
-                            dict(
-                                source=str(p),
-                                offset=off,
-                                event="possible load reference",
-                                match="digest"
-                                if digest_hit
-                                else "path only; revision unknown",
-                            )
-                        )
-                    if name not in files or not digest_hit:
-                        continue
-                    try:
-                        e = json.loads(line)
-                    except ValueError:
-                        continue
-                    if not isinstance(e, dict) or e.get("model_sha256") != a["sha256"]:
-                        continue
-                    sid = e.get("session")
-                    event = e.get("event")
-                    action = e.get("finding")
-                    call = e.get("call_id")
-                    if not isinstance(sid, str) or not sid:
-                        continue
-                    if event == "load":
-                        loads.add(sid)
-                    elif (
-                        action in codes
-                        and call
-                        and event
-                        in ("request", "process_exec", "file_write", "connection")
-                    ):
-                        k = (sid, action, call)
-                        if event == "request":
-                            requests.add(k)
-                        elif k in requests and sid in loads:
-                            executed.add(k)
-                        else:
-                            event = "unlinked execution record"
-                    else:
-                        continue
-                    evidence.append(
-                        dict(
-                            source=str(p),
-                            offset=off,
-                            time=clean(e.get("time"))[:40],
-                            session=sha(sid.encode())[:16],
-                            event=event,
-                            finding=action if action in codes else None,
-                        )
-                    )
-        except Exception:
-            missed.append(str(p))
-    linked = [k for k in executed & requests if k[0] in loads]
-    return dict(
-        status="CONFIRMED"
-        if linked
-        else "CORRELATED"
-        if executed & requests
-        else "POSSIBLE"
-        if evidence
-        else "NOT_OBSERVED"
-        if read
-        else "UNKNOWN",
-        load_observed=bool(loads),
-        execution_linked=bool(linked),
-        evidence=evidence[:100],
-        unreadable=missed,
-        checked_logs=len(seen_logs) - len(missed),
-        scope="Last 8 MiB per configured trace. Confirmation concerns linked event only; authorization, intent and causality unknown.",
-    )
+def investigate(a, files, codes, extra=()):
+    return incidents.correlate(a, files, codes, runtime_logs(), extra)
 
 
 def record(m, a, code, why, where="file", level="REVIEW"):
@@ -546,6 +435,27 @@ def provenance(m, a, c, args, rules):
         record(m, a, "INT-002", "Ollama digest mismatch", "whole file", "BLOCK")
     if actual in rules["hashes"]:
         record(m, a, "IOC-001", "published campaign file digest", "whole file", "BLOCK")
+        m["findings"][-1].update(
+            source=rules.get("source", "pinned indicator set"),
+            published=rules.get("date"),
+            confidence=rules.get("confidence", "HIGH"),
+            applicability=rules.get("applies", "exact SHA-256"),
+        )
+    for code, indicator, where, level in indicators.matches(
+        a, ref, c.get("runtime_versions", {}), rules
+    ):
+        why = f"{indicator['type']} indicator {indicator['id']}: {indicator['applies']}"
+        previous = len(m["findings"])
+        record(m, a, code, why, where, level)
+        if len(m["findings"]) > previous:
+            m["findings"][-1].update(
+                source=indicator["source"],
+                published=indicator["date"],
+                confidence=indicator["confidence"],
+                indicator_id=indicator["id"],
+                applicability=indicator["applies"],
+            )
+
     if (
         ref.get("template_sha256")
         and ref["template_sha256"] not in a["templates"].values()
@@ -739,30 +649,6 @@ def assess(key, files, args, c, rules, cache, counts):
             for x in a.pop("issues"):
                 record(m, a, *x)
             provenance(m, a, c, args, rules)
-            codes = {
-                x["id"]
-                for x in m["findings"]
-                if x["artifact"] == a["path"]
-                and not x["id"].startswith(("LMSCA-PRV", "LMSCA-COV"))
-            }
-            if codes:
-                if args.investigate:
-                    a["incident"] = investigate(a, c["log_files"], codes)
-                    for finding in m["findings"]:
-                        if finding["artifact"] == a["path"]:
-                            finding["history"] = a["incident"]["status"]
-                    if a["incident"]["evidence"]:
-                        record(
-                            m,
-                            a,
-                            "INC-001",
-                            "linked records: " + a["incident"]["status"],
-                        )
-                else:
-                    a["incident"] = {
-                        "status": "UNKNOWN",
-                        "recommendation": "--investigate with authorized logs",
-                    }
             say("  hashed", a["bytes"], "bytes", a["checks"], a["numeric"]["mode"])
         except Exception as e:
             gap(m, a, "unreadable, changed or scanner failure: " + type(e).__name__)
@@ -778,6 +664,48 @@ def assess(key, files, args, c, rules, cache, counts):
             pass
         gap(m, a, "changed or inaccessible; result invalid")
         a["invalid"] = True
+    for a in files:
+        relevant = [
+            x
+            for x in m["findings"]
+            if x["artifact"] == a["path"]
+            and not x["id"].startswith(("LMSCA-PRV", "LMSCA-COV"))
+        ]
+        if not relevant:
+            continue
+        for finding in relevant:
+            finding["impact"] = incidents.impact(
+                finding, c.get("runtime_permissions", {})
+            )
+        if not args.investigate or not a.get("sha256") or a.get("invalid"):
+            a["incident"] = {
+                "status": "UNKNOWN",
+                "recommendation": "--investigate with stable artifacts and authorized logs",
+            }
+            continue
+        try:
+            trace = investigate(
+                a,
+                c["log_files"],
+                {x["id"] for x in relevant},
+                c.get("incident_sources", []),
+            )
+            a["incident"] = trace
+            for finding in relevant:
+                finding["history"] = trace["by_finding"][finding["id"]]
+            if trace["evidence"]:
+                record(
+                    m,
+                    a,
+                    "INC-001",
+                    "historical records: " + trace["status"],
+                    "artifact incident evidence",
+                )
+            if trace["unreadable"]:
+                gap(m, a, "incident evidence source unavailable or changed")
+        except Exception:
+            a["incident"] = {"status": "UNKNOWN"}
+            gap(m, a, "incident evidence processing failed")
     return decide(m)
 
 
@@ -790,7 +718,7 @@ def cli():
     for flag, helptext in {
         "history": "list audit runs",
         "findings": "latest unresolved findings",
-        "update-rules": "activate bundled verified indicators",
+        "update-rules": "verify pinned rules and optionally install approved data",
         "quick": "sample signatures in known stores only; never approval",
         "doctor": "check dependencies and scanner sandbox",
         "inventory": "discover only; no security verdict",
@@ -817,7 +745,22 @@ def cli():
         action="store_true",
         help="correlate suspicious findings with configured logs",
     )
+    p.add_argument(
+        "--rules-file", help="complete local JSON supplement for --update-rules"
+    )
+    p.add_argument(
+        "--rules-sha256", help="independently verified SHA-256 of supplement"
+    )
     args = p.parse_args()
+    if args.rules_file is not None or args.rules_sha256 is not None:
+        if not (args.update_rules and args.rules_file and args.rules_sha256):
+            p.error(
+                "use --update-rules --rules-file FILE --rules-sha256 DIGEST together"
+            )
+    if args.update_rules and (
+        args.online or args.investigate or args.model or args.root or args.all_local
+    ):
+        p.error("rule updates are local-only and separate from scans")
     if args.quick and (args.online or args.investigate or args.all_local):
         p.error("--quick is offline, scoped and not investigative")
     if args.model and (args.root or args.all_local):
@@ -1083,17 +1026,26 @@ def main():
         or not 1 <= c["header_mib"] <= 64
     ):
         raise ValueError()
+    incidents.validate_config(c)
     seed = (BASE / "rules/seed.json").read_bytes()
     if sha(seed) != "d507eac6ba8e5c595a923864670704a7625d1dc9b9cd9bf3c926b58f876af736":
         raise ValueError("rule integrity")
     active = BASE / "rules/active.json"
-    if args.update_rules:
-        atomic(active, seed.decode())
-        say("Activated bundled pinned rules", sha(seed))
-        return 0
     if active.exists() and active.read_bytes() != seed:
-        raise ValueError()
+        raise indicators.RuleError("bundled snapshot changed")
     rules = json.loads(seed)
+    runtimes = c.get("runtime_versions", {})
+    if (
+        not isinstance(runtimes, dict)
+        or len(runtimes) > 64
+        or not all(
+            isinstance(value, str)
+            and re.fullmatch(indicators.NAME, key)
+            and re.fullmatch(indicators.NAME, value)
+            for key, value in runtimes.items()
+        )
+    ):
+        raise ValueError("invalid runtime version map")
     versions = {"LMSCA": APP}
     for name in (
         "gguf-radar",
@@ -1113,6 +1065,29 @@ def main():
         != "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87"
     ):
         raise ValueError("YARA rule drift")
+    if args.update_rules and args.rules_file:
+        supplement = indicators.install(db, args.rules_file, args.rules_sha256, now())
+    else:
+        supplement = indicators.current(db)
+    if supplement:
+        rules["supplement"] = supplement
+    if args.update_rules or args.doctor:
+        say(
+            "Rules: bundled version",
+            rules["version"],
+            "campaign hashes",
+            len(rules["hashes"]),
+            "supplement",
+            supplement["version"] if supplement else "none",
+            "additional indicators",
+            len(supplement["indicators"]) if supplement else 0,
+        )
+    if args.update_rules:
+        if not active.exists():
+            atomic(active, seed.decode())
+        if supplement:
+            say("Approved data SHA-256", supplement["digest"])
+        return 0
     if args.doctor:
         say(versions)
         for line in (BASE / "requirements.lock").read_text().splitlines():
@@ -1143,6 +1118,9 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except indicators.RuleError as e:
+        say("Indicator verification failed:", e)
+        sys.exit(40)
     except BrokenPipeError:
         os._exit(30)
     except KeyboardInterrupt:

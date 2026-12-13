@@ -66,8 +66,28 @@ test65_hardlink_different_packing (__main__.TestAudit.test65_hardlink_different_
 test66_null_metadata_reports_real_check (__main__.TestAudit.test66_null_metadata_reports_real_check) ... ok
 test67_single_template_does_not_assess_siblings (__main__.TestAudit.test67_single_template_does_not_assess_siblings) ... ok
 test68_sidecar_budget_independent (__main__.TestAudit.test68_sidecar_budget_independent) ... ok
+test69_verified_change_invalidates_cached_pass (__main__.TestAudit.test69_verified_change_invalidates_cached_pass) ... ok
+test70_bad_updates_leave_previous_active (__main__.TestAudit.test70_bad_updates_leave_previous_active) ... ok
+test71_strict_data_schema (__main__.TestAudit.test71_strict_data_schema) ... ok
+test72_identity_never_blocks_and_revision_scoped (__main__.TestAudit.test72_identity_never_blocks_and_revision_scoped) ... ok
+test73_template_hash_and_format (__main__.TestAudit.test73_template_hash_and_format) ... ok
+test74_trailer_hash_excludes_only_legal_padding (__main__.TestAudit.test74_trailer_hash_excludes_only_legal_padding) ... ok
+test75_supplement_symlink_and_corruption (__main__.TestAudit.test75_supplement_symlink_and_corruption) ... ok
+test76_low_confidence_digest_is_review_only (__main__.TestAudit.test76_low_confidence_digest_is_review_only) ... ok
+test77_distinct_actions_and_private_ids (__main__.TraceTests.test77_distinct_actions_and_private_ids) ... ok
+test78_denied_and_unsuccessful (__main__.TraceTests.test78_denied_and_unsuccessful) ... ok
+test79_session_and_source_boundaries (__main__.TraceTests.test79_session_and_source_boundaries) ... ok
+test80_load_epoch_and_order (__main__.TraceTests.test80_load_epoch_and_order) ... ok
+test81_timestamps_never_override_identity (__main__.TraceTests.test81_timestamps_never_override_identity) ... ok
+test82_absence_scope (__main__.TraceTests.test82_absence_scope) ... ok
+test83_runtime_logs_are_not_trusted_exports (__main__.TraceTests.test83_runtime_logs_are_not_trusted_exports) ... ok
+test84_duplicate_json_fields_and_oversize (__main__.TraceTests.test84_duplicate_json_fields_and_oversize) ... ok
+test85_scoped_native_leads_not_execution (__main__.TraceTests.test85_scoped_native_leads_not_execution) ... ok
+test86_conflicting_evidence_sources_rejected (__main__.TraceTests.test86_conflicting_evidence_sources_rejected) ... ok
+test87_unrelated_evidence_excluded (__main__.TraceTests.test87_unrelated_evidence_excluded) ... ok
+test88_permissions_not_execution (__main__.TraceTests.test88_permissions_not_execution) ... ok
 
 ----------------------------------------------------------------------
-Ran 68 tests in 33.991s
+Ran 88 tests in 38.112s
 
 OK

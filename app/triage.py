@@ -138,7 +138,12 @@ def screen(key, files, old, prior, identity, record, counts, rules, refs):
                 leads.append(("INT-101", "window digest changed", "sample"))
             if a["sampled_bytes"] == a["identity"][2]:
                 digest = a["sample_sha256"]
-                if digest in rules["hashes"]:
+                if digest in rules["hashes"] or any(
+                    x["type"] == "artifact_sha256"
+                    and x["value"] == digest
+                    and x["format"] in ("any", a["format"])
+                    for x in rules.get("supplement", {}).get("indicators", [])
+                ):
                     leads.append(("IOC-101", "published digest", "file"))
                 expected = refs.get(a["path"], {}).get("sha256") or a.get(
                     "manifest_digest"
