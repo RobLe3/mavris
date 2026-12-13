@@ -83,8 +83,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | 4187629 [target inventories and advisory comparison](../licensing.md#candidate-dependency-review--4187629) | IN_PROGRESS | Native OpenSSL markers require review; incomplete linkage and license evidence |
 | C15 | Generate and validate standard SBOM | f392e12 release_evidence.py, test_release.py | SATISFIED | CycloneDX 1.6 XML validated for both arm64 wheel sets and build pins; repeat per release |
 | C16 | Verify SHA-256 manifests, installer integrity and signing status | fddff2e [offline installers](../licensing.md#managed-removal-refresh--fddff2e) | SATISFIED | Unsigned private ARM64 candidates; not redistribution approval |
-| C17 | Verify independent installation, CLI, configuration and operation from README | M README | IN_PROGRESS | Release commands missing |
-| C18 | Document security, limitations and supported platforms | M README | IN_PROGRESS | Per-target evidence missing |
+| C17 | Verify independent installation, CLI, configuration and operation from README | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Both experimental ARM64 archives; repeat for new targets |
+| C18 | Document security, limitations and supported platforms | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | No native Windows or x86-64 claims |
 | C19 | Test troubleshooting and recovery instructions | 36179d0 [recovery controls](../experimental-setup.md#recovery-controls) | SATISFIED | Mac and Debian container ARM64 setup only; repeat for each additional target |
 | C20 | Verify qualified artifacts match one release and contain only approved files | cde663f package_contents.py | IN_PROGRESS | Private candidate only |
 | D01 | Freeze independently labeled inert cases and applicable capabilities | 711115f [D01 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
@@ -99,8 +99,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
 | E06 | Review repository and full history for sensitive content | 5e0afa8 [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
 | E07 | Confirm no private data in release, history, logs or examples | 5e0afa8 [identity review](#private-release-review) | IN_PROGRESS | Owner decision on Git contact metadata and final artifact review required |
-| E08 | Validate README, threat model and prominent unsupported scope | M README | IN_PROGRESS | Final claims unverified |
-| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev5 only; revalidate before a release or visibility change |
+| E08 | Validate README, threat model and prominent unsupported scope | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev6 scope only; repeat before publication |
+| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev6 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | P | BLOCKED | No authorization; readiness does not execute publication |
 
 ## Private release review

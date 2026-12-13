@@ -372,3 +372,21 @@ pins are unchanged. Unsigned, no redistribution clearance.
 | scripts/setup.py | `4bb349a72d2965a3c825a53ae21d924765273975603f7db967fd670c3a6b2bba` |
 | mavris-1.1.0.dev5-macos-arm64-experimental.tar.gz | `1cec67d47888fcbec1addc3b89feb5f989507367b6290944ba8b084fe41465ea` |
 | mavris-1.1.0.dev5-linux-arm64-experimental.tar.gz | `dc91dbb7b8205fb3c0f39795f6386aa0a964a573c0ad173a94e73612c1699576` |
+
+### Scope build · c1e2b42
+
+Private dev6, build21 and review21. Unsigned. No change to dependency
+or rule pins. All 149 outer checksums and both 214-entry inner manifests
+verified. Both installers include README.md and SECURITY.md. CycloneDX
+inventories cover each ARM64 wheel set and the build environment. The
+existing native and rights review remains open. These checksums identify
+this build only; obtain them through a trusted channel independent of the archive.
+
+| File | SHA-256 |
+|---|---|
+| mavris-1.1.0.dev6-py3-none-any.whl | `28233cf864034c538c17480d7173861908e059fb03e8666d629c5620628def6d` |
+| mavris-1.1.0.dev6.tar.gz | `650594c9c729f1ad1fcf29186e30a2956d01869d13f2f75ccd2a1adae8913a1d` |
+| SHA256SUMS | `f5f3e3e1ca5160b11366c3d98bb6797047e80a05bcd84262053d969ae86436b8` |
+| scripts/setup.py | `e9c2a61c5a62d14491f4b30de6e08e4b1022f4b6b9b7aabdcd5058a130225ffb` |
+| mavris-1.1.0.dev6-linux-arm64-experimental.tar.gz | `599efa3425535740a138d785a9a5d3678e4437992f5650ed16e2d953cc67126b` |
+| mavris-1.1.0.dev6-macos-arm64-experimental.tar.gz | `1afd7626e75d5c7faeef9acbd77c7e2e23c54281fe63ac4695b01914392d316b` |

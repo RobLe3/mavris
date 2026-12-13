@@ -333,3 +333,40 @@ doctors, no implicit audit, explicit inert QUICK and default uninstallation.
 The Linux notification control observed blocked grandchild connections
 before and after the rehearsal and no covered calls during it. The Mac
 test did not trace outbound attempts. No real model files were needed.
+
+## Scope and packaged instructions
+
+Source c1e2b42, 1.1.0.dev6. Local macOS 27.2.1 ARM64, CPython 3.12.8,
+and a local unprivileged Debian 13 ARM64 container, CPython 3.12.13,
+network disabled. Both remain experimental installer targets.
+
+* On each: 148/148 audit regressions, 17/17 evidence tests, 9/9 setup
+  tests and isolated rules CLI passed. On macOS, 7/7 release tests passed.
+  Linux repeated the six allowed/denied isolation controls above.
+* T148 rejects empty and repeated model selectors, blank roots, abbreviated
+  options and incompatible requests before discovery. Use complete names.
+  This prevents an empty variable from widening a requested single-model scan.
+* tests/offline_cli.py exercised both [archives](licensing.md#scope-build--c1e2b42)
+  from disposable homes. Missing and altered wheels failed before setup.
+  Dry run, offline installation, both doctors and empty initial history
+  passed. The bundled README matched all 17 long options, the installed
+  defaults, version and filenames. Blank configuration roots failed with
+  40; a valid absolute root succeeded. Empty model input returned 2.
+* An inert truncated QUICK returned 30. A separate well-formed fixture
+  and test reference exercised inventory without PASS, scoped FULL with
+  PASS and unchanged incremental reuse. JSON outcomes, HTML presence,
+  findings command, shared history, unchanged bytes and removal passed.
+  The first test draft omitted required settings when changing the root.
+  The successful rehearsal preserved all defaults except the setting under
+  test. No production configuration was changed.
+* Both dev5 → dev6 wheel upgrades passed failure recovery, repair and
+  history checks. Linux also installed offline from source and retained
+  state after uninstall. The Linux observer saw both blocked grandchild
+  controls and no covered egress calls during the archive test. macOS
+  outbound attempts were not measured.
+
+The README limits qualification to the rc15 source deployment. Its decision
+order matches audit.py; the threat model distinguishes detection, integrity,
+execution and safety. Unsupported targets and incomplete evidence are not
+approvals. Recheck these statements on each release. No native x86-64,
+Windows, unrestricted outbound monitoring or public release was tested.

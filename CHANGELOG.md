@@ -4,6 +4,13 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev6 · experimental
+
+Blank scan paths, repeated model selectors, abbreviated options and
+conflicting modes now stop before discovery. Use absolute configured
+roots. Both private ARM64 installers include the CLI guide and security
+policy. The installed rc15 baseline and existing audit records are unchanged.
+
 ## 1.1.0.dev5 · experimental
 
 * Check the open descriptor and pathname against the dispatch snapshot at
