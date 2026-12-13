@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_pack_registry import fixtures, R, scope, sha
+
 if fixtures.WHEEL:
     from mavris import reassess as review
 else:
@@ -97,6 +98,75 @@ class ImpactTests(unittest.TestCase):
                 )
         finally:
             self.db.execute("PRAGMA query_only=OFF")
+
+    def test_signed_current_dispositions(self):
+        from types import SimpleNamespace
+
+        if fixtures.WHEEL:
+            from mavris import audit
+        else:
+            import audit
+
+        def check(item, repo, revision, version, snapshot):
+            ref = dict(
+                sha256=item["sha256"], source="fixture", repo=repo, revision=revision
+            )
+            config = dict(
+                references={item["path"]: ref},
+                runtime_versions={"runner": version},
+                _signed=R.applicable(snapshot, {item["format"]}),
+            )
+            model = dict(model="fixture", findings=[])
+            audit.provenance(
+                model,
+                dict(item, manifest_digest=None),
+                config,
+                SimpleNamespace(online=False),
+                {"hashes": []},
+            )
+            return audit.decide(model)
+
+        positive = check(self.item, "lab/repo", "a" * 40, "1.2.0", self.current)
+        self.assertEqual(positive["decision"], "REVIEW")
+        self.assertEqual(
+            {x["indicator_id"] for x in positive["findings"]}, set(R.V.indicators.TYPES)
+        )
+        self.assertEqual(len(positive["findings"]), 7)
+        self.assertTrue(
+            all(x["signature"]["version"] == 1 for x in positive["findings"])
+        )
+
+        high = self.activate(
+            [dict(r, confidence="HIGH") for r in self.rules],
+            2,
+            self.current["releases"][0]["manifest_sha256"],
+        )
+        strict = check(self.item, "lab/repo", "a" * 40, "1.2.0", high)
+        self.assertEqual(strict["decision"], "BLOCK")
+        self.assertEqual(
+            {x["indicator_id"] for x in strict["findings"] if x["level"] == "BLOCK"},
+            {"artifact_sha256", "template_sha256", "payload_sha256"},
+        )
+        unrelated = dict(
+            self.item,
+            sha256=sha(b"other"),
+            templates={"embedded": sha(b"different")},
+            checks=dict(
+                trailing_regions=[dict(offset=70, length=10, sha256=sha(b"unknown"))]
+            ),
+        )
+        contextual = check(unrelated, "lab/repo", "a" * 40, "1.2.0", high)
+        self.assertEqual(contextual["decision"], "REVIEW")
+        self.assertEqual(len(contextual["findings"]), 4)
+        negative = check(unrelated, "other/repo", "b" * 40, "1.2.1", high)
+        self.assertEqual(negative["findings"], [])
+        outside = check(
+            dict(self.item, format="source"), "other/repo", "b" * 40, "1.2.1", high
+        )
+        self.assertEqual(
+            {x["indicator_id"] for x in outside["findings"]},
+            {"artifact_sha256", "template_sha256"},
+        )
 
     def test_all_properties_and_original_scope(self):
         self.add(self.item)
