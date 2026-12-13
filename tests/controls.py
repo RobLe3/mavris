@@ -8,9 +8,13 @@ import isolation
 
 
 def run(sandbox, script, target, other):
-    cmd = isolation.command(target) if sandbox else [sys.executable, "-IB"]
+    cmd = (
+        isolation.command(target, script)
+        if sandbox
+        else [sys.executable, "-IB", "-c", script]
+    )
     return subprocess.run(
-        [*cmd, "-c", script, str(target), str(other)],
+        [*cmd, str(target), str(other)],
         cwd=target.parent,
         timeout=8,
         env=isolation.environment(),

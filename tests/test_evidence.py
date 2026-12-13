@@ -28,6 +28,16 @@ class HostIdentity(unittest.TestCase):
             with self.assertRaises(ValueError):
                 audit.host.target(kernel, cpu)
 
+    def test_no_foreign_lock_fallback(self):
+        for family in ("linux", "windows", "macos"):
+            with patch.object(
+                audit.host,
+                "environment",
+                return_value={"os": family, "architecture": "x86_64"},
+            ):
+                self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
+        self.assertEqual(audit.dependency_status()["state"], "matched")
+
     def test_unqualified_targets_stop_before_state_or_scanners(self):
         native = audit.host.environment()
         for change in (

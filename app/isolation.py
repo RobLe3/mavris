@@ -1,4 +1,4 @@
-"""macOS scanner launch policy and inert read/write enforcement controls."""
+"""macOS and Linux scanner launch policy and inert read/write enforcement controls."""
 
 import hashlib
 import os
@@ -7,7 +7,13 @@ import subprocess
 import sys
 import tempfile
 
-PROVIDER = Path("/usr/bin/sandbox-exec")
+LINUX = sys.platform == "linux"
+PROVIDER = (
+    Path(__file__).with_name("linux_guard.py").resolve()
+    if LINUX
+    else Path("/usr/bin/sandbox-exec")
+)
+NAME = "landlock+seccomp" if LINUX else "sandbox-exec"
 WORKER = Path(__file__).resolve().with_name("worker.py")
 RULES = (WORKER.parent if __package__ else WORKER.parents[1]) / "rules/radar.yar"
 PROFILE = r"""(version 1)
@@ -47,18 +53,42 @@ def environment():
     }
 
 
-def command(target):
+def command(target, probe=None):
     """Pass filenames as sandbox parameters, never as profile source."""
     prefix = Path(sys.prefix).resolve()
     if (
-        sys.platform != "darwin"
+        sys.platform not in ("darwin", "linux")
         or prefix == Path(sys.base_prefix).resolve()
         or not (prefix / "pyvenv.cfg").is_file()
     ):
-        raise OSError("requires macOS and an isolated Python environment")
+        raise OSError("requires a supported OS and isolated Python environment")
     p = Path(target)
     if not p.is_absolute() or p != p.resolve(strict=True) or not p.is_file():
         raise OSError("noncanonical scanner target")
+    if LINUX:
+        # Only internal, fixed probes or the installed worker. Artifacts are
+        # arguments, never interpolated into Python source.
+        setup = (
+            "import runpy,sys\n"
+            "guard=runpy.run_path(sys.argv[1])\n"
+            "guard['restrict'](*sys.argv[2:5])\n"
+            "del sys.argv[1:5]\n"
+        )
+        body = (
+            probe
+            if probe is not None
+            else ("sys.argv.pop(0)\nrunpy.run_path(sys.argv[0],run_name='__main__')")
+        )
+        return [
+            sys.executable,
+            "-IB",
+            "-c",
+            setup + body,
+            str(PROVIDER),
+            str(p),
+            str(WORKER),
+            str(RULES),
+        ]
     options = []
     for key, value in dict(
         TARGET=p,
@@ -69,7 +99,8 @@ def command(target):
         VENV=prefix,
     ).items():
         options.extend(["-D", f"{key}={value}"])
-    return [str(PROVIDER), *options, "-p", PROFILE, sys.executable, "-IB"]
+    launch = [str(PROVIDER), *options, "-p", PROFILE, sys.executable, "-IB"]
+    return launch if probe is None else [*launch, "-c", probe]
 
 
 # Fixed marker-only control. No model input or outbound connection.
@@ -103,9 +134,12 @@ print("controls-ok")
 
 def capabilities(timeout, *, inspect=True):
     info = dict(
-        provider="sandbox-exec",
-        available=PROVIDER.is_file() and os.access(PROVIDER, os.X_OK),
-        profile_sha256=hashlib.sha256(PROFILE.encode()).hexdigest(),
+        provider=NAME,
+        available=PROVIDER.is_file()
+        and os.access(PROVIDER, os.R_OK if LINUX else os.X_OK),
+        profile_sha256=hashlib.sha256(
+            PROVIDER.read_bytes() if LINUX and PROVIDER.is_file() else PROFILE.encode()
+        ).hexdigest(),
         policy=[
             "separate process",
             "restricted environment",
@@ -143,10 +177,14 @@ def capabilities(timeout, *, inspect=True):
             other.write_bytes(b"private marker")
             info["state"] = "control failed"
             for restricted in (False, True):
-                launcher = command(target) if restricted else [sys.executable, "-IB"]
+                launcher = (
+                    command(target, PROBE)
+                    if restricted
+                    else [sys.executable, "-IB", "-c", PROBE]
+                )
                 mode = "restricted" if restricted else "positive"
                 r = subprocess.run(
-                    [*launcher, "-c", PROBE, str(target), str(other), str(output), mode],
+                    [*launcher, str(target), str(other), str(output), mode],
                     env=environment(),
                     cwd=WORKER.parent,
                     timeout=10,

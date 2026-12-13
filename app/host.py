@@ -1,4 +1,4 @@
-"""Host identity and macOS services. Recognition is not authorization to scan."""
+"""Host identity and resource controls. Recognition is not authorization to scan."""
 
 import os
 from pathlib import Path
@@ -35,6 +35,13 @@ def environment():
     )
     if family == "linux":
         info["libc"] = list(platform.libc_ver())
+        if Path("/proc/self/statm").is_file():
+            info["rss_provider"] = "procfs"
+        try:
+            release = platform.freedesktop_os_release()
+            info["distribution"] = [release.get(k) for k in ("ID", "VERSION_ID")]
+        except OSError:
+            info["distribution"] = None
     return info
 
 
@@ -55,6 +62,15 @@ def lock_exclusive(stream):
 
 
 def rss_kib(process):
+    if sys.platform == "linux":
+        try:
+            pages = Path(f"/proc/{process.pid}/statm").read_text().split()
+            rss = int(pages[1]) * os.sysconf("SC_PAGE_SIZE") // 1024
+        except (OSError, ValueError, IndexError) as exc:
+            if process.poll() is not None:
+                return None
+            raise OSError("worker RSS unavailable") from exc
+        return rss if process.poll() is None else None
     sample = subprocess.run(
         ["/bin/ps", "-o", "rss=", "-p", str(process.pid)],
         timeout=3,

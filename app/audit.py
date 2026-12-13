@@ -167,7 +167,7 @@ def packing_input(payload):
 
 def worker(a, c):
     status = a["supervision"] = dict(
-        termination="not launched", provider="sandbox-exec", applied=False
+        termination="not launched", provider=isolation.NAME, applied=False
     )
     if c.get("_isolation", {}).get("state") != "ready":
         raise PermissionError("scanner isolation unavailable")
@@ -1094,17 +1094,28 @@ def inventory_class(files):
     return "UNRESOLVED"
 
 
-LOCK_SHA256 = "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664"
+RUNTIME_LOCKS = {
+    ("macos", "arm64"): (
+        "requirements.lock",
+        "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664",
+    ),
+    ("linux", "arm64"): (
+        "requirements/cp312-linux-arm64.lock",
+        "d8728fd72a514f1803140808f9647720582d2385ac8e5aff795fae4d5d9a3ac8",
+    ),
+}
 
 
 def dependency_status():
     """Check release pins, not installed file integrity or distributor trust."""
     try:
-        data = (CODE / "requirements.lock").read_bytes()
-    except OSError:
+        info = host.environment()
+        filename, expected_hash = RUNTIME_LOCKS[info["os"], info["architecture"]]
+        data = (CODE / filename).read_bytes()
+    except (OSError, KeyError, ValueError):
         return {"state": "lock unavailable"}
     digest = sha(data)
-    if digest != LOCK_SHA256:
+    if digest != expected_hash:
         return {"state": "lock changed", "sha256": digest}
     mismatches = []
     for line in data.decode().splitlines():
@@ -1536,9 +1547,10 @@ def main():
             raise RuntimeError("mandatory sandbox failed")
         subprocess.run(
             [
-                *isolation.command(WORKER),
-                "-c",
-                "import yara,gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
+                *isolation.command(
+                    WORKER,
+                    "import yara,gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
+                ),
             ],
             check=True,
             env=isolation.environment(),

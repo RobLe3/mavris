@@ -1109,6 +1109,15 @@ class TestAudit(unittest.TestCase):
             worker.assert_not_called()
 
     def test130_isolation_preflight_requires_network_and_fork_controls(self):
+        if A.isolation.LINUX:
+            with patch.object(
+                A.isolation,
+                "command",
+                return_value=[sys.executable, "-IB", "-c", A.isolation.PROBE],
+            ):
+                self.assertNotEqual(A.isolation.capabilities(10)["state"], "ready")
+            self.assertEqual(A.isolation.capabilities(10)["state"], "ready")
+            return
         for restriction in ("network*", "process-fork"):
             with self.subTest(restriction=restriction):
                 profile = A.isolation.PROFILE.replace("(deny " + restriction + ")", "")

@@ -18,6 +18,7 @@ modules = {
     "incidents",
     "indicators",
     "isolation",
+    "linux_guard",
     "targeted",
     "triage",
     "worker",
@@ -29,6 +30,8 @@ resources = {
     "config.example.toml",
     "sources.tsv",
     "requirements.lock",
+    "requirements/cp312-linux-arm64.lock",
+    "requirements/cp312-linux-arm64.tsv",
 }
 source = {f"app/{module}.py" for module in modules} | resources
 source |= {
