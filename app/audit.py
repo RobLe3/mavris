@@ -1,37 +1,18 @@
-import contextlib, argparse, datetime, fcntl, hashlib, html, http.client, json, os, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib
+import contextlib, argparse, datetime, hashlib, html, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, tomllib
 from pathlib import Path
 from importlib.metadata import version
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from discovery import discover, regular, H
+from discovery import discover, regular
+import host
+from host import limits, runtime_logs, state_dir
 import indicators, incidents, isolation
 
 CODE = Path(__file__).resolve().parents[1]
 
 
-def state_dir(code):
-    # The installer binds one state root; never switch on later changes to HOME contents.
-    marker = code / "state-kind"
-    if not marker.exists():
-        if code.parent == Path.home() / ".local/lib/mavris":
-            raise RuntimeError("missing MAVRIS installation binding")
-        return code  # isolated source/test trees
-    kind = marker.read_text().strip()
-    if kind == "legacy":
-        state = Path.home() / ".local/share/model-audit"
-        if not (state / "registry.sqlite3").is_file():
-            raise RuntimeError("existing audit registry unavailable")
-    elif kind == "macos" and sys.platform == "darwin":
-        state = Path.home() / "Library/Application Support/mavris"
-    else:
-        raise RuntimeError("unsupported MAVRIS installation binding")
-    if state.resolve() != state or Path(sys.prefix).resolve() != state / "venv":
-        raise RuntimeError("unexpected MAVRIS environment")
-    return state
-
-
 BASE = state_dir(CODE)
-APP = "1.0.0-rc15"
+APP = "1.1.0-dev1"
 WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -131,17 +112,6 @@ def identity(a):
     ]
 
 
-def limits():
-    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
-    try:
-        resource.setrlimit(
-            resource.RLIMIT_DATA, (1024**3, resource.getrlimit(resource.RLIMIT_DATA)[1])
-        )
-    except (ValueError, OSError):
-        pass
-    resource.setrlimit(resource.RLIMIT_NOFILE, (128, 128))
-
-
 def parse_result(raw):
     d = json.loads(raw)
     if (
@@ -236,16 +206,8 @@ def worker(a, c):
                         raise TimeoutError()
                     readable = sel.select(min(0.5, left))
                     if time.monotonic() >= next_sample and p.poll() is None:
-                        sample = subprocess.run(
-                            ["/bin/ps", "-o", "rss=", "-p", str(p.pid)],
-                            timeout=3,
-                            env={"PATH": "/usr/bin:/bin"},
-                            capture_output=True,
-                        )
-                        if p.poll() is None:
-                            if sample.returncode or not sample.stdout.strip().isdigit():
-                                raise OSError("worker RSS unavailable")
-                            rss = int(sample.stdout)
+                        rss = host.rss_kib(p)
+                        if rss is not None:
                             status["rss_samples"] += 1
                             status["peak_observed_kib"] = max(
                                 rss, status["peak_observed_kib"] or 0
@@ -379,25 +341,6 @@ def upstream_templates(ref):
     if not templates:
         raise ValueError("no upstream templates")
     return sorted(sha(x.encode()) for x in templates.values())
-
-
-def runtime_logs():
-    # Only ordinary top-level inference log files. Never read conversation stores.
-    roots = [
-        H / ".ollama/logs",
-        H / ".lmstudio/server-logs",
-        H / "Library/Logs/LM Studio",
-        H / ".local/share/opencode/log",
-    ]
-    for root in roots:
-        try:
-            if root.resolve() != root:
-                continue
-            for path in sorted(root.glob("*.log"), reverse=True)[:5]:
-                if not path.is_symlink():
-                    yield str(path)
-        except OSError:
-            continue
 
 
 def investigate(a, files, codes, extra=()):
@@ -1140,7 +1083,7 @@ def run(base, args, c, versions, rules, db):
         rules=rules,
         policy=sha((base / "config.toml").read_bytes()),
         yara_sha256=sha((CODE / "rules/radar.yar").read_bytes()),
-        environment=dict(python=sys.version.split()[0], platform=sys.platform),
+        environment=host.environment(),
         investigation=args.investigate,
         code=sha(b"".join(x.read_bytes() for x in sorted((CODE / "app").glob("*.py")))),
     )
@@ -1387,8 +1330,19 @@ def run(base, args, c, versions, rules, db):
 def main():
     os.umask(0o077)
     args = cli()
+    try:
+        info = host.environment()
+    except ValueError as exc:
+        say("Unsupported host:", exc)
+        return 40
+    reason = host.unsupported(info)
+    if args.doctor or reason:
+        say("Host", info)
+    if reason:
+        say("Unsupported host:", reason)
+        return 40
     lock = open(BASE / "audit.lock", "a")
-    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    host.lock_exclusive(lock)
     db = dbopen(BASE)
     if args.history:
         for row in db.execute(

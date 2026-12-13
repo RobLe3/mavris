@@ -10,6 +10,34 @@ import audit
 from evidence_check import Discrepancy, reconcile
 
 
+class HostIdentity(unittest.TestCase):
+    def test_normalize_without_claiming_support(self):
+        for kernel, family in (("darwin", "macos"), ("linux", "linux"), ("win32", "windows")):
+            for cpu, arch in (("AARCH64", "arm64"), ("arm64", "arm64"),
+                              ("AMD64", "x86_64"), ("x86_64", "x86_64")):
+                self.assertEqual(audit.host.target(kernel, cpu), (family, arch))
+        for kernel, cpu in (("other", "arm64"), ("linux", "unknown")):
+            with self.assertRaises(ValueError):
+                audit.host.target(kernel, cpu)
+
+    def test_unqualified_targets_stop_before_state_or_scanners(self):
+        native = audit.host.environment()
+        for change in (dict(os="linux"), dict(os="windows"), dict(architecture="x86_64"),
+                       dict(python="3.11.9"), dict(nofollow=False), dict(rss_provider=None)):
+            with (
+                self.subTest(change=change),
+                patch.object(audit.host, "environment", return_value={**native, **change}),
+                patch.object(sys, "argv", ["mavris", "--doctor"]),
+                patch.object(audit, "dbopen") as db,
+                patch.object(audit.isolation, "capabilities") as probe,
+                contextlib.redirect_stdout(io.StringIO()) as output,
+            ):
+                self.assertEqual(audit.main(), 40)
+                self.assertIn("Unsupported host", output.getvalue())
+                db.assert_not_called()
+                probe.assert_not_called()
+
+
 class InstallationBinding(unittest.TestCase):
     def test_existing_registry_is_required(self):
         with tempfile.TemporaryDirectory() as d:

@@ -414,6 +414,17 @@ class TestAudit(unittest.TestCase):
         self.assertIn("[new] LMSCA-PRV-001", output)
         self.assertIn("fingerprint bytes", output)
 
+    def test137_host_change_invalidates_cached_approval(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        self.scan()
+        self.assertEqual(self.s["unchanged"], 1)
+        env = dict(A.host.environment(), os_version="synthetic-update")
+        with patch.object(A.host, "environment", return_value=env):
+            self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+        self.assertTrue(self.m["changes"]["policy_changed"])
+
     def test41_mixed_bits(self):
         a = dict(
             path="mixed.safetensors",
