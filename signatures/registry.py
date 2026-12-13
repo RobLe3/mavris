@@ -33,6 +33,10 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def veto_key(rule):
+    return "RULE_REVOKED:" + rule["type"] + ":" + sha(rule["value"].encode("ascii"))
+
+
 class PackRegistry:
     def __init__(self, db, app_version, clock=lambda: dt.datetime.now(dt.timezone.utc)):
         self.db = db
@@ -212,7 +216,7 @@ class PackRegistry:
                             (*scope, version),
                         ).fetchone()[0]
                     )["indicators"]
-                impact = changes(old, new)
+                impact = changes(self._effective(scope, old), new)
                 impact["prior_unverified"] = uncertain
                 if active and state == "ACTIVE":
                     self._change(
@@ -253,6 +257,39 @@ class PackRegistry:
         require(release["version"] == version, "stored version mismatch")
         return release, raw[3], json.loads(raw[2])
 
+    def _effective(self, scope, rules):
+        # The local veto follows an exact predicate, even if a later signed
+        # release changes the ID, confidence or format. Never cross publishers.
+        pending = {veto_key(rule) for rule in rules}
+        events = self.db.execute(
+            """SELECT event FROM pack_events
+            WHERE publisher=? AND pack=? AND event GLOB 'RULE_REVOKED:*'""",
+            scope,
+        )
+        for (key,) in events:
+            pending.discard(key)
+        return [r for r in rules if veto_key(r) in pending]
+
+    def revoke_indicator(self, publisher, pack, version, digest, rule_id, note):
+        """Withdraw a predicate in the active release without editing signed bytes."""
+        scope = publisher, pack
+        with self.transaction():
+            _, state, content = self.checked(scope, version, digest)
+            require(state == "ACTIVE", "expected active release")
+            old = self._effective(scope, content["indicators"])
+            target = next((r for r in old if r["id"] == rule_id), None)
+            require(target is not None, "unknown or withdrawn indicator")
+            event = self.event(scope, version, digest, veto_key(target), note)
+            new = self._effective(scope, old)
+            impact = changes(old, new)
+            require(rule_id in impact["removed"], "withdrawal failed")
+            impact["prior_unverified"] = False
+            self.db.execute(
+                "INSERT INTO pack_impacts VALUES(?,?,?)",
+                (event, digest, json.dumps(impact, sort_keys=True)),
+            )
+            return impact
+
     def transition(self, publisher, pack, version, digest, state, note):
         """Local review decisions bind to exact manifest bytes, never just a version."""
         scope = publisher, pack
@@ -267,7 +304,12 @@ class PackRegistry:
                     "unknown or withdrawn release",
                 )
             else:
-                _, old, _ = self.checked(scope, version, digest)
+                _, old, content = self.checked(scope, version, digest)
+                rules = content["indicators"]
+                require(
+                    self._effective(scope, rules) == rules,
+                    "release contains withdrawn indicator",
+                )
                 require(
                     {
                         "PENDING_REVIEW": "VALIDATED",
@@ -303,7 +345,8 @@ class PackRegistry:
         require(sha(manifest) == digest, "historical digest mismatch")
         events = self.db.execute(
             """SELECT seq,stamp,event,note,digest FROM pack_events
-            WHERE publisher=? AND pack=? AND version=? ORDER BY seq LIMIT 8""",
+            WHERE publisher=? AND pack=? AND version=? AND event NOT GLOB 'RULE_REVOKED:*'
+            ORDER BY seq LIMIT 8""",
             (*scope, version),
         ).fetchall()
         require(
@@ -349,12 +392,37 @@ class PackRegistry:
             previous=self.prior(scope, version),
         )
         require(result["version"] == version, "historical version mismatch")
+        rules = json.loads(content)["indicators"]
+        grouped = {}
+        for rule in rules:
+            grouped.setdefault(veto_key(rule), []).append(rule["id"])
+        withdrawals = []
+        end = next(
+            (e[0] for e in events if e[2] in ("RETIRED", "EXPIRED", "REVOKED")), None
+        )
+        start = next((e[0] for e in events if e[2] == "ACTIVE"), None)
+        for i, t, key, n, d in self.db.execute(
+            """SELECT seq,stamp,event,note,digest FROM pack_events
+            WHERE publisher=? AND pack=? AND version=? AND event GLOB 'RULE_REVOKED:*'
+            ORDER BY seq""",
+            (*scope, version),
+        ):
+            require(
+                start
+                and start < i
+                and (not end or i < end)
+                and d == digest
+                and key in grouped,
+                "invalid withdrawal evidence",
+            )
+            withdrawals.append(dict(seq=i, stamp=t, removed=grouped.pop(key), note=n))
         return dict(
+            withdrawals=withdrawals,
             scope="HISTORICAL_ONLY",
             app_version=app,
             at_intake=result,
             last_recorded_state=state,
-            rules=json.loads(content)["indicators"],
+            rules=rules,
             events=[dict(seq=i, stamp=t, state=s, note=n) for i, t, s, n, _ in events],
         )
 
@@ -377,6 +445,21 @@ class PackRegistry:
                         )
                     else:
                         release, _, content = self.checked(scope, version, digest)
+                        original = content["indicators"]
+                        effective = self._effective(scope, original)
+                        if len(effective) != len(original):
+                            result["gaps"].append(
+                                dict(
+                                    publisher=publisher,
+                                    pack=pack,
+                                    reason="local indicator withdrawal",
+                                    removed=changes(original, effective)["removed"],
+                                )
+                            )
+                        if not effective:
+                            continue
+                        content["indicators"] = effective
+                        release["effective_indicators"] = len(effective)
                         result["releases"].append(
                             dict(release, status="ACTIVE", supplement=content)
                         )

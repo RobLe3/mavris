@@ -96,6 +96,102 @@ class RegistryTests(unittest.TestCase):
         )
         self.assertIsNone(R.V.indicators.current(self.db))
 
+    def test_scoped_withdrawal_and_signed_correction(self):
+        other = ("other", "test")
+        self.store.pin(*other, self.b.key)
+        self.advance(self.b.pack(publisher=other[0]), other)
+        sibling = dict(self.a.rule, id="same", format="gguf")
+        keep = dict(self.a.rule, id="keep", value=sha(b"independent"))
+
+        def pack(v, previous, rules):
+            return self.a.pack(
+                version=v,
+                previous=previous,
+                data=json.dumps(dict(version=v, indicators=rules)).encode(),
+            )
+
+        first = pack(1, None, [self.a.rule, sibling, keep])
+        digest = sha(first["manifest.json"])
+        self.advance(first)
+        self.assertEqual(len(self.hits()), 3)
+        renamed = pack(
+            2, digest, [dict(self.a.rule, id="renamed", confidence="HIGH"), keep]
+        )
+        self.advance(renamed, activate=False)
+        with self.assertRaises(Error):
+            self.store.revoke_indicator(*scope, 1, self.one, "fixture", "wrong bytes")
+        impact = self.store.revoke_indicator(
+            *scope, 1, digest, "fixture", "owner withdrawal"
+        )
+        self.assertEqual(impact["removed"], ["fixture", "same"])
+        self.assertEqual(self.impact(), impact)
+        self.open()
+        self.assertEqual(self.hits(), [("other", 1, "fixture", "REVIEW")])
+        snap = self.store.snapshot()
+        self.assertEqual(snap["gaps"][0]["removed"], ["fixture", "same"])
+        self.assertEqual(snap["releases"][0]["effective_indicators"], 1)
+        hits = list(
+            R.observations(snap, {"sha256": keep["value"], "format": "gguf"}, {}, {})
+        )
+        self.assertEqual([x["rule"] for x in hits], ["keep"])
+        history = self.store.history_report(*scope, 1)
+        self.assertEqual(history["withdrawals"][0]["removed"], impact["removed"])
+        self.assertEqual(history["rules"], [self.a.rule, sibling, keep])
+        with self.assertRaises(Error):
+            self.store.revoke_indicator(*scope, 1, digest, "same", "duplicate")
+        previous = sha(renamed["manifest.json"])
+        with self.assertRaises(Error):
+            self.store.transition(
+                *scope, 2, previous, "ACTIVE", "approved before withdrawal"
+            )
+        corrected = pack(
+            3, previous, [dict(self.a.rule, value=sha(b"corrected")), keep]
+        )
+        self.advance(corrected)
+        self.open()
+        self.assertFalse(self.store.snapshot()["gaps"])
+        self.assertEqual(self.impact()["added"], ["fixture"])
+        self.assertEqual(self.impact()["removed"], [])
+        self.assertEqual(
+            self.store.history_report(*scope, 1)["withdrawals"], history["withdrawals"]
+        )
+        self.assertEqual(
+            [
+                h["rule"]
+                for h in R.observations(
+                    self.store.snapshot(),
+                    {"sha256": sha(b"corrected"), "format": "gguf"},
+                    {},
+                    {},
+                )
+            ],
+            ["fixture"],
+        )
+        with self.assertRaises(Error):
+            self.store.stage(*scope, first)
+
+    def test_withdrawal_atomicity_and_rotation(self):
+        self.advance(self.first)
+        self.db.execute("""CREATE TEMP TRIGGER fail_removal BEFORE INSERT ON pack_impacts
+                        BEGIN SELECT RAISE(ABORT,'inert failure'); END""")
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.store.revoke_indicator(*scope, 1, self.one, "fixture", "test abort")
+        self.open()
+        self.assertEqual(len(self.hits()), 1)
+        self.assertFalse(self.store.history_report(*scope, 1)["withdrawals"])
+        self.store.revoke_indicator(*scope, 1, self.one, "fixture", "withdraw")
+        self.assertFalse(self.store.snapshot()["releases"])
+        self.assertTrue(self.store.snapshot()["gaps"])
+        self.store.pin(*scope, self.b.key, expected_old=sha(self.a.key))
+        self.open()
+        second = self.b.pack(version=2, previous=self.one)
+        self.store.stage(*scope, second)
+        with self.assertRaises(Error):
+            self.store.transition(
+                *scope, 2, sha(second["manifest.json"]), "VALIDATED", "replay"
+            )
+        self.assertFalse(self.hits())
+
     def test_no_automatic_activation(self):
         self.store.stage(*scope, self.first)
         self.assertEqual(self.hits(), [])
