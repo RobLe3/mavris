@@ -33,6 +33,6 @@ test32_mlx (__main__.TestAudit.test32_mlx) ... ok
 test33_nan (__main__.TestAudit.test33_nan) ... ok
 
 ----------------------------------------------------------------------
-Ran 33 tests in 22.489s
+Ran 33 tests in 20.687s
 
 OK

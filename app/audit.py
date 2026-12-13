@@ -420,6 +420,8 @@ def package(m):
     names = {Path(a["path"]).name for a in files}
     seen = {}
     templates = []
+    layout = {}
+    validated = set()
     metadata = {}
     for a in files:
         name = Path(a["path"]).name
@@ -432,6 +434,9 @@ def package(m):
             for i in range(1, int(match[2]) + 1)
         ):
             gap(m, a, "missing shard")
+        if "tensors" in a:
+            validated.add(name)
+        layout.update(a.get("tensors", {}))
         for t in a.get("tensors", {}):
             if t in seen:
                 record(m, a, "STR-004", "duplicate tensor across shards", t, "BLOCK")
@@ -442,6 +447,9 @@ def package(m):
                 if n not in names:
                     gap(m, a, "missing indexed shard")
                     break
+                if n not in validated:
+                    gap(m, a, "indexed shard could not be validated")
+                    break
                 if seen.get(t) != n:
                     record(m, a, "STR-005", "tensor/index mismatch", t, "BLOCK")
                     break
@@ -451,7 +459,51 @@ def package(m):
         a.pop("index", None)
     if len(templates) > 1:
         gap(m, files[0], "template override precedence unresolved")
+    if "split.count" in metadata:
+        parts = [x["metadata"] for x in files if "split.no" in x.get("metadata", {})]
+        count = int(metadata["split.count"])
+        if count > 1 and (
+            len(parts) != count
+            or sorted(int(x["split.no"]) for x in parts) != list(range(count))
+        ):
+            gap(m, files[0], "missing or inconsistent GGUF split metadata")
     if "quantization" in metadata:
+        q = metadata["quantization"]
+        bits, group = q.get("bits"), q.get("group_size")
+        checked = 0
+        if (
+            bits in (2, 4, 8)
+            and type(group) == int
+            and group > 0
+            and q.get("mode", "affine") == "affine"
+        ):
+            for key, (_, shape) in layout.items():
+                if not key.endswith(".scales"):
+                    continue
+                prefix = key[:-7]
+                dtype, packed = layout.get(prefix + ".weight", (None, None))
+                if dtype != "U32" or not shape or not packed:
+                    continue
+                checked += 1
+                if (
+                    packed[:-1] != shape[:-1]
+                    or packed[-1] * 32 != shape[-1] * group * bits
+                ):
+                    record(
+                        m,
+                        files[0],
+                        "WGT-005",
+                        "packed affine weight and scale shapes disagree",
+                        key,
+                    )
+                if (
+                    prefix + ".biases" in layout
+                    and layout[prefix + ".biases"][1] != shape
+                ):
+                    record(
+                        m, files[0], "WGT-006", "affine biases and scales disagree", key
+                    )
+        metadata["affine_pairs_checked"] = checked
         gap(m, files[0], "architecture-specific packed layout not verified")
     m["metadata"] = metadata
 

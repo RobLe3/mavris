@@ -1,4 +1,4 @@
-import json, os, stat, subprocess, re
+import json, os, stat, subprocess, re, time
 from pathlib import Path
 
 H = Path.home()
@@ -99,14 +99,15 @@ def runtime():
             roots.append(Path(os.environ[k]).expanduser())
     for p in (
         H / ".lmstudio/settings.json",
+        H / ".lmstudio/.internal/model-index-cache.json",
         H / ".lmstudio/.internal/settings.json",
         H / ".config/opencode/opencode.json",
         H / ".config/opencode/opencode.jsonc",
     ):
-        if p.is_file():
+        if p.is_file() and not p.is_symlink():
             yield p, False
             for x in re.findall(
-                rb'"(?:models?Directory|models?Dir|modelPath|models?Folder|model_path|modelsPath)"\s*:\s*"(/[^"\n]+)"',
+                rb'"(?:downloadsFolder|rootAbsolutePath|models?Directory|models?Dir|modelPath|models?Folder|model_path|modelsPath)"\s*:\s*"(/[^"\n]+)"',
                 small(p),
                 re.I,
             ):
@@ -391,6 +392,8 @@ def discover(args, config, base):
                     fmt = "unknown"
                 add(key, p, q, fmt)
 
+    scanned = 0
+    last = time.monotonic()
     for root in dict.fromkeys(roots):
         try:
             if (
@@ -431,6 +434,13 @@ def discover(args, config, base):
             for name, dirs, names in os.walk(
                 root, onerror=lambda e: errors.append(str(e.filename) + " inaccessible")
             ):
+                scanned += 1
+                if time.monotonic() - last > 15:
+                    print(
+                        f"Discovery: {scanned} directories, {len(groups)} candidate packages",
+                        flush=True,
+                    )
+                    last = time.monotonic()
                 d = Path(name)
                 if d in visited:
                     dirs.clear()
@@ -443,6 +453,13 @@ def discover(args, config, base):
                         st = p.lstat()
                         skip = (
                             n in SKIP
+                            or p
+                            in (
+                                H / ".lmstudio/.internal/prompt-cache",
+                                H / ".cache/uv",
+                                H / ".astropy/cache",
+                                H / ".cache/pip",
+                            )
                             or p == base
                             or stat.S_ISLNK(st.st_mode)
                             or st.st_dev != dev
@@ -456,6 +473,13 @@ def discover(args, config, base):
                 directory(d, names)
         except Exception as e:
             errors.append(str(root) + " " + type(e).__name__)
+    for row in inventory:
+        rel = row.get("path", "")
+        if not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
+            continue
+        row["matched"] = any(k.endswith("/" + rel) for k in groups)
+        if not row["matched"]:
+            errors.append("LM Studio entry not resolved: " + rel)
     used = {x["physical"] for g in groups.values() for x in g.values()}
     for p in pending:
         if (
@@ -473,6 +497,7 @@ def discover(args, config, base):
                 errors.append(str(p))
     return {k: list(v.values()) for k, v in groups.items()}, dict(
         roots=list(map(str, roots)),
+        directories=scanned,
         excluded=notes,
         errors=errors,
         lms=inventory,
