@@ -449,7 +449,205 @@ def contents(release):
     return records
 
 
-def remove(lib, current, commands, state):
+def registry_binding(state):
+    info = (state / "registry.sqlite3").lstat()
+    return f"{info.st_dev}:{info.st_ino}"
+
+
+def private_file(path):
+    import stat
+
+    info = path.lstat()
+    require(
+        stat.S_ISREG(info.st_mode)
+        and info.st_uid == os.getuid()
+        and info.st_nlink == 1
+        and not info.st_mode & 0o077,
+        "Unsafe state file; retaining data",
+    )
+    return (info.st_dev, info.st_ino, info.st_size, info.st_ctime_ns)
+
+
+def removal_plan(state, release, mode):
+    import sqlite3
+
+    try:
+        return inspect_state(state, release, mode)
+    except sqlite3.Error as exc:
+        raise RuntimeError("Cannot verify state database; retaining data") from exc
+
+
+def inspect_state(state, release, mode):
+    """Authorize only known local state, never paths from configuration or reports."""
+    import sqlite3
+    import tomllib
+
+    require(
+        state.is_relative_to(Path.home())
+        and state != Path.home()
+        and not state.is_mount(),
+        "State removal requires a non-mounted user state directory inside HOME",
+    )
+    safe_dir(state)
+    require(not state.stat().st_mode & 0o077, "State must be private")
+    registry = state / "registry.sqlite3"
+    private_file(registry)
+    binding = release / ".mavris-registry"
+    require(
+        binding.is_file()
+        and not binding.is_symlink()
+        and binding.stat().st_size < 128
+        and binding.read_text() == registry_binding(state),
+        "No matching managed registry identity; retaining data",
+    )
+    config = state / "config.toml"
+    files = {config: private_file(config)}
+    require(config.stat().st_size <= 4 << 20, "Oversized configuration")
+    settings = tomllib.loads(config.read_text())
+    require({"timeout", "header_mib"} <= settings.keys(), "Unknown configuration")
+    if mode == "reset":
+        defaults = release / "lib/python3.12/site-packages/mavris/config.example.toml"
+        require(
+            defaults.resolve() == defaults
+            and defaults.is_file()
+            and defaults.stat().st_size < 65536,
+            "Invalid default configuration",
+        )
+        raw = defaults.read_bytes()
+        require(
+            hashlib.sha256(raw).hexdigest()
+            == "1684cac9bc7cd9c8be15fc793906919b842546ea354caeb22d93f71fbfe5e862",
+            "Changed default configuration",
+        )
+        return files, raw
+    require(mode == "purge", "Unknown removal mode")
+    require(
+        {p.name for p in state.iterdir()}
+        == {
+            "config.toml",
+            "registry.sqlite3",
+            "audit.lock",
+            "reports",
+            "rules",
+            "logs",
+        },
+        "Unexpected or missing state entries; retaining data",
+    )
+    for folder in (state / "rules", state / "logs", state / "reports"):
+        safe_dir(folder)
+        require(
+            not folder.is_mount() and not folder.stat().st_mode & 0o077,
+            "Unsafe state directory",
+        )
+    lockfile = state / "audit.lock"
+    files[lockfile] = private_file(lockfile)
+    require(
+        lockfile.stat().st_size == 0 and not any((state / "logs").iterdir()),
+        "Unknown lock or log contents",
+    )
+    for rule in (state / "rules").iterdir():
+        require(rule.name == "active.json", "Unrecognized rule file")
+        files[rule] = private_file(rule)
+        require(
+            rule.stat().st_size < 4 << 20
+            and digest(rule)
+            == "d507eac6ba8e5c595a923864670704a7625d1dc9b9cd9bf3c926b58f876af736",
+            "Changed rule file",
+        )
+    files[registry] = private_file(registry)
+    with contextlib.closing(
+        sqlite3.connect(registry.as_uri() + "?mode=ro&immutable=1", uri=True)
+    ) as db:
+        db.execute("PRAGMA trusted_schema=OFF")
+        tables = {
+            row[0]
+            for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")
+        }
+        require(
+            tables == {"runs", "audits", "indicator_updates"}
+            and db.execute("PRAGMA quick_check(1)").fetchone() == ("ok",),
+            "Unknown or invalid registry",
+        )
+        for path in (state / "reports").iterdir():
+            match = re.fullmatch(r"([1-9][0-9]{0,17})\.(json|html)", path.name)
+            require(match, "Unrecognized report; retaining data")
+            files[path] = private_file(path)
+            run = int(match[1])
+            row = db.execute(
+                "SELECT started, mode FROM runs WHERE id=?", (run,)
+            ).fetchone()
+            require(row, "Report not bound to registry")
+            with path.open("rb") as stream:
+                prefix = stream.read(1024)
+            if match[2] == "json":
+                expected = (
+                    json.dumps(dict(run=run, started=row[0], mode=row[1]), indent=2)[
+                        :-2
+                    ]
+                    + ","
+                )
+                require(
+                    prefix.startswith(expected.encode()), "Unrecognized JSON report"
+                )
+            else:
+                require(
+                    prefix.startswith(
+                        b"<meta charset=utf-8><meta http-equiv=Content-Security-Policy"
+                    )
+                    and b"<title>MAVRIS</title>" in prefix
+                    and b"<h1>MAVRIS</h1>" in prefix,
+                    "Unrecognized HTML report",
+                )
+    return files, None
+
+
+def confirm_removal(state, release, mode):
+    plan = removal_plan(state, release, mode)
+    phrase = "DELETE MAVRIS HISTORY" if mode == "purge" else "RESET MAVRIS CONFIG"
+    print("State:", ascii(str(state)), flush=True)
+    require(
+        input(f"Irreversible. Type {phrase} to confirm: ") == phrase,
+        "Cancelled; data retained",
+    )
+    require(plan == removal_plan(state, release, mode), "State changed; cancelled")
+    return plan
+
+
+def clear_state(state, files, defaults):
+    for path, identity in files.items():
+        require(private_file(path) == identity, "State changed; stopping removal")
+    if defaults is not None:
+        with tempfile.TemporaryDirectory(dir=state) as d:
+            config = Path(d) / "config.toml"
+            config.write_bytes(defaults)
+            os.replace(config, state / "config.toml")
+        print(
+            "Personal configuration reset to defaults. Registry and reports retained."
+        )
+        return
+    # No recursive removal. Keep the lock held until all data files are gone.
+    for path in sorted(
+        files, key=lambda p: p.name in ("registry.sqlite3", "audit.lock")
+    ):
+        if path.name != "audit.lock":
+            require(
+                private_file(path) == files[path], "State changed; stopping removal"
+            )
+            path.unlink()
+    for name in ("reports", "rules", "logs"):
+        (state / name).rmdir()
+    require(
+        private_file(state / "audit.lock") == files[state / "audit.lock"],
+        "Lock changed",
+    )
+    (state / "audit.lock").unlink()
+    state.rmdir()
+    print("Managed configuration, registry, reports and active rules removed.")
+
+
+def remove(lib, current, commands, state, mode="keep"):
+    if mode != "keep":
+        private_file(state / "audit.lock")
     with lock(state / "audit.lock"):
         owned = []
         directories = []
@@ -485,6 +683,8 @@ def remove(lib, current, commands, state):
                 if entries[rel] == record:
                     owned.append(path)
             owned.append(manifest)
+        if mode != "keep":
+            removal = confirm_removal(state, current.resolve(strict=True), mode)
         for path, dest in commands.items():
             if path.is_symlink() and path.readlink() == dest:
                 path.unlink()
@@ -496,6 +696,10 @@ def remove(lib, current, commands, state):
                 path.rmdir()
             if path.parent == lib and path.exists():
                 print("Modified or additional files retained in", path.name)
+        if mode != "keep":
+            clear_state(state, *removal)
+            print("Application removed.")
+            return
     print("Application removed. Configuration, registry and reports retained.")
 
 
@@ -503,7 +707,15 @@ def install(args):
     preflight(args.uninstall)
     home, lib, current, commands, state = plan(args)
     if args.uninstall:
-        print("Uninstall application only; keep all user data.")
+        print(
+            {
+                "keep": "Uninstall application only; keep all user data.",
+                "reset": "Uninstall and remove personal settings including trust references. Keep audit history.",
+                "purge": "Uninstall and permanently remove settings, trusted references, reports, registry, rules and incident history for this user.",
+            }[args.removal]
+        )
+        if args.dry_run and args.removal != "keep":
+            removal_plan(state, current.resolve(strict=True), args.removal)
         if not args.dry_run:
             require(
                 args.yes
@@ -513,7 +725,7 @@ def install(args):
             )
             with lock(lib / "setup.lock"):
                 plan(args)
-                remove(lib, current, commands, state)
+                remove(lib, current, commands, state, args.removal)
         return
     print(
         "Mode:",
@@ -567,6 +779,7 @@ def install(args):
                 (state / "registry.sqlite3").is_file(), "Registry verification failed"
             )
             (release / ".mavris-state").write_text(str(state))
+            (release / ".mavris-registry").write_text(registry_binding(state))
             (release / ".mavris-files.json").write_text(
                 json.dumps(contents(release), sort_keys=True)
             )
@@ -700,9 +913,33 @@ def main():
     group.add_argument(
         "--uninstall",
         action="store_true",
-        help="Remove managed files only; always keep user data",
+        help="Remove managed application files; preserve data by default",
+    )
+    removal = parser.add_mutually_exclusive_group()
+    removal.add_argument(
+        "--keep-data",
+        dest="removal",
+        action="store_const",
+        const="keep",
+        help="Keep configuration and history (default uninstall)",
+    )
+    removal.add_argument(
+        "--reset-config",
+        dest="removal",
+        action="store_const",
+        const="reset",
+        help="Reset personal settings on uninstall; typed confirmation required",
+    )
+    removal.add_argument(
+        "--purge-data",
+        dest="removal",
+        action="store_const",
+        const="purge",
+        help="Remove all managed audit data on uninstall; typed confirmation required",
     )
     args = parser.parse_args()
+    require(args.removal is None or args.uninstall, "Data options require --uninstall")
+    args.removal = args.removal or "keep"
     if Path(__file__).name == "offline_setup.py":
         offline_profile(args)
     install(args)
@@ -716,6 +953,7 @@ if __name__ == "__main__":
         OSError,
         ValueError,
         ImportError,
+        OverflowError,
         subprocess.SubprocessError,
         EOFError,
         http.client.HTTPException,

@@ -68,7 +68,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def exercise(archive, expected, root):
+def exercise(archive, expected, root, removal):
     assert digest(archive) == expected
     home = root / "Private Ω"
     home.mkdir(mode=0o700)
@@ -118,12 +118,12 @@ def exercise(archive, expected, root):
         MAVRIS_PYTHON=sys.executable,
     )
 
-    def run(cmd, code=0):
+    def run(cmd, code=0, answer=b""):
         proc = subprocess.run(
             cmd,
             cwd=home,
             env=env,
-            stdin=subprocess.DEVNULL,
+            input=answer,
             capture_output=True,
             timeout=420,
         )
@@ -156,6 +156,66 @@ def exercise(archive, expected, root):
     fixture.write_bytes(b"GGUF")
     run(["mavris", "--quick", "--model", fixture], 30)
     assert b"quick" in run(["mavris", "--history"])
+    if removal:
+        import fcntl
+
+        (registry,) = home.rglob("registry.sqlite3")
+        state = registry.parent
+        config = state / "config.toml"
+        pristine = config.read_bytes()
+        config.write_bytes(pristine + b"\n# personal settings\n")
+        report = state / "reports/1.json"
+        saved = report.read_bytes()
+        before = run(["mavris", "--history"])
+        reset = [script, "--yes", "--uninstall", "--reset-config"]
+        purge = [script, "--yes", "--uninstall", "--purge-data"]
+        run([script, "--purge-data", "--yes"], 40)
+        run([*reset, "--dry-run"])
+        run(reset, 40, answer=b"yes\n")
+        assert config.read_bytes() != pristine
+        run(reset, answer=b"RESET MAVRIS CONFIG\n")
+        assert config.read_bytes() == pristine and report.read_bytes() == saved
+        assert registry.is_file() and not os.path.lexists(home / ".local/bin/mavris")
+        run([script, "--yes"])
+        assert run(["mavris", "--history"]) == before
+        run(["mavris", "--update-rules"])
+        run([*purge, "--dry-run"])
+        with (state / "audit.lock").open() as stream:
+            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            assert b"active" in run(purge, 40, answer=b"DELETE MAVRIS HISTORY\n")
+        run(purge, 40)
+        run(purge, 40, answer=b"yes\n")
+        # A stray model, fake report, link or registry substitution must stop removal.
+        extra = state / "reports/unmanaged.gguf"
+        extra.write_bytes(b"GGUF")
+        run([*purge, "--dry-run"], 40)
+        assert extra.read_bytes() == b"GGUF"
+        extra.unlink()
+        report.write_bytes(b"GGUF")
+        run([*purge, "--dry-run"], 40)
+        report.unlink()
+        report.symlink_to(fixture)
+        run([*purge, "--dry-run"], 40)
+        report.unlink()
+        os.link(fixture, report)
+        run([*purge, "--dry-run"], 40)
+        report.unlink()
+        report.write_bytes(saved)
+        temp = home / "db-temp"
+        registry.rename(temp)
+        registry.write_bytes(temp.read_bytes())
+        assert b"identity" in run([*purge, "--dry-run"], 40)
+        temp.replace(registry)
+        assert run(["mavris", "--history"]) == before
+        assert report.read_bytes() == saved
+        run(purge, answer=b"DELETE MAVRIS HISTORY\n")
+        assert not state.exists() and fixture.read_bytes() == b"GGUF"
+        for name in ("mavris", "model-audit"):
+            assert not os.path.lexists(home / ".local/bin" / name)
+        print(
+            "Reset, history retention on reinstall, refusal controls and explicit purge passed"
+        )
+        return
     run([script, "--yes", "--uninstall"])
     assert fixture.read_bytes() == b"GGUF" and not os.path.lexists(
         home / ".local/bin/mavris"
@@ -175,8 +235,18 @@ if __name__ == "__main__":
     parser.add_argument("archive", type=Path)
     parser.add_argument("sha256")
     parser.add_argument("--linux-egress-control", action="store_true")
+    parser.add_argument(
+        "--test-removal",
+        action="store_true",
+        help="Exercise confirmed deletion inside the disposable test HOME only",
+    )
     args = parser.parse_args()
     if args.linux_egress_control:
         linux_egress_control()
     with tempfile.TemporaryDirectory() as tmp:
-        exercise(args.archive.resolve(strict=True), args.sha256, Path(tmp).resolve())
+        exercise(
+            args.archive.resolve(strict=True),
+            args.sha256,
+            Path(tmp).resolve(),
+            args.test_removal,
+        )
