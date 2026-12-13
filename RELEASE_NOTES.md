@@ -1,11 +1,14 @@
-# MAVRIS 1.1.0.dev13 · private engineering build
+# MAVRIS 1.1.0.dev14 · private engineering build
 
 **Unsigned. Not a stable release. Do not redistribute.** Application
-source: [46fdfc4](https://github.com/RobLe3/mavris/commit/46fdfc4).
+source: [9aeda25](https://github.com/RobLe3/mavris/commit/9aeda25).
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
 
-Discovery now ignores commented JSONC paths and reports invalid settings
+The [Windows path filter](docs/platform-support.md#windows-discovery-preflight)
+is development code only. No Windows scanner or installer is enabled.
+
+Since dev13, discovery ignores commented JSONC paths and reports invalid settings
 instead of extracting paths from partial files. LM Studio inventory matching
 uses the same index snapshot as discovery. See [the controls](docs/platform-support.md#discovery-snapshots).
 
@@ -44,7 +47,7 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Offline setup passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#dev13-discovery-build).
+and [archive checksums](docs/licensing.md#dev14-path-filter-build).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

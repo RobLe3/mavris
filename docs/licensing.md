@@ -748,3 +748,17 @@ publisher signatures or redistribution permission.
     macOS ARM64 archive   cb0c165567058a365f31ece5bdac432481e0e0590b6b0c6e4e70451fc328c63c
     Linux ARM64 archive   820e6248a1852bf9181b41e97a310ef90f961d65fd2cd8af2ec474178067f75d
     SHA256SUMS            a7c19df6a7a4e3ec9403b99c6b51320a13af9a7e60cd622f391c6c24c4c0ccb0
+
+## dev14 path filter build
+
+Private unsigned build 9aeda25. Wheel and sdist allowlists matched.
+All six CycloneDX XML files validated and 201 release manifest entries
+matched. No Windows installer was built. These local digests are not
+signatures or permission to redistribute.
+
+    wheel                 a7c246a28b809ca065a280ac0b8821b85897f55a5f9ae066eb32dd8602784197
+    sdist                 d0bd4992a93c0f89df30446113729b670e94c28280c50bd2b97469fa07f8ba00
+    scripts/setup.py      bb3b923bbd5299e2c8332cefe1126d0997b7bd35ab309cd91d0d8d137d0f580a
+    macOS ARM64 archive   7c55f0ae9220cb9c25595f895b7690f59f84737889301dc091db6e72039c9e48
+    Linux ARM64 archive   df676909501cfb2b3cccc28cab544f284fa2679b8b2cd3865127791e722a5b6f
+    SHA256SUMS            93540c23738bf84d756cd8eec2356061102ce6dddbe1f67350a0146a6f9b55c9

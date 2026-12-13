@@ -744,3 +744,36 @@ Removing only the new Windows fields reproduced the previous four-profile
 result. All 19 release tests passed, including denial controls for wrong
 architecture, malformed tables, ABI mismatch, cross-wheel substitution,
 missing symbols and conflicting same-name DLLs.
+
+## Windows discovery preflight
+
+Dev14 (9aeda25) adds candidate roots in the user profile, LOCALAPPDATA and
+APPDATA. These are fallbacks, not a verified inventory. The adapter
+does not enumerate drives. It rejects UNC and device namespaces, drive-relative
+paths, parent traversal, reserved components and alternate streams before
+calling the OS. Only fixed and removable drive types proceed. Attribute
+checks start at the drive root and stop at reparse points, offline or
+recall flags, non-directory parents, missing paths and access errors.
+
+API contracts: [GetDriveTypeW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getdrivetypew),
+[GetFileAttributesW](https://learn.microsoft.com/en-us/windows/win32/api/fileapi/nf-fileapi-getfileattributesw)
+and [Windows file attributes](https://learn.microsoft.com/en-us/windows/win32/fileio/file-attribute-constants).
+This is a discovery filter. Drive type cannot prove physical locality.
+A path can change after the attribute check. Do not rely on this check
+for handle identity, read confinement or protection from placeholder hydration.
+
+Three HostIdentity controls in tests/test_evidence.py exercise Windows path
+grammar, application roots, Unicode and long paths, allowed and rejected
+drives, links, placeholders and failed lookups. The installed Mac wheel
+also dispatched simulated Win32 calls for ordinary input, a reparse point
+and access denied. No native Windows APIs ran. Windows remains NOT_TESTED
+and blocked before registry access. Native handle checks, identity,
+ACLs, isolation and real junction, mapped-drive and locked-file tests remain open.
+
+Dev14 regression evidence (9aeda25): macOS ARM64 and the local Debian
+ARM64 container each passed 154/154 shared tests and 32/32 pack tests
+in both source and installed forms. Host and evidence tests: 25 passed
+on Mac with only the Linux libseccomp test skipped, 26 passed on Debian.
+All 23 normalized wheel results were identical across those environments
+and to dev13. [Installation tests](experimental-setup.md#dev14-rehearsal)
+used disposable state; the rc15 deployment was not upgraded.

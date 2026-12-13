@@ -4,6 +4,14 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev14 · experimental
+
+- Added Windows application directory candidates and a discovery filter
+  for drive type, reparse points and unavailable files. Tests use simulated
+  attribute data. Native Windows scans remain disabled.
+- The private release review now checks Mac ARM64 deployment targets
+  and Windows Python DLL and bundled symbol declarations.
+
 ## 1.1.0.dev13 · experimental
 
 - Ignore commented OpenCode paths. Decode JSON escapes and reject duplicate
