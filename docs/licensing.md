@@ -717,3 +717,20 @@ unchanged. Select by digest, not by filename.
     macOS ARM64 archive   9e7a2201b31c3a518373adba66dbd1f7729c9c43328906625341b70abef5c74a
     Linux ARM64 archive   624d8663f7b52cf93d74de41d03da7cc42a059a31fab54d87e1d1eaca887aaa6
     SHA256SUMS            dac2b323a8468fe72e3bef4c97ad59c4990b731b3dd96557fc3d8fc29dd88ca0
+
+## Supervised dev12 installers
+
+Installer 725e52c, application 8177382. The [process-group change](experimental-setup.md#setup-process-groups)
+supersedes the previous installer archives only. Wheel and dependency
+pins are unchanged. This unsigned private rehearsal checked 201 release
+manifest entries and six XML documents. The offline checks on both ARM64
+targets covered 215 archive entries, 90 dependency wheels, native notice
+binding, damaged wheel refusal, both doctors, inert model exercises and
+default removal. Local Debian ARM64 passed the egress observer controls
+without a covered notification during setup. Mac whole-tree observation
+and redistribution approval remain open.
+
+    scripts/setup.py      735734a4d89faf8961fe33c4df4858655dd4614f8348c069ad968715a08c7834
+    macOS ARM64 archive   f1ea5b04a04aa80406a73ed31da5f434ba4061bfbc123eef5cbb0ded1a5c88f7
+    Linux ARM64 archive   6b594d6fd1cde7853ee77797e85572df6ba935ba760445a1945c68d2267d43e4
+    SHA256SUMS            1db65237216457364ea8bdbc28c6be396a80ca33e747c0036a743a4035c6cb8a

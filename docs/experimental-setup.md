@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#native-openssl-notice-bindings)
+The two [reviewed ARM64 archives](licensing.md#supervised-dev12-installers)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -549,3 +549,38 @@ explicit removal without deleting the inert model. The first test run
 mixed stderr diagnostics with JSON. The corrected test reads stdout
 alone for signed operations; both reruns passed. The separate setup and
 release suites passed 13/13 and 15/15 on macOS. No live registry was used.
+
+## Setup process groups
+
+Each venv, pip, build and doctor invocation has a separate POSIX session
+and a 600-second deadline. While the command is active, Ctrl-C or SIGTERM
+requests cancellation. Setup checks this at most 250 ms apart while
+waiting, signals the command group if the leader is still unreaped, waits
+for the leader, and propagates the failure into the existing staging
+cleanup. A nonzero exit is still an error. This change does not install
+a persistent signal handler or change scanner isolation.
+
+This is not a guarantee of transactional rollback. A detached process
+that starts a new session, a helper outliving a reaped leader, a forced
+kill of setup itself or an interruption outside the supervised command
+is not covered. The installer does not signal a reaped command's group ID
+because it may have been reused. After interruption verify both launchers
+with `--doctor`, check history, and follow the existing recovery
+instructions before retrying. Do not remove audit state to fix an upgrade.
+
+The [tests](../tests/test_setup.py) first verified a live helper could
+hold a synthetic lock. Timeout then had to release the grandchild's lock
+before its own sleep elapsed. A disposable interpreter received SIGTERM,
+reported cancellation and restored its previous handler. The Mac suite
+passed 15/15. Linux passed 14/14 applicable tests; the Mac sandbox
+control was skipped. No production installation or registry was targeted.
+
+For the [lifecycle test](../tests/setup_cli.py) at 725e52c on macOS
+27.2.1 ARM64 and local network-disabled Debian 13 ARM64, use the dev11
+checkout a2a4a87 and its reviewed wheel as the previous pair. Both runs
+sent SIGTERM after the new venv configuration appeared. Setup exited 40
+and removed the incomplete stage. The previous pointer, doctor output,
+legacy command history, configuration and saved report matched. Both
+then completed the dev12 upgrade, detected resource drift, repaired a
+missing launcher and retained data on default uninstall. These are
+disposable previous-version tests, not an upgrade of installed rc15.
