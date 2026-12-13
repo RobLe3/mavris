@@ -123,7 +123,7 @@ an inert digest, rotating a key, rejecting a foreign signer, forced COMMIT
 failure, expiry, corrupt stored data and overlapping rule IDs. No Windows
 or x86-64 results. A snapshot is not a continuous revocation check. The
 registry trusts its local storage and clock; it cannot detect restoration
-of an entire older database. No production trust anchors, individual rule
+of an entire older database. No production trust anchors, remote rule
 revocation protocol, automatic cache invalidation, YARA import, report
 integration or network freshness service is provided by this library.
 
@@ -164,3 +164,36 @@ signed content, checking that neither source overwrites the other.
 At 5410f90 both ARM64 environments above passed 6 verifier, 11 registry and
 5 legacy tests each, plus the CLI coexistence scenario. This does not
 qualify a packaged signed-pack installer or the production audit path.
+
+## Local indicator withdrawal
+
+The checkout registry supports a narrower action than withdrawing an
+entire release. An authorized local caller supplies
+`revoke_indicator(publisher, pack, version, digest, rule_id, note)`.
+Confirm the active manifest digest and the indicator's type and value
+first. This action is **permanent in that publisher and pack scope**.
+It suppresses every rule for that exact type and value, including any
+format-specific aliases. It does not suppress another publisher's claim,
+change the bundled seed or clear a previous security decision. The history
+report preserves the original signed membership alongside the withdrawn
+IDs, time and reason. SQLite commits the withdrawal and its impact together.
+
+Discard earlier snapshots and request a new one. The registry returns
+unaffected indicators and an explicit coverage gap. It returns no release
+for an entirely withdrawn set. A later release containing the same predicate
+can be staged for inspection but cannot advance, even after key rotation
+or an ID or confidence change. A previously approved but not yet active
+version is checked again. To correct a bad value, review a signed successor
+with the corrected value and no withdrawn predicate. A routine retirement
+by omission from a successor is not a permanent veto.
+
+This is a local review control, not automatic revocation discovery. It
+requires trusted SQLite storage. It does not change snapshots already in
+memory, withdraw other indicator kinds that could describe the same
+incident, or handle signed remote revocation lists.
+
+At c5eb713 both disconnected ARM64 environments passed all 13 registry
+tests and 6 verifier tests. The CLI coexistence scenario passed on both
+hosts. The two added registry tests cover alias removal, unaffected matches,
+correction, withdrawal rollback, restart, replay and publisher separation.
+No actual publisher key or production database participated.
