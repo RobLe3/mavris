@@ -123,9 +123,9 @@ an inert digest, rotating a key, rejecting a foreign signer, forced COMMIT
 failure, expiry, corrupt stored data and overlapping rule IDs. No Windows
 or x86-64 results. A snapshot is not a continuous revocation check. The
 registry trusts its local storage and clock; it cannot detect restoration
-of an entire older database. No production trust anchors, remote rule
+of an entire older database. At fbf48e9 no production trust anchors, remote rule
 revocation protocol, automatic cache invalidation, YARA import, report
-integration or network freshness service is provided by this library.
+integration or network freshness service was provided.
 
 ## Historical receipts and legacy compatibility
 
@@ -251,8 +251,9 @@ Python file opens during comparisons. No production pack was activated.
 
 ## Restricted YARA review
 
-Experimental schema 2 is **review only**. It cannot be installed by the
-schema 1 JSON registry, the legacy CLI or the offline verifier command.
+The standalone schema 2 verifier is **review only**. For the later
+[development registry path](#persistent-restricted-yara-controls), use
+the dedicated YARA adapter, not the JSON importer or the installed CLI.
 This is not a general YARA loader. No third-party rules or keys ship with
 this experiment. Use the existing locked reviewer environment and run:
 
@@ -312,3 +313,52 @@ YARA 4.5.4, excluding startup, transport and isolation probes:
 These timings are not throughput estimates. The test did not establish
 real-world accuracy, third-party redistribution rights, persistent YARA
 trust, approval, activation or production coverage.
+
+## Persistent restricted YARA controls
+
+Source 1d52d51. This extends the preceding review experiment in the
+development library only. Nothing here changes the installed command,
+bundled Radar rules, candidates or production database.
+
+1. Pin a dedicated publisher and pack as described under registry controls.
+   A scope cannot switch between JSON and YARA. For a test use only a
+   disposable database and synthetic, non-sensitive control bytes.
+2. Call `PackRegistry.stage_yara(publisher, pack, path, reviewed_manifest=...,
+   credit=..., positive=..., negative=...)`. The local credit dictionary
+   must independently specify the expected author, source, revision,
+   modified flag, license and region. A mismatch fails intake. This verifies
+   agreement with a local review, not the truth of a publisher's claims.
+   Do not derive the expected values from untrusted input. Never submit
+   private samples as controls: SQLite retains both fixtures.
+3. The sandbox compiles the signed rule and checks the controls before
+   storage. The registry checks trust, time and continuity again inside the
+   transaction. A successful stage records PENDING_REVIEW. Review logs,
+   applicability, rights and fixture adequacy separately before using
+   `transition` for VALIDATED, APPROVED and ACTIVE. Never automate these
+   steps from successful compilation. Failed intake preserves prior state.
+4. An active snapshot exposes schema 2 receipts under `yara`, not in the
+   JSON matcher. Call `inspect_yara(publisher, pack, version, digest,
+   region=..., data=..., size=...)` for the exact listed release. Use only
+   independently classified complete text members. Both controls run
+   again. Recheck of trust and state after the worker prevents using a
+   result withdrawn during processing. A refusal or missing result must
+   count as incomplete, never a negative detection.
+5. For a withdrawal use REVOKED with the exact version and manifest hash.
+   A new version needs fresh review. The optional local indicator veto for
+   this profile identifies exact YARA source bytes, not semantic variants.
+   History includes fixture digests, compiler metrics and source credit.
+   Historical digest replay cannot establish a text-pattern match: new
+   rules request TARGETED inspection, removed ones require reconciliation.
+
+The lifecycle test uses ephemeral keys and a synthetic license identifier,
+not a real publisher or a grant of rights. It checks refusal through the
+wrong adapter, wrong license, failed controls, review states, a failed
+replacement, restart without the source directory, positive restricted
+use, wrong region, revocation during processing and altered stored controls.
+No external rule, including the experimental credential heuristic, was
+approved. This is not a production distribution or online update protocol.
+
+Both ARM64 test environments passed 6 YARA, 6 envelope, 13 registry and
+5 reassessment tests, plus the CLI coexistence exercise. Run the four
+corresponding test modules and `tests/rules_cli.py --coexist` in the
+reviewed isolated CPython environment. No Windows or x86-64 results.
