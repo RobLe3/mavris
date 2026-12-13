@@ -302,3 +302,34 @@ rejects its omission on Windows but accepts the Unix graph without it.
 See [candidate dependency evidence](licensing.md#candidate-dependency-review--4187629).
 Neither runtime candidate is in the installer target list. Native testing,
 isolation and license review still precede any support claim.
+
+## Worker identity controls
+
+Source df42d89 (1.1.0.dev5), macOS 27.2.1 ARM64 with CPython 3.12.8
+and an unprivileged, network-disabled Debian 13 ARM64 container with
+CPython 3.12.13. No native x86-64 or Windows result.
+
+* tests/controls.py: the selected marker stayed readable. Reading a sibling,
+  creating a file, opening the existing marker for update, changing its mode,
+  binding a loopback socket and forking succeeded outside confinement and
+  failed inside on both hosts. Marker bytes and modes were checked after
+  the controls. This tests the observed paths, not all OS operations.
+* Linux setup now rejects a libseccomp without the fchmodat2 definition.
+  The Linux guard explicitly denies that operation in addition to the prior
+  permission-change restrictions. The marker test exercises Python chmod,
+  not every possible low-level variant.
+* T147: a valid control passed. A changed inode in the dispatch snapshot
+  stopped the worker with exit 2, no digest and an INCOMPLETE assessment.
+  The additional descriptor-only mismatch, pathname-only mismatch and
+  missing-path controls were run separately on both hosts. These are
+  point-in-time comparisons, not an atomic snapshot of upstream reads.
+* On each host: 147/147 shared audit tests, 17/17 host/evidence tests,
+  isolated rule CLI, and all eight installed-wheel comparison rows passed.
+  Their normalized digest matched the [dev4 comparison](#dev4-wheel-comparison).
+  Mac release controls passed 7/7. See [archive identities](licensing.md#worker-identity-build--df42d89).
+
+Both offline archives passed tamper refusal, fresh installation, both CLI
+doctors, no implicit audit, explicit inert QUICK and default uninstallation.
+The Linux notification control observed blocked grandchild connections
+before and after the rehearsal and no covered calls during it. The Mac
+test did not trace outbound attempts. No real model files were needed.

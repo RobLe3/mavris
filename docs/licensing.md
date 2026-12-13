@@ -354,3 +354,21 @@ checksums verified. Compared with review19, only SBOM.cdx.json changed
 in each 212-entry inner manifest. Only the serial number and timestamp
 differed in those SBOMs. Rebuilds are not byte-identical. The original
 review19 archive hashes remain the references for the installer tests.
+
+### Worker identity build · df42d89
+
+Private 1.1.0.dev5 build20 and review20. The package allowlists and
+resource byte checks passed. Relative to dev4 the wheel changed only
+audit, isolation, linux_guard, worker, METADATA and RECORD after normalizing
+the versioned directory name. Three XML SBOMs validated, all 147 outer
+entries and both sets of 212 archive entries verified. Scanner and asset
+pins are unchanged. Unsigned, no redistribution clearance.
+
+| File | SHA-256 |
+|---|---|
+| mavris-1.1.0.dev5-py3-none-any.whl | `11615054f2cb76636b164d0c529b484a59cc55690810050bd43ffdd2a3b4463d` |
+| mavris-1.1.0.dev5.tar.gz | `3af43a778d764f8b52d49a255f7a1fbcc258a7e68f4ac6017a871edf44c3a646` |
+| SHA256SUMS | `523dd0d9c34424d7d559ac798f48ba6703ef67951ca584fb2160f7d0d31b6fe3` |
+| scripts/setup.py | `4bb349a72d2965a3c825a53ae21d924765273975603f7db967fd670c3a6b2bba` |
+| mavris-1.1.0.dev5-macos-arm64-experimental.tar.gz | `1cec67d47888fcbec1addc3b89feb5f989507367b6290944ba8b084fe41465ea` |
+| mavris-1.1.0.dev5-linux-arm64-experimental.tar.gz | `dc91dbb7b8205fb3c0f39795f6386aa0a964a573c0ad173a94e73612c1699576` |

@@ -5,7 +5,7 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | ID | Invariant | Evidence and limits |
 |---|---|---|
 | INV-001 | Never execute untrusted model artifacts, code, templates or pickle objects. | VERIFIED on inert paths T08–11,96,111 and controls.py; preserve reviewed allowlist. |
-| INV-002 | Digest identifies the exact inspected bytes. | VERIFIED T14,20,104–105 and F comparison; no atomic snapshot claim. |
+| INV-002 | Digest identifies the exact inspected bytes. | VERIFIED T14,20,104–105,147 and F comparison; no atomic snapshot claim. |
 | INV-003 | Many-to-many package associations survive physical deduplication. | VERIFIED T16–17,65,118. |
 | INV-004 | Missing or denied required files cannot establish completeness. | VERIFIED T12–13,19,40. |
 | INV-005 | Scanner failure is not negative threat evidence. | VERIFIED T25–26,101 and X T120–121 including simultaneous BLOCK and zero checks. |
@@ -19,8 +19,8 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | INV-013 | Unsupported mandatory checks remain visible. | VERIFIED T52,59,107 and X T120–122 for tested contracts and truncation. |
 | INV-014 | Preserve completed historical evidence. | VERIFIED M migration comparison, R and T21; future upgrades require recheck. |
 | INV-015 | Material changes invalidate affected reuse. | VERIFIED T23–24,57–60,69,89,114 on macOS only; cross-host binding pending. |
-| INV-016 | Changes during inspection invalidate affected results. | VERIFIED T20. |
-| INV-017 | Mandatory isolation failure prevents unrestricted scanning. | VERIFIED controls.py and T114–115 on tested host only. |
+| INV-016 | Changes during inspection invalidate affected results. | VERIFIED T20,147 (dispatch and open-file checks; no continuous monitoring). |
+| INV-017 | Mandatory isolation failure prevents unrestricted scanning. | VERIFIED controls.py and T114–115,130 on tested ARM64 hosts; [dev5](../platform-support.md#worker-identity-controls). |
 | INV-018 | Reports cannot grant stronger assurance than recorded evidence. | VERIFIED R, T27,90,106 for tested paths. Reconcile each release. |
 | INV-019 | Publication must not expose private workstation or incident data. | BLOCKED pending E06–07 release and full-history review; T77,87 are local controls only. |
 | INV-020 | Software qualification is independent of model approval. | VERIFIED by comparing F assessments and M test results; A18 remains open. |

@@ -9,7 +9,7 @@ checkout, **not** a checksum supplied alongside an unknown installer.
 ## Requirements
 
 * macOS 15+ ARM64 with sandbox-exec and /bin/ps or Linux ARM64 with glibc 2.28+, procfs,
-  Landlock ABI 3+, libseccomp.so.2 and a recognized local state filesystem.
+  Landlock ABI 3+, libseccomp.so.2 with fchmodat2 support and a recognized local state filesystem.
   See [tested environments and restrictions](platform-support.md).
 * CPython 3.12 with venv and ensurepip. Use python.org on macOS or the
   distribution's matching Python and venv packages on Linux. No root,
@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#discovery-build--36179d0)
+The two [reviewed ARM64 archives](licensing.md#worker-identity-build--df42d89)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev4-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev4-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev5-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev5-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -108,7 +108,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev4-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev5-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -189,7 +189,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev4-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev5-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -417,3 +417,18 @@ at sandbox_apply (exit 71). This configuration cannot verify an installation
 with the required worker controls. It is not evidence of an attempted
 download. Do not disable doctor or the worker sandbox to make the test pass.
 C05 remains open pending independent Mac observation and target coverage.
+
+### Dev5 upgrade
+
+Source df42d89 and [dev5 wheel](licensing.md#worker-identity-build--df42d89)
+with the previous installer from 703cf52 and the pinned dev4 wheel. On both
+ARM64 hosts in the [worker test](platform-support.md#worker-identity-controls),
+tests/setup_cli.py --previous passed the staged upgrade, lock refusal,
+failure recovery, doctor tamper checks, repair and removal controls. History,
+configuration, reports and synthetic model bytes were retained.
+
+Setup unit tests passed 9/9 on each host, including the missing fchmodat2
+diagnostic. An initial partial Linux test checkout omitted the build lock
+and source list, so two setup tests stopped at the lock check instead of
+their intended assertions. Repeated all nine with the complete requirements
+directory and unchanged code. Use the complete reviewed checkout.
