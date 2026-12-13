@@ -454,3 +454,39 @@ review separately evaluates the pinned dependency graph. Neither simulates
 every filesystem alias, generated file, installer action or runtime import.
 No target code ran in the dry run. This does not qualify Windows or Linux
 x86-64, approve extra installers or clear the native dependency review.
+
+### Linux ABI requirements
+
+Source 641847d. Reproduce with the [native import command](licensing.md#native-import-evidence--dev6)
+using Homebrew LLVM 23.1.7. This private review checked wheel and member
+hashes, not a running loader. It inspected the version **requirements** of
+each Linux dynamic member and matched each provider to its direct imports.
+Do not infer a requirement from a library's exported version definitions.
+Static archives do not participate in this check.
+
+| CPython 3.12 target | Dynamic members checked | No GLIBC version recorded | Highest GLIBC reference | Highest GLIBCXX / CXXABI references |
+|---|---:|---:|---|---|
+| Linux ARM64 | 158/158 | 5 | 2.28 | 3.4.22 / 1.3.11 |
+| Linux x86-64 candidate | 160/160 | 5 | 2.28 (weak only) | 3.4.22 / 1.3.11 |
+
+On ARM64, modelaudit-picklescan, hf-xet and cryptography reference
+GLIBC_2.28. On x86-64, only modelaudit-picklescan and cryptography do,
+both flagged weak. The highest non-weak x86-64 reference was 2.27.
+The review conservatively flags even weak references above 2.28 (exit 30).
+Missing version references do not prove independence from glibc.
+
+The first JSON pass could not parse eight library records. The text reader
+instead checks the complete LLVM VersionRequirements table, including
+dependency names, counts and flags. The initial text pass rejected two
+x86-64 records. Explicit handling of the Weak flag resolved both without
+dropping the requirements. Unrecognized flags remain unresolved. All
+14 release tests passed locally, including numeric comparison, a requirement
+above 2.28, a weak entry, a private ABI name and malformed tables. All
+prior import and archive records across the four profiles matched the
+earlier review after excluding the newly added fields. Local JSON SHA-256:
+`89a823699d6ca72e969aba15ddbef30ca4f8b08ff8d9b1ea038c2e6cb917dc20`.
+
+This supports retaining the glibc 2.28 prerequisite. It does not test an
+actual 2.28 host, dynamically requested libraries, CPU features, musl,
+sandbox enforcement or native x86-64 operation. No lock or support status
+changed.
