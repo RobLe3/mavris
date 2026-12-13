@@ -318,8 +318,13 @@ class Evidence(unittest.TestCase):
 
     def publish(self):
         self.db.execute(
-            "insert into runs values(1,'fixture','full','finished','{}',?)",
-            (json.dumps(self.s),),
+            "insert into runs values(1,'fixture','full','finished',?,?)",
+            (
+                json.dumps(
+                    {k: self.report[k] for k in ("signed_packs",) if k in self.report}
+                ),
+                json.dumps(self.s),
+            ),
         )
         self.db.execute(
             "insert into audits values(1,?,?)", (self.m["model"], json.dumps(self.m))
@@ -331,6 +336,42 @@ class Evidence(unittest.TestCase):
     def test_match(self):
         self.publish()
         self.assertEqual(reconcile(self.root, 1), (1, 1, 0))
+
+    def test_signed_gap_without_finding(self):
+        snapshot = dict(releases=[], yara=[], gaps=[dict(reason="expired")])
+        self.report["signed_packs"] = self.m["signed_packs"] = snapshot
+        self.publish()
+        with self.assertRaisesRegex(Discrepancy, "hidden signed gap"):
+            reconcile(self.root, 1)
+
+    def test_signed_member_missing(self):
+        self.a["format"] = "source"
+        rule = dict(region="source", status="ACTIVE", rule_sha256="b" * 64)
+        self.report["signed_packs"] = self.m["signed_packs"] = dict(
+            releases=[], yara=[rule], gaps=[]
+        )
+        self.publish()
+        with self.assertRaisesRegex(Discrepancy, "missing member receipt"):
+            reconcile(self.root, 1)
+
+    def test_signed_member_extent(self):
+        self.a["format"] = "text"
+        rule = dict(region="configuration", status="ACTIVE", rule_sha256="b" * 64)
+        self.report["signed_packs"] = self.m["signed_packs"] = dict(
+            releases=[], yara=[rule], gaps=[]
+        )
+        self.a["signed_yara"] = [
+            dict(
+                receipt=rule,
+                coverage="FULL_MEMBER",
+                bytes_inspected=15,
+                sha256="b" * 64,
+                disposition=None,
+            )
+        ]
+        self.publish()
+        with self.assertRaisesRegex(Discrepancy, "member extent"):
+            reconcile(self.root, 1)
 
     def test_registry_drift(self):
         self.publish()

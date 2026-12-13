@@ -87,6 +87,72 @@ def model_checks(m):
                 )
 
 
+def signed_checks(m, snapshot):
+    """Check receipt consistency, not authenticity or the rule's correctness."""
+    selected = m.get("signed_packs")
+    if snapshot is None:
+        check(
+            selected is None
+            and not any("signature" in f for f in m["findings"])
+            and not any("signed_yara" in a for a in m["artifacts"]),
+            "signed evidence without snapshot",
+        )
+        return
+    check(selected is not None, "missing signed scope")
+    check(
+        selected["gaps"] == snapshot["gaps"]
+        and (not selected["gaps"] or m["incomplete"]),
+        "hidden signed gap",
+    )
+    check(
+        all(r in snapshot["releases"] for r in selected["releases"]),
+        "unknown signed release",
+    )
+    regions = {
+        "source": "source",
+        "text": "configuration",
+        "index": "configuration",
+        "manifest": "configuration",
+    }
+    present = {regions.get(a["format"]) for a in m["artifacts"]}
+    active = [r for r in snapshot["yara"] if r["region"] in present]
+    check(active == selected["yara"], "missing signed scope")
+    receipts = selected["releases"] + active
+    check(all(r["status"] == "ACTIVE" for r in receipts), "unapproved release")
+    for f in m["findings"]:
+        if "signature" in f:
+            check(f["signature"] in receipts, "unknown finding receipt")
+    for a in m["artifacts"]:
+        required = [r for r in active if r["region"] == regions.get(a["format"])]
+        results = a.get("signed_yara", [])
+        # A scanner failure can leave a partial result list, never a clean verdict.
+        check(
+            [r["receipt"] for r in results] == required[: len(results)]
+            and (len(results) == len(required) or m["incomplete"]),
+            "missing member receipt",
+        )
+        for r in results:
+            if r["coverage"] != "FULL_MEMBER":
+                check(m["incomplete"], "hidden member gap")
+                continue
+            check(
+                r["bytes_inspected"] == a["bytes"]
+                and r["sha256"] == r["receipt"]["rule_sha256"],
+                "member extent or rule mismatch",
+            )
+            if r["disposition"] == "REVIEW":
+                check(
+                    any(
+                        f.get("signature") == r["receipt"]
+                        and f["artifact"] == a["path"]
+                        and f["level"] == "REVIEW"
+                        for f in m["findings"]
+                    )
+                    or any(f["id"] == "LMSCA-COV-010" for f in m["findings"]),
+                    "lost signed member finding",
+                )
+
+
 def reconcile(base, run):
     check(type(run) == int and run > 0, "invalid run number")
     file = base / "reports" / str(run)
@@ -139,6 +205,7 @@ def reconcile(base, run):
             "HTML package mismatch",
         )
         model_checks(m)
+        signed_checks(m, context.get("signed_packs"))
     check(
         html.escape(json.dumps({k: v for k, v in r.items() if k != "models"}, indent=2))
         == sections[-1].partition("</pre>")[0],

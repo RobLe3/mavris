@@ -281,6 +281,17 @@ with tempfile.TemporaryDirectory() as td:
         quick = latest()["models"][0]
         assert quick["priority"] == "NOW" and quick["decision"] == "INCOMPLETE"
         assert any("signed digest lead" in x["explanation"] for x in quick["findings"])
+        from evidence_check import reconcile
+
+        signed_runs = [
+            row[0]
+            for row in db.execute(
+                "SELECT id FROM runs WHERE mode='full' AND json_array_length(context, '$.signed_packs.yara')>0"
+            )
+        ]
+        assert len(signed_runs) == 2
+        for run in signed_runs:
+            assert reconcile(root, run) == (1, 2, 20)
         db.execute("DELETE FROM pack_keys WHERE pack='sidecar'")
         db.commit()
         cli(40, *scan)
