@@ -10,7 +10,8 @@ second test matrix.
 | macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | QUALIFIED for [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
 | macOS arm64, 1.1 development | same host, same dependency versions | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
-| Linux x86-64 and arm64 | No native result, no approved target locks | No qualified provider | NOT_TESTED |
+| Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, internal tests only; CLI gated |
+| Linux x86-64 | Candidate wheels only | Unverified | NOT_TESTED |
 | Windows x86-64 and arm64 | No native result, no approved target locks | No qualified provider | NOT_TESTED; ARM64 conditional |
 
 Unknown platforms and architectures are UNSUPPORTED. Recognition does not
@@ -119,3 +120,48 @@ The temporary-home test also verified trusted inert GGUF inspection, metadata
 reuse, QUICK, TARGETED, legacy selection and ambiguity refusal. Shared suite
 142/142, host/report tests 11/11 and both standalone controls passed. No
 automated setup or native Windows or Linux qualification follows from this.
+
+
+### Linux worker experiment · 1.1 development
+
+The [candidate runtime pins](../requirements/) at 086a1a1 pair each lock
+with a TSV of PyPI wheel URLs. For CPython 3.12, checked SHA-256, wheel
+and metadata identity, Python constraints and required dependency markers
+for 89 wheels on each Linux target and 90 on Windows x86-64. These are counts
+per target, not unique downloads. Linux selection used manylinux tags up to
+glibc 2.28; it says nothing about musl. No matching wheel in the evaluated
+set for cryptography 51.0.1 on Intel macOS, or google-crc32c 1.9.1,
+grpcio 1.86.0, modelaudit-picklescan 0.2.0 and yara-python 4.5.4 on
+Windows ARM64. Do not substitute source builds. Only the Linux arm64
+candidate is included alongside the Mac runtime lock in this trial build.
+
+Ran inert fixtures in an unprivileged arm64 container on LinuxKit 7.0.14,
+without network, capabilities, host mounts or a writable image. The container
+used a temporary working directory and an offline hash-locked venv. Image:
+`python@sha256:a39549e211a16149edf74e5fdc9ef03a6767e46cd987c5048b6659b6c9904c94`.
+The worker sets no-new-privileges before applying a
+[Landlock](https://docs.kernel.org/userspace-api/landlock.html) file allowlist
+(ABI 3 minimum, 8 observed) and a
+[libseccomp](https://man7.org/linux/man-pages/man3/seccomp_rule_add.3.html)
+syscall denylist before scanner imports. Missing controls stop that worker.
+The parent samples resident memory through procfs.
+
+In tests/controls.py the selected marker remained readable in both runs.
+Sibling reads, file creation, loopback bind and fork worked in the control
+and failed under confinement. Neither inherited the synthetic environment
+marker. No external connection was attempted. This comparison tests worker
+restrictions within the same container, not network egress on a bare host.
+Runtime libraries and the venv remain readable. Metadata, IPC and all
+possible syscall paths have not been independently verified. The Linux
+CLI stays disabled pending discovery, mount handling, state and installer
+work. No Windows operation or general Linux qualification is implied.
+
+**Test record, 2cb4211 development increment.** During development, all
+142 shared tests passed on macOS arm64 and in the Linux arm64 container.
+After tightening the target lock selector, reran T01, T02, T129 and T130
+(4/4) and the host/report suite (12/12) on both, rather than counting a
+second full run. Both systems passed the standalone controls. The Mac
+also passed rules_cli.py. Linux pip check found no broken requirements.
+The rebuilt sdist and wheel passed package_contents.py on macOS. This was
+not a fresh installed wheel CLI test. No production registry or model
+inventory was needed.

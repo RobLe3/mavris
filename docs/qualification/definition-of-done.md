@@ -56,13 +56,13 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | b8056d8 host.py, T137 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | cde663f package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS build only |
-| B04 | Reproduce resolution with approved target and build locks | cde663f runtime and build locks | IN_PROGRESS | macOS arm64 tested, other locks outstanding |
-| B05 | Verify hashes, sources, ABI and wheel availability per claimed target | M sources.tsv | IN_PROGRESS | Missing cross-target evidence |
+| B04 | Reproduce resolution with approved target and build locks | cde663f build, 086a1a1 runtime | IN_PROGRESS | Linux arm64 runtime installed offline; build and other target installs pending |
+| B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
-| B07 | Run native Linux suite on claimed targets | P platform states | NOT_STARTED | No Linux evidence |
+| B07 | Run native Linux suite on claimed targets | 2cb4211, P platform states | IN_PROGRESS | arm64 container worker only; CLI gated, x86-64 untested |
 | B08 | Run native Windows suite on claimed targets | P platform states | NOT_STARTED | No native Windows evidence |
 | B09 | Compare normalized equivalent evidence on shared fixtures | P cases 19–20 | NOT_STARTED | Multiple native runs required |
-| B10 | Independently exercise every target's isolation properties | M controls; P cases 13–17 | IN_PROGRESS | macOS controls only |
+| B10 | Independently exercise every target's isolation properties | M, 2cb4211 controls; P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
 | B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Development source on macOS only; repeat on each target |
