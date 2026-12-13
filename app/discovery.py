@@ -19,6 +19,17 @@ SKIP.update(
         "Volumes",
         "Network",
         ".Spotlight-V100",
+        "site-packages",
+        "dist-packages",
+        "__pypackages__",
+        ".npm",
+        ".cargo",
+        ".rustup",
+        ".pnpm-store",
+        "Keychains",
+        "Backups.backupdb",
+        ".gradle",
+        ".m2",
         ".Trashes",
     ]
 )
@@ -180,12 +191,40 @@ def discover(args, config, base):
         return q
 
     def directory(d, names, only=None):
+        package_dir = (
+            "config.json" in names
+            or "tokenizer_config.json" in names
+            or "snapshots" in d.parts
+            or any(x.endswith(".index.json") for x in names)
+        )
         files = []
         extras = []
         indices = []
         for n in names:
+            ext = n.rpartition(".")[-1].lower() if "." in n else ""
+            if (
+                ext
+                and ext not in WEIGHTS
+                and ext not in CODE
+                and ext
+                not in (
+                    "json",
+                    "jinja",
+                    "jinja2",
+                    "yaml",
+                    "yml",
+                    "toml",
+                    "model",
+                    "tiktoken",
+                    "partial",
+                    "incomplete",
+                    "download",
+                )
+                and not only
+                and "manifests" not in d.parts
+            ):
+                continue
             p = d / n
-            ext = p.suffix[1:].lower()
             if (
                 "manifests" in d.parts
                 and (
@@ -253,10 +292,7 @@ def discover(args, config, base):
                 or n == "Modelfile"
             ):
                 if not (
-                    "config.json" in names
-                    or "tokenizer_config.json" in names
-                    or "snapshots" in d.parts
-                    or any(x.endswith(".index.json") for x in names)
+                    package_dir
                     or re.search(
                         r"^(?:tokenizer|model|adapter|generation|chat_template|special_tokens|added_tokens|quantization|hf_quant|configuration|modeling|processing|modelfile)",
                         n,
@@ -325,6 +361,13 @@ def discover(args, config, base):
             )
         keys = set()
         for p, q, fmt in files:
+            if (
+                only
+                and p != only
+                and fmt == "safetensors"
+                and only.suffix != ".safetensors"
+            ):
+                continue
             key = (
                 d
                 if fmt == "safetensors" or (indices and p.suffix == ".bin")
@@ -392,7 +435,8 @@ def discover(args, config, base):
                 if d in visited:
                     dirs.clear()
                     continue
-                visited.add(d)
+                if d == root:
+                    visited.add(root)
                 for n in dirs.copy():
                     p = d / n
                     try:

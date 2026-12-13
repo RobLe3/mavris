@@ -399,24 +399,37 @@ def scanners(fmt):
     }
 
 
+def signatures(data):
+    for sig in (
+        b"\x7fELF",
+        b"\xcf\xfa\xed\xfe",
+        b"\xce\xfa\xed\xfe",
+        b"MZ",
+        b"PK\x03\x04",
+        b"#!/usr/bin/",
+        b"#!/bin/",
+    ):
+        start = 0
+        while (idx := data.find(sig, start)) >= 0:
+            yield idx, sig
+            start = idx + 1
+
+
 def fingerprint(f):
     h = hashlib.sha256()
     tail = b""
     pos = 0
     hits = 0
+    size = os.fstat(f.fileno()).st_size
     while buf := f.read(4 << 20):
         h.update(buf)
         out["bytes"] += len(buf)
         s = tail + buf
-        for m in re.finditer(
-            rb"\x7fELF|\xcf\xfa\xed\xfe|\xce\xfa\xed\xfe|MZ|PK\x03\x04|#!/(?:usr/)?bin/",
-            s,
-        ):
-            off = pos - len(tail) + m.start()
-            if off < pos - 16:
+        for idx, sig in signatures(s):
+            off = pos - len(tail) + idx
+            if idx + 128 > len(s) and pos + len(buf) < size:
                 continue
-            x = s[m.start() : m.start() + 128]
-            sig = m.group()
+            x = s[idx : idx + 128]
             if sig == b"MZ":
                 if len(x) < 64:
                     continue
@@ -509,7 +522,7 @@ def run(f, fmt, cap):
                 s,
             ):
                 issue("COD-004", "dynamic code or process reference", m.start())
-        if path.suffix == ".json" or fmt == "manifest":
+        if sys.argv[4] == ".json" or fmt in ("manifest", "index"):
             d = json.loads(s, object_pairs_hook=pairs)
             if fmt == "index":
                 w = d.get("weight_map")

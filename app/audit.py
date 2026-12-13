@@ -115,6 +115,27 @@ def parse_result(raw):
         or not re.fullmatch("[a-f0-9]{64}", d.get("sha256", ""))
     ):
         raise ValueError()
+    if set(d) - {
+        "issues",
+        "checks",
+        "sha256",
+        "templates",
+        "metadata",
+        "bytes",
+        "numeric",
+        "index",
+        "tensors",
+    } or not all(
+        isinstance(d.get(k), dict) for k in ("numeric", "templates", "metadata")
+    ):
+        raise ValueError()
+    for code, why, where, level in d["issues"]:
+        if not re.fullmatch("[A-Z]{3}-[0-9]{3}", code) or level not in (
+            "BLOCK",
+            "REVIEW",
+            "INCOMPLETE",
+        ):
+            raise ValueError()
     return d
 
 
@@ -139,6 +160,7 @@ def worker(a, c):
         a["physical"],
         a["format"],
         str(c["header_mib"]),
+        Path(a["path"]).suffix.lower(),
     ]
     with subprocess.Popen(
         cmd,
@@ -175,6 +197,17 @@ def worker(a, c):
             if p.wait(timeout=5):
                 raise ValueError("scanner exit")
             d = parse_result(buf)
+            if not d["issues"]:
+                checks = d["checks"]
+                if "YARA_prefix_bytes" not in checks:
+                    raise ValueError()
+                if a["format"] in ("gguf", "safetensors") and not (
+                    checks.get("structure")
+                    and checks.get("ModelAudit", {}).get("success")
+                ):
+                    raise ValueError()
+                if a["format"] == "gguf" and checks.get("Radar") != "CLEAN":
+                    raise ValueError()
             if d["bytes"] != a["identity"][2]:
                 raise ValueError("short hash")
             return d
@@ -445,13 +478,15 @@ def assess(key, files, args, c, rules, cache, counts):
             if before != a["identity"]:
                 raise OSError()
             token = tuple(before) + (a["format"],)
+            if a["format"] == "text":
+                token += (Path(a["path"]).suffix,)
             if token not in cache:
                 result = worker(a, c)
                 counts["unique_artifacts"] += 1
                 counts["hashed_bytes"] += result["bytes"]
                 if identity(a) != before:
                     raise OSError()
-                if len(cache) < 2048:
+                if len(cache) < 2048 and len(result.get("tensors", {})) < 20000:
                     cache[token] = result
             else:
                 result = cache[token]
@@ -764,6 +799,8 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
+    except BrokenPipeError:
+        os._exit(30)
     except KeyboardInterrupt:
         say("Interrupted; use --new to resume completed models")
         sys.exit(30)

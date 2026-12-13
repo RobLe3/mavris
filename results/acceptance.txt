@@ -1,0 +1,38 @@
+test01_valid_gguf (__main__.TestAudit.test01_valid_gguf) ... ok
+test02_valid_safetensors (__main__.TestAudit.test02_valid_safetensors) ... ok
+test03_truncated (__main__.TestAudit.test03_truncated) ... ok
+test04_bounds (__main__.TestAudit.test04_bounds) ... ok
+test05_overlap (__main__.TestAudit.test05_overlap) ... ok
+test06_dimensions (__main__.TestAudit.test06_dimensions) ... ok
+test07_trailing (__main__.TestAudit.test07_trailing) ... ok
+test08_inert_instruction (__main__.TestAudit.test08_inert_instruction) ... ok
+test09_regular_tools (__main__.TestAudit.test09_regular_tools) ... ok
+test10_custom (__main__.TestAudit.test10_custom) ... ok
+test11_inert_header (__main__.TestAudit.test11_inert_header) ... ok
+test12_missing_shard (__main__.TestAudit.test12_missing_shard) ... ok
+test13_index (__main__.TestAudit.test13_index) ... ok
+test14_mismatch (__main__.TestAudit.test14_mismatch) ... ok
+test15_unverified (__main__.TestAudit.test15_unverified) ... ok
+test16_cache_symlinks (__main__.TestAudit.test16_cache_symlinks) ... ok
+test17_hardlinks (__main__.TestAudit.test17_hardlinks) ... ok
+test18_extensionless (__main__.TestAudit.test18_extensionless) ... ok
+test19_denied (__main__.TestAudit.test19_denied) ... ok
+test20_mutation (__main__.TestAudit.test20_mutation) ... ok
+test21_resume (__main__.TestAudit.test21_resume) ... ok
+test22_new (__main__.TestAudit.test22_new) ... ok
+test23_template_change (__main__.TestAudit.test23_template_change) ... ok
+test24_rule_change (__main__.TestAudit.test24_rule_change) ... ok
+test25_scanner_unavailable (__main__.TestAudit.test25_scanner_unavailable) ... ok
+test26_bad_output (__main__.TestAudit.test26_bad_output) ... ok
+test27_escape (__main__.TestAudit.test27_escape) ... ok
+test28_trace (__main__.TestAudit.test28_trace) ... ok
+test29_no_execution (__main__.TestAudit.test29_no_execution) ... ok
+test30_precedence (__main__.TestAudit.test30_precedence) ... ok
+test31_ollama (__main__.TestAudit.test31_ollama) ... ok
+test32_mlx (__main__.TestAudit.test32_mlx) ... ok
+test33_nan (__main__.TestAudit.test33_nan) ... ok
+
+----------------------------------------------------------------------
+Ran 33 tests in 22.489s
+
+OK

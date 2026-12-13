@@ -1,0 +1,102 @@
+# model-audit · LMSCA 1.0.0-rc1
+
+Static, sequential, local recommendations for macOS arm64. This is a release candidate,
+not an authorization mechanism. It does not stop applications from loading models.
+A trusted digest confirms byte identity with that release, not training safety or
+equivalence between a quantization and its base model.
+
+## Run
+
+    model-audit --doctor
+    model-audit --inventory
+    model-audit --model "/absolute/path/to/model"
+    model-audit --new --online
+    model-audit --full
+    model-audit --root "/Volumes/LocalDisk/models"
+    model-audit --all-local
+    model-audit --investigate --model "/absolute/path/to/model"
+    model-audit --findings
+    model-audit --history
+    model-audit --update-rules
+
+No arguments means a fresh scan. Inventory does not grant approval. After interruption
+use --new: committed complete models with matching metadata and policy are reused.
+This is **not** fresh integrity verification. Incomplete models, investigations and
+online requests are retried. --full rehashes and reruns the checks. Exit 40 means
+initialization or infrastructure failure, 20 block, 30 incomplete, 10 review, 0 pass
+or a successful administrative operation. A block can also have incomplete coverage.
+Check the gaps and source scope even when no suspicious records appear.
+
+The launcher lives in ~/.local/bin. If needed, use the absolute path or add
+`alias model-audit="$HOME/.local/bin/model-audit"` to your own zsh configuration.
+Local state is in ~/.local/share/model-audit, including config.toml, registry.sqlite3,
+reports/RUN.json and reports/RUN.html. Treat these as sensitive. Do not commit them.
+SQLite stores one immutable model result per run with JSON check, evidence, reference
+and incident records. Views: artifacts, findings. A started run without a finish
+record is not a successful audit. Hash byte counts cover completed worker fingerprints,
+not reads by separate parsers, discovery or the OS.
+
+## Configuration and trust
+
+Set roots to an array of absolute local paths. Home discovery is best effort;
+see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.
+--all-local adds /Users, /Applications, /opt and /usr/local, not the entire disk.
+The scan does not infer a trusted upstream from model claims or blob filenames.
+Offline verification requires independently checked references in the **installed**
+config.toml. Example structure (replace placeholders):
+
+    [references."/absolute/path/model.safetensors"]
+    source = "independently verified release manifest"
+    sha256 = "<64 lowercase hex characters>"
+    repo = "public-publisher/public-model"
+    revision = "<40 lowercase hex commit>"
+    filename = "model.safetensors"
+
+For online-only lookup omit sha256 and source. --online sends only explicitly
+configured public repo and commit to huggingface.co via HTTPS, never local files,
+names of local paths, tokens or logs. No redirects. Only matching LFS SHA-256
+is accepted. Git IDs and Xet IDs are not byte hashes. A configured template_sha256
+checks a trusted template fingerprint. No automatic upstream selection.
+--update-rules installs the pinned local indicator snapshot, not an Internet feed.
+See NOTICE.md for attribution and limits on applicability.
+
+For --investigate set log_files to absolute paths of trusted local JSONL exports.
+Each event must provide model_sha256, session, event and time. Use event load,
+request, process_exec, file_write or connection. For request and execution supply
+the same call_id and finding (e.g. LMSCA-TPL-001). Evidence is limited to the last
+8 MiB per export. CONFIRMED refers to a matching recorded event, not compromise,
+intent, authorization or proof that a model caused it. No matching evidence does
+not exclude execution. Do not point the auditor at personal documents or secrets.
+
+## Implementation and limits
+
+GGUF Radar supplies the maintained parser, local scan and Jinja AST analysis.
+ModelAudit is called through selected scanner classes, not the universal dispatcher.
+Safetensors uses safe_open without loading tensors. ONNX uses the format library,
+not an inference runtime. Static coverage of pickle, PyTorch ZIP, NumPy and ONNX
+is partial. Unknown formats, unchecked numeric layouts and ambiguous template
+precedence must not become PASS. YARA examines the bounded prefix; separate binary
+header checks stream alongside SHA-256. A suspicious header or imperative is a
+review lead, not proof of malware. Statistical samples cannot exclude backdoors.
+
+Per artifact, the supervisor uses a timeout, a 1 GiB worker RSS watchdog (not a hard
+cap), best-effort data limits, a 32 MiB result ceiling and a configurable header
+budget. The parent holds discovery and report records in memory. sandbox-exec denies
+network and writes for scanner children, but is not a VM or a read allowlist.
+The LM Studio CLI inventory and supervisor are outside that child profile.
+No assumption of safety against parser vulnerabilities or active local attackers.
+
+## Reproduce
+
+On macOS arm64 with Python 3.12 and sandbox-exec, from a trusted checkout:
+
+    base="$HOME/.local/share/model-audit"
+    python3 -m venv "$base/venv"
+    "$base/venv/bin/python" -Im pip install --only-binary=:all: --require-hashes -r requirements.lock
+    sh deploy.sh
+    "$base/venv/bin/python" -IB tests/test_audit.py
+    "$HOME/.local/bin/model-audit" --doctor
+
+The deploy script installs this checkout's code and launcher; use only for a fresh
+installation or intentional replacement. It preserves an existing config and registry.
+The synthetic suite uses temporary directories and inert bytes, never downloaded models.
