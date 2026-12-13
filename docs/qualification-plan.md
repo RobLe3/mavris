@@ -103,3 +103,11 @@ project. Do not copy records to another namespace or query global memory.
 Do not rename the checkout without separately arranging memory continuity.
 Past release records and identifiers remain historical evidence. Existing
 `LMSCA-*` definitions stay stable; reserve `MAVRIS-*` for new definitions.
+
+## Successor enhancement · S
+
+Portable signature packs follow the existing qualification work. They do
+not preempt active portability or installer checks. See [ADR-016](architecture/adr/ADR-016.md)
+for the trust model and the [S gates](qualification/definition-of-done.md#successor-s--portable-signature-packs)
+for acceptance. No automatic feed collection, activation or model rescan
+is authorized by recording this enhancement.

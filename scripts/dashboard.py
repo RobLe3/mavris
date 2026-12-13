@@ -15,6 +15,7 @@ LABELS = dict(
     C="Distribution",
     D="Benchmark",
     E="Release readiness",
+    S="Signature packs",
 )
 STATES = {"SATISFIED", "IN_PROGRESS", "NOT_STARTED", "BLOCKED", "NOT_APPLICABLE"}
 
@@ -28,7 +29,8 @@ def dashboard():
         key = row[0]
         if (
             len(row) != 5
-            or not re.fullmatch("[A-E][0-9]{2}", key)
+            or not re.fullmatch("[A-Z][0-9]{2}", key)
+            or key[0] not in groups
             or key in groups[key[0]]
             or row[3] not in STATES
             or (row[3] == "NOT_APPLICABLE" and not row[4])
@@ -43,6 +45,8 @@ def dashboard():
         done = states.count("SATISFIED")
         total = len(rows) - states.count("NOT_APPLICABLE")
         pct = f"{100 * done / total:.0f}%" if total else "N/A"
+        if key == "S":
+            lines.append("Successor · separate from A–E")
         lines.append(f"{key}  {LABELS[key]:21} {pct:>4}  {done}/{total}")
     print("\n".join(lines), flush=True)
 

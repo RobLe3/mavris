@@ -13,3 +13,15 @@ The CLI (audit.cli/run) validates requests and sequences one package at a time. 
 | BC-07 Platform and Distribution · isolation, audit.state_dir, scripts/deploy.py | Host, filesystem and dependency capabilities → paths, restrictions, resource supervision and deployment status | No policy downgrade. Cross-platform setup, repair and removal remain planned. |
 
 See the [context map](context-map.md) for exchanges and the [policy](README.md) for decisions.
+
+## Successor interfaces · planned, not active
+
+[ADR-016](adr/ADR-016.md) extends four existing responsibilities, without a new service:
+
+* **BC-03** verifies publisher identity, keys, signed content and update history.
+* **BC-02** accepts only the approved active snapshot and emits scoped rule
+  observations and explicit coverage, including isolated YARA failures.
+* **BC-05** reconciles matches and computes which assurance properties need
+  rechecking. A publisher cannot dictate the package verdict.
+* **BC-06** persists decisions, pack lifecycle events and historical matches
+  separately from current verification, retaining previous evidence.

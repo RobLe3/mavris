@@ -127,3 +127,28 @@ labeling unavailable measurements. Publish the exact fixtures, expectations,
 normalized results and reproduction commands after privacy review. Explain
 where the combination adds evidence or loses coverage. Do not prescribe a
 speed or detection threshold before establishing a baseline. D does not gate A.
+
+## Successor S · Portable signature packs
+
+[ADR-016](../architecture/adr/ADR-016.md) governs this separate successor
+scope. S01–S14 are mandatory **for S only**. They neither reopen A nor
+alter the A–E denominator, execution order or publication criteria.
+References to b829d51 identify existing code to preserve, not proof of
+successor behavior. Use inert fixtures and disposable registries only.
+
+| ID | Acceptance condition and verification method | Revision / evidence | Status | Missing evidence or blocker |
+|---|---|---|---|---|
+| S01 | Re-run legacy JSON import, CLI, retained update and report comparisons unchanged | b829d51 T71–75, rules_cli.py | NOT_STARTED | Compatibility after extension |
+| S02 | Activate independent publishers with overlapping IDs and independent version sequences | ADR-016 | NOT_STARTED | Multi-pack coexistence and separation |
+| S03 | Validate bounded signed manifests, schema, size and member digests; reject duplicates and ambiguous paths | b829d51 indicators.validate | NOT_STARTED | Pack envelope controls |
+| S04 | Verify valid signatures with pinned publisher keys; deny foreign keys and unauthorized rotation | ADR-016 | NOT_STARTED | Authenticated update controls |
+| S05 | Exercise malformed, unsupported and unapproved imports; verify no auto-activation through any configured adapter | ADR-016 import contract | NOT_STARTED | Negative controls and adapter coverage |
+| S06 | Validate portable YARA provenance, positive and negative fixtures, isolation, timeout, scope and forbidden dependencies | b829d51 worker.py | NOT_STARTED | Bundled rules only |
+| S07 | Round-trip provenance, license, confidence, scope, signer, review and activation history in SQLite and reports | ADR-016 | NOT_STARTED | Metadata and audit trail |
+| S08 | Test correction, retirement, revocation, expiry, anti-rollback and inconsistent histories across restarts | b829d51 indicator_updates | NOT_STARTED | Lifecycle transitions |
+| S09 | Inject validation and commit failures; retain the last valid set without reviving withdrawn content | b829d51 rules_cli.py | NOT_STARTED | Transactional controls |
+| S10 | Compare stored hashes, identities and versions; prove selective invalidation and no unconditional weight reads | b829d51 audit.run | NOT_STARTED | Impact planning and historical labeling |
+| S11 | Exercise all indicator kinds, scoped patterns, partial reads and unsupported cases; mandatory gaps prevent PASS | b829d51 indicators.matches | NOT_STARTED | Match semantics and coverage reconciliation |
+| S12 | Verify disconnected local import, review, activation and use with no external requests | ADR-016 | NOT_STARTED | Offline controls |
+| S13 | Re-run applicable INV-001–020 checks including non-execution, local privacy and historical integrity | Existing invariant mapping | NOT_STARTED | Post-change regression evidence |
+| S14 | Document schema, key management, adapters, commands, failure recovery and results; reproduce on supported targets | ADR-016 | NOT_STARTED | User documentation and qualification |

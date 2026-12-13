@@ -1,6 +1,6 @@
 # MAVRIS decision records
 
-Recorded 2026-12-13 against rc9. Dates identify formalization, not first implementation. For a proposal the date is its submission date. ACCEPTED sets direction, not qualification. Record a replacement by linking both IDs and marking the old record SUPERSEDED; retain its rationale. Keep REJECTED proposals for context.
+ADR-001–015 were recorded 2026-12-13 against rc9. Later records identify their own baselines. Dates identify formalization, not first implementation. For a proposal the date is its submission date. ACCEPTED sets direction, not qualification. Record a replacement by linking both IDs and marking the old record SUPERSEDED; retain its rationale. Keep REJECTED proposals for context.
 
 See the [acceptance ledger](../../qualification/definition-of-done.md) for revisions, requirements and test keys. Module names refer to `app/` unless otherwise specified. Context numbers refer to the [ownership table](../bounded-contexts.md).
 
@@ -19,3 +19,4 @@ See the [acceptance ledger](../../qualification/definition-of-done.md) for revis
 - [ADR-013 · Independent identity](ADR-013.md) — ACCEPTED
 - [ADR-014 · Qualification is not publication](ADR-014.md) — ACCEPTED
 - [ADR-015 · Comparative value qualification](ADR-015.md) — ACCEPTED
+- [ADR-016 · Portable Signature Packs and Threat Intelligence](ADR-016.md) — ACCEPTED, successor implementation pending
