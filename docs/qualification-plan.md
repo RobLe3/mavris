@@ -1,4 +1,4 @@
-# model-audit qualification sequence
+# MAVRIS qualification sequence
 
 This is a work plan, not a release or support claim. The original v1 requirements
 and Goals A and B are cumulative. Preserve the private repository, one Python
@@ -28,13 +28,16 @@ Require secret checks and artifact content review before release.
    and separate research provenance. Block affected redistribution on unknown
    rights. Produce LICENSE, NOTICE.md, LICENSES/, THIRD_PARTY_NOTICES.md and
    docs/licensing.md. Do not publish, reserve names or create signing identities.
-4. Build one PEP 517 sdist and wheel with packaged rules and shared model-audit
-   and python -m model_audit entry points. Start with Python 3.12. Verify proposed
-   distribution name before use. Pin build tools separately. Lock approved
+4. Build one PEP 517 sdist and wheel with packaged rules and shared `mavris`,
+   `model-audit` (compatibility) and `python -m mavris` entry points. Start
+   with Python 3.12. Recheck `mavris` distribution and namespace availability
+   before finalizing package metadata. Pin build tools separately. Lock approved
    binary wheels per target with exact versions, URLs, filenames and SHA-256;
    no fallback to source builds. Record libc requirements. Validate installation
    from source, built wheel and local hash-locked wheelhouse.
-5. Produce per-user dependency-managed setup first, then self-contained offline
+5. Use `mavris-VERSION-macos-arm64.tar.gz`, `mavris-VERSION-linux-x86_64.tar.gz`
+   and `mavris-VERSION-windows-x86_64.zip` conventions for qualified targets.
+   Preserve legacy state in place on upgrades. Produce per-user dependency-managed setup first, then self-contained offline
    setup from the same release. Both automate all scanner installation, verify
    prerequisites, space, release hashes and isolation, stage changes with rollback,
    respect active-run locks and existing commands, run doctor and offer only
@@ -88,3 +91,13 @@ unrestricted scanners when mandatory isolation fails.
 on uninstall · 13 explicit complete removal · 14 offline · 15 Unicode/spaces ·
 16 unattended · 17 unsupported CPU · 18 model bytes unchanged · 19 offline
 network denial and no attempts · 20 all notices included.
+
+## Identity and continuity
+
+The private repository was renamed in place to [RobLe3/mavris](https://github.com/RobLe3/mavris).
+The original checkout directory remains named `model-audit`. Its existing
+workspace-scoped memory stays attached to that root; MAVRIS maps to that same
+project. Do not copy records to another namespace or query global memory.
+Do not rename the checkout without separately arranging memory continuity.
+Past release records and identifiers remain historical evidence. Existing
+`LMSCA-*` definitions stay stable; reserve `MAVRIS-*` for new definitions.

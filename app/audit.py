@@ -6,9 +6,33 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular, H
 import indicators, incidents, isolation
 
-BASE = Path(__file__).resolve().parents[1]
+CODE = Path(__file__).resolve().parents[1]
+
+
+def state_dir(code):
+    # The installer binds one state root; never switch on later changes to HOME contents.
+    marker = code / "state-kind"
+    if not marker.exists():
+        if code.parent == Path.home() / ".local/lib/mavris":
+            raise RuntimeError("missing MAVRIS installation binding")
+        return code  # isolated source/test trees
+    kind = marker.read_text().strip()
+    if kind == "legacy":
+        state = Path.home() / ".local/share/model-audit"
+        if not (state / "registry.sqlite3").is_file():
+            raise RuntimeError("existing audit registry unavailable")
+    elif kind == "macos" and sys.platform == "darwin":
+        state = Path.home() / "Library/Application Support/mavris"
+    else:
+        raise RuntimeError("unsupported MAVRIS installation binding")
+    if state.resolve() != state or Path(sys.prefix).resolve() != state / "venv":
+        raise RuntimeError("unexpected MAVRIS environment")
+    return state
+
+
+BASE = state_dir(CODE)
 APP = "1.0.0-rc9"
-WORKER = Path(__file__).with_name("worker.py")
+WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
 
@@ -50,7 +74,7 @@ def reports(base, r):
     dest = base / "reports" / str(r["run"])
     atomic(dest.with_suffix(".json"), s)
     body = (
-        "<meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>model-audit</title><style>body{font:16px system-ui;margin:4%;color:#163047}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:1em;background:#eef5fa}details{margin:.5em}</style><h1>model-audit</h1>"
+        "<meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>MAVRIS</title><style>body{font:16px system-ui;margin:4%;color:#163047}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:1em;background:#eef5fa}details{margin:.5em}</style><h1>MAVRIS</h1><p>Model Artifact Verification, Risk and Integrity Scanner · Verify before you infer.</p>"
         + html.escape(str(datetime.datetime.now().astimezone()))
         + "<pre>"
         + html.escape(json.dumps(r["summary"], indent=2))
@@ -60,7 +84,7 @@ def reports(base, r):
     if "primary_decisions" in r["summary"]:
         body += "<p>Primary decisions count each candidate once. INCOMPLETE in the top-level totals includes blocked candidates with gaps. A candidate is not necessarily an installed model.</p>"
     if r.get("mode") == "quick":
-        body += "<h2>Triage only · no approvals</h2><p>NOW: inspect first. BEFORE_USE: inspect before use. NO_NEW_SIGNAL: keep previous restrictions. Use <code>model-audit --full --model PATH</code> for a fresh assessment.</p>"
+        body += "<h2>Triage only · no approvals</h2><p>NOW: inspect first. BEFORE_USE: inspect before use. NO_NEW_SIGNAL: keep previous restrictions. Use <code>mavris --full --model PATH</code> for a fresh assessment.</p>"
         order = {"NOW": 0, "BEFORE_USE": 1, "NO_NEW_SIGNAL": 2}
         models = sorted(models, key=lambda m: order[m["priority"]])
     for m in models:
@@ -863,8 +887,8 @@ def assess(key, files, args, c, rules, cache, counts):
 
 def cli():
     p = argparse.ArgumentParser(
-        prog="model-audit",
-        description="Read-only static inspection. Recommendations only.",
+        prog="mavris",
+        description="MAVRIS · Model Artifact Verification, Risk and Integrity Scanner. Verify before you infer. Read-only static inspection. Recommendations only.",
     )
     modes = p.add_mutually_exclusive_group()
     for flag, helptext in {
@@ -1035,10 +1059,10 @@ def run(base, args, c, versions, rules, db):
         versions=versions,
         rules=rules,
         policy=sha((base / "config.toml").read_bytes()),
-        yara_sha256=sha((BASE / "rules/radar.yar").read_bytes()),
+        yara_sha256=sha((CODE / "rules/radar.yar").read_bytes()),
         environment=dict(python=sys.version.split()[0], platform=sys.platform),
         investigation=args.investigate,
-        code=sha(b"".join(x.read_bytes() for x in sorted((base / "app").glob("*.py")))),
+        code=sha(b"".join(x.read_bytes() for x in sorted((CODE / "app").glob("*.py")))),
     )
     policy = sha(
         json.dumps(
@@ -1256,7 +1280,7 @@ def run(base, args, c, versions, rules, db):
     db.commit()
     if quick:
         say(
-            "Triage only. NOW = investigate signals promptly; BEFORE_USE = full scan before use; NO_NEW_SIGNAL preserves prior restrictions. Run model-audit --full --model PATH"
+            "Triage only. NOW = investigate signals promptly; BEFORE_USE = full scan before use; NO_NEW_SIGNAL preserves prior restrictions. Run mavris --full --model PATH"
         )
     say(
         "Primary decisions",
@@ -1295,7 +1319,7 @@ def main():
     ):
         raise ValueError()
     incidents.validate_config(c)
-    seed = (BASE / "rules/seed.json").read_bytes()
+    seed = (CODE / "rules/seed.json").read_bytes()
     if sha(seed) != "d507eac6ba8e5c595a923864670704a7625d1dc9b9cd9bf3c926b58f876af736":
         raise ValueError("rule integrity")
     active = BASE / "rules/active.json"
@@ -1314,7 +1338,7 @@ def main():
         )
     ):
         raise ValueError("invalid runtime version map")
-    versions = {"model-audit": APP}
+    versions = {"mavris": APP}
     for name in (
         "gguf-radar",
         "modelaudit",
@@ -1329,7 +1353,7 @@ def main():
         except Exception:
             versions[name] = "missing"
     if (
-        sha((BASE / "rules/radar.yar").read_bytes())
+        sha((CODE / "rules/radar.yar").read_bytes())
         != "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87"
     ):
         raise ValueError("YARA rule drift")
@@ -1357,8 +1381,9 @@ def main():
             say("Approved data SHA-256", supplement["digest"])
         return 0
     if args.doctor:
+        say("MAVRIS · Verify before you infer.")
         say(versions)
-        for line in (BASE / "requirements.lock").read_text().splitlines():
+        for line in (CODE / "requirements.lock").read_text().splitlines():
             name, v = line.split()[0].split("==")
             if version(name) != v:
                 raise ValueError("dependency drift")

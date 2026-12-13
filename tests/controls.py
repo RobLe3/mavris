@@ -26,10 +26,10 @@ with tempfile.TemporaryDirectory() as d:
     basic = """from pathlib import Path
 import sys,os,socket
 assert Path(sys.argv[1]).read_text()=="test"
-assert os.getenv("MODEL_AUDIT_TEST_MARKER") is None
+assert os.getenv("MAVRIS_TEST_MARKER") is None
 q=Path(sys.argv[2])
 """
-    os.environ["MODEL_AUDIT_TEST_MARKER"] = "inert"
+    os.environ["MAVRIS_TEST_MARKER"] = "inert"
     for label, action in [
         ("other file read", 'assert q.read_text()=="private marker"'),
         ("write", 'q.with_suffix(".out").write_text("inert")'),

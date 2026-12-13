@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+umask 077
+app="$HOME/.local/lib/mavris/current"
+case "$(/bin/cat "$app/state-kind")" in
+  legacy) state="$HOME/.local/share/model-audit";;
+  macos) state="$HOME/Library/Application Support/mavris";;
+  *) echo "MAVRIS: missing or invalid installation binding" >&2; exit 40;;
+esac
+exec "$state/venv/bin/python" -IB "$app/app/audit.py" "$@"

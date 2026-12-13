@@ -1,18 +1,38 @@
-# model-audit
+# MAVRIS
 
-Local Model Supply Chain Auditor · 1.0.0-rc9
+Model Artifact Verification, Risk and Integrity Scanner
 
-Static, sequential, local recommendations for macOS arm64. This is a release candidate,
-not an authorization mechanism. It does not stop applications from loading models.
-A trusted digest confirms byte identity with that release, not training safety or
-equivalence between a quantization and its base model.
+**Verify before you infer.**
 
-See [qualification sequence](docs/qualification-plan.md) for the planned portable
-release and setup gates. This checkout is still a macOS qualification candidate.
+MAVRIS inspects local AI model artifacts before you expose them to an inference
+runtime, coding agent or other tool-enabled environment. It discovers model
+packages, checks their structure and contents, compares trusted digests when
+available and records evidence in local SQLite, JSON and HTML. It never needs
+to execute a model to inspect it. It cannot guarantee model safety or stop
+other applications from loading a model.
+
+**1.0.0-rc9 · macOS arm64 qualification candidate.** Linux and Windows are
+planned, not qualified. See the [verification results](results/STATUS.md) and
+[qualification sequence](docs/qualification-plan.md).
+
+## Start here
+
+For an installed copy:
+
+    mavris --doctor
+    mavris --quick
+    mavris --model "/path/to/model"
+
+For the private checkout, see [macOS source setup](#macos-source-setup).
+MAVRIS was previously developed under the names `model-audit` and LMSCA.
+The old command `model-audit` invokes the same implementation. Historical
+versions, finding IDs such as `LMSCA-TPL-001` and reports are not rewritten.
+The planned distribution and Python namespace are `mavris`. No package has
+been published; do not install an unverified namesake.
 
 ## Choose the inspection depth
 
-Start with `model-audit --quick` for triage. It searches known application stores and configured roots, not all of home. For a single package use `model-audit --quick --model "/path/to/package"`. The fast path reads the first and last 64 KiB of a weight file; for text the prefix expands to 512 KiB. It checks simple file and executable signatures, selected instruction patterns, known full-file digests only when every byte fits, and compares metadata and window hashes when available. It cannot see interior changes outside those windows or replace structural analysis. Sampled fingerprints are not trusted reference hashes.
+Start with `mavris --quick` for triage. It searches known application stores and configured roots, not all of home. For a single package use `mavris --quick --model "/path/to/package"`. The fast path reads the first and last 64 KiB of a weight file; for text the prefix expands to 512 KiB. It checks simple file and executable signatures, selected instruction patterns, known full-file digests only when every byte fits, and compares metadata and window hashes when available. It cannot see interior changes outside those windows or replace structural analysis. Sampled fingerprints are not trusted reference hashes.
 
 * **NOW**: prioritize full inspection of a changed window, suspicious pattern, source, unsafe format, inaccessible artifact, or previously blocked package. A lead is not a diagnosis.
 * **BEFORE_USE**: new or changed package without a signature alert. Run a full audit before first use or reuse after changes.
@@ -20,21 +40,21 @@ Start with `model-audit --quick` for triage. It searches known application store
 
 The HTML report puts NOW first and shows the reason next to each package. A changed window, a small-file digest mismatch or a failed read stays urgent across repeat screens and forces a fresh attempt with `--new`, even if the filesystem metadata still matches. Other leads, such as a source file, may recur after review. Read the previous full decision separately.
 
-Use `model-audit --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
+Use `mavris --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
 
 ## Run
 
-    model-audit --doctor
-    model-audit --inventory
-    model-audit --model "/absolute/path/to/model"
-    model-audit --new --online
-    model-audit --full
-    model-audit --root "/Volumes/LocalDisk/models"
-    model-audit --all-local
-    model-audit --investigate --model "/absolute/path/to/model"
-    model-audit --findings
-    model-audit --history
-    model-audit --update-rules
+    mavris --doctor
+    mavris --inventory
+    mavris --model "/absolute/path/to/model"
+    mavris --new --online
+    mavris --full
+    mavris --root "/Volumes/LocalDisk/models"
+    mavris --all-local
+    mavris --investigate --model "/absolute/path/to/model"
+    mavris --findings
+    mavris --history
+    mavris --update-rules
 
 No arguments means a fresh scan. Inventory does not grant approval. After interruption
 use --new: matching metadata and policy can reuse committed results, including
@@ -76,9 +96,11 @@ a missing external reference and an unsupported layout can affect one package.
 A ModelAudit parser disagreement is not a claim that a file is malicious.
 Historical records retain their original version keys and finding identifiers.
 
-The launcher lives in ~/.local/bin. If needed, use the absolute path or add
-`alias model-audit="$HOME/.local/bin/model-audit"` to your own zsh configuration.
-Local state is in ~/.local/share/model-audit, including config.toml, registry.sqlite3,
+Both commands live in `~/.local/bin`. If this directory is not on PATH, use
+`"$HOME/.local/bin/mavris"`. No alias is required. Existing installations
+keep state and their dependency environment at `~/.local/share/model-audit/`.
+New macOS installations use `~/Library/Application Support/mavris/`.
+Both layouts contain config.toml, registry.sqlite3,
 reports/RUN.json and reports/RUN.html. Treat these as sensitive. Do not commit them.
 SQLite stores one immutable model result per run with JSON check, evidence, reference
 and incident records. Views: artifacts, findings. A started run without a finish
@@ -166,7 +188,7 @@ sources are recorded as gaps. Never supply password stores or secret files.
 ## Implementation and limits
 
 GGUF Radar supplies the maintained parser, local scan and Jinja AST analysis.
-When a parsed GGUF directory contains an unknown quantization type, model-audit
+When a parsed GGUF directory contains an unknown quantization type, MAVRIS
 inspects available metadata and templates separately but does not guess tensor
 sizes, infer trailing payload regions or claim a full scanner verdict.
 ModelAudit is called through selected scanner classes, not the universal dispatcher.
@@ -208,20 +230,53 @@ The loopback-bind and fork controls run separately in tests/controls.py.
 The LM Studio CLI inventory and supervisor are outside that child profile.
 No assumption of safety against parser vulnerabilities or active local attackers.
 
-## Reproduce
+## macOS source setup
 
-On macOS arm64 with Python 3.12 and sandbox-exec, from a trusted checkout:
+Use a trusted checkout of [RobLe3/mavris](https://github.com/RobLe3/mavris)
+with private repository access. This interim source installer targets macOS
+arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
+automatically start a model scan. A release installer and offline wheelhouse
+are not yet qualified.
 
-    base="$HOME/.local/share/model-audit"
-    python3 -m venv "$base/venv"
-    "$base/venv/bin/python" -Im pip install --only-binary=:all: --require-hashes -r requirements.lock
-    sh deploy.sh
+**Existing rc9 installation:** from the checkout, run `sh deploy.sh` using
+the existing verified environment. Do not initialize a new environment.
+The script checks the previous launcher, registry integrity, rules, dependency
+lock and exclusive audit lock. It refuses to replace unrelated commands or
+choose between two registries. It stages code outside the state directory and
+runs the doctor before activation. Stop if it reports an error.
+
+**Fresh installation only** (requires network access to obtain approved
+wheels; run from the checkout in a subshell):
+
+    (
+      set -eu
+      umask 077
+      base="$HOME/Library/Application Support/mavris"
+      test ! -e "$HOME/.local/share/model-audit"
+      test ! -e "$base"
+      python3.12 -m venv "$base/venv"
+      "$base/venv/bin/python" -Im pip install --only-binary=:all: --require-hashes -r requirements.lock
+      sh deploy.sh
+      "$HOME/.local/bin/mavris" --doctor
+    )
+
+Code is staged in `~/.local/lib/mavris/`. The `current` link selects one
+implementation for both commands. The installation binding controls which
+state directory is used. Do not delete the original state or venv. If rolling
+back the initial rename, stop all audits first. Verify the saved launcher
+`~/.local/lib/mavris/legacy-launcher.rc9` against the pre-rename Git revision,
+then restore that executable at `~/.local/bin/model-audit` **by replacing
+the symlink itself**, never copying through it. Remove only the new
+`~/.local/bin/mavris` link after verifying its target. The original code and
+registry are still in place. Do not remove historical reports or model files.
+
+To run the regression suite in the prepared environment, set `base` to the
+applicable state directory above, then run:
+
     "$base/venv/bin/python" -IB tests/test_audit.py
-    "$HOME/.local/bin/model-audit" --doctor
-
-The deploy script installs this checkout's code and launcher; use only for a fresh
-installation or intentional replacement. It preserves an existing config and registry.
-The synthetic suite uses temporary directories and inert bytes, never downloaded models.
+    "$base/venv/bin/python" -IB tests/test_evidence.py
+    "$base/venv/bin/python" -IB tests/controls.py
+    "$base/venv/bin/python" -IB tests/rules_cli.py
 
 ### Optional upstream template comparison
 
@@ -269,3 +324,19 @@ cannot issue PASS. The separate sidecar_mib limit defaults to 32 MiB; the
 16 MiB default header_mib still applies to Safetensors headers. Both settings
 are bounded at 64 MiB. Scanner output includes failed check names, skip counts
 and bounded outcome identifiers; an inconclusive external scan remains a gap.
+
+
+## Credits and licensing
+
+MAVRIS combines [Root0ne's GGUF Radar](https://github.com/Root0ne/gguf-radar)
+with selected static scanners from [Promptfoo ModelAudit](https://github.com/promptfoo/modelaudit).
+ModelAudit is a separate upstream project, not the MAVRIS application.
+Other components include [Safetensors](https://github.com/safetensors/safetensors),
+[GGML](https://github.com/ggml-org/ggml), [YARA](https://github.com/VirusTotal/yara),
+[NumPy](https://numpy.org/) and [ONNX](https://onnx.ai/). See [NOTICE.md](NOTICE.md)
+for rule attribution and the Malspark research source, and [sources.tsv](sources.tsv)
+for dependency provenance. No affiliation or endorsement is implied.
+
+Apache-2.0 is proposed for original MAVRIS code only, subject to owner approval,
+rights and dependency review. The Radar YARA rules retain CC BY 4.0. This
+private checkout is not a licensed release bundle.

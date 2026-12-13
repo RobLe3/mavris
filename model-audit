@@ -1,5 +1,1 @@
-#!/bin/sh
-set -eu
-umask 077
-base="$HOME/.local/share/model-audit"
-exec "$base/venv/bin/python" -IB "$base/app/audit.py" "$@"
+mavris

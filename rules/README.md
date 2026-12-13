@@ -1,11 +1,11 @@
 # Verified local indicator updates
 
 The bundled campaign hashes and Radar YARA data are pinned in the application.
-No network request is made by either update command. Bare `model-audit --update-rules`
+No network request is made by either update command. Bare `mavris --update-rules`
 checks those pins and the latest approved supplement. To load a new, reviewed
 supplement use:
 
-    model-audit --update-rules --rules-file /absolute/path/indicators.json --rules-sha256 TRUSTED_SHA256
+    mavris --update-rules --rules-file /absolute/path/indicators.json --rules-sha256 TRUSTED_SHA256
 
 Obtain the expected digest through a separate trusted channel. A hash from the same
 untrusted download is not independent verification. A matching pin establishes

@@ -173,6 +173,8 @@ if __name__ == "__main__":
             Path(sys.argv[2]).resolve()
             if len(sys.argv) == 3
             else Path.home() / ".local/share/model-audit"
+            if (Path.home() / ".local/share/model-audit").exists()
+            else Path.home() / "Library/Application Support/mavris"
         )
         groups, artifacts, code = reconcile(root, int(sys.argv[1]))
     except Exception as e:

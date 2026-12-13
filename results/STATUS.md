@@ -263,3 +263,30 @@ all matched. Two groups had multiple template files but only one distinct text
 each. Nine source-file alerts, eight custom loading references and one dynamic
 invocation reference remained. These are not new execution evidence.
 See [coverage and correction details](COVERAGE.md).
+
+## MAVRIS identity migration · 1.0.0-rc9
+
+The existing private repository was renamed in place. GitHub repository ID,
+visibility, default branch, checked settings and permissions, branch/tag refs,
+issue and PR identifiers, collaborator roles and workflow snapshot matched
+before new commits. The working directory and isolated project memory stayed
+in place. No publication or licensing change.
+
+The two installed commands resolve to the same executable. From an unrelated
+working directory, help, doctor, history and findings had identical output and
+exit 0. Both rejected incompatible modes with exit 2 and a held audit lock
+with exit 40. An initial path check caught a staging symlink issue; resolving
+the worker from the code root fixed it. Staging now tests the symlink route.
+The installed main suite passed 119/119, evidence and state binding controls
+9/9. Sandbox and disposable rule-update checks passed. SQLite integrity was OK.
+All 14,377 regular files under the original installation matched by SHA-256,
+inode, mode and modification time, including configuration, registry, rules
+and 78 historical reports (39 runs, 1,394 package records). No second registry
+was created. These are compatibility checks, not a new workstation scan.
+The code/policy digest changes with deployment; future incremental checks can
+require fresh inspection. Previous fingerprints and findings remain on record.
+
+No installed Python module or distribution collision was found for mavris
+in the checked environment. The PyPI project JSON and simple index endpoints
+returned 404 at migration time; this does not establish entitlement, availability
+at publication time or trademark clearance. No name was reserved.

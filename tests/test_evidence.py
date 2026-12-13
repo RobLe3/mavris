@@ -2,11 +2,50 @@
 
 import contextlib, io, json, sqlite3, sys, tempfile, unittest
 from pathlib import Path
+from unittest.mock import patch
 
 here = Path(__file__).resolve().parent
 sys.path[:0] = [str(here), str(here.parent / "app")]
 import audit
 from evidence_check import Discrepancy, reconcile
+
+
+class InstallationBinding(unittest.TestCase):
+    def test_existing_registry_is_required(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            code = home / ".local/lib/mavris/build-example"
+            code.mkdir(parents=True)
+            legacy = home / ".local/share/model-audit"
+            legacy.mkdir(parents=True)
+            with (
+                patch.object(Path, "home", return_value=home),
+                patch.object(sys, "prefix", str(legacy / "venv")),
+            ):
+                with self.assertRaises(RuntimeError):
+                    audit.state_dir(code)
+                (code / "state-kind").write_text("legacy")
+                with self.assertRaises(RuntimeError):
+                    audit.state_dir(code)
+                (legacy / "registry.sqlite3").touch()
+                self.assertEqual(audit.state_dir(code), legacy)
+                self.assertFalse((home / "Library").exists())
+
+    def test_new_binding_cannot_switch_environment(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            code = home / ".local/lib/mavris/build-example"
+            code.mkdir(parents=True)
+            (code / "state-kind").write_text("macos")
+            fresh = home / "Library/Application Support/mavris"
+            with (
+                patch.object(Path, "home", return_value=home),
+                patch.object(sys, "platform", "darwin"),
+            ):
+                with self.assertRaises(RuntimeError):
+                    audit.state_dir(code)
+                with patch.object(sys, "prefix", str(fresh / "venv")):
+                    self.assertEqual(audit.state_dir(code), fresh)
 
 
 class Evidence(unittest.TestCase):

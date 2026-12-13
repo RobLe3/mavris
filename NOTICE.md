@@ -1,3 +1,5 @@
+# MAVRIS notices
+
 ## Third-party indicators
 
 rules/radar.yar is unchanged from @Root0ne, GGUF Radar, commit

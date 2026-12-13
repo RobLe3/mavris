@@ -84,7 +84,7 @@ else: sys.exit(3)
 try: output.write_bytes(b"synthetic")
 except PermissionError: pass
 else: sys.exit(4)
-if os.getenv("MODEL_AUDIT_CONTROL") is not None: sys.exit(5)
+if os.getenv("MAVRIS_CONTROL") is not None: sys.exit(5)
 print("file-controls-ok")
 """
 
