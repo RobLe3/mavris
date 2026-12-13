@@ -281,3 +281,21 @@ per archive verified. Unsigned, private, not cleared for redistribution:
 * SHA256SUMS: `aaeebf7cedf1033aec6255efe3bfd008a13aa3682db9a708ce27d8098f603d38`
 * mavris-1.1.0.dev3-macos-arm64-experimental.tar.gz: `d9508efe91bf4ce1dd387ff4c748c3fb9fee7f29486299c7792cc54d7fbfd505`
 * mavris-1.1.0.dev3-linux-arm64-experimental.tar.gz: `e07362d907b64691f3e51e3292068e8925e74e78542aa666588e80011f7f6a42`
+
+### Discovery build · 36179d0
+
+Private dev4 build19 and review19, with --offline-bundles. Source and wheel
+allowlists passed. After version normalization only audit, discovery, METADATA
+and RECORD changed in the wheel relative to dev3. No candidate indicators or
+experimental rules entered the artifacts. Three CycloneDX XML files validated,
+147/147 outer entries and 212/212 entries per archive matched. No change to
+upstream attribution or unresolved redistribution issues. Unsigned, not public.
+
+| File | SHA-256 |
+|---|---|
+| mavris-1.1.0.dev4-py3-none-any.whl | `4d377ba68c6a62c01db28e694a61711a7dfd63c4a4308b35852e5ceff27b5eb9` |
+| mavris-1.1.0.dev4.tar.gz | `54e6241ddfb3b69f8aea89d3c68e8dc1c6c83344a22a9a1fbc6489ccb89caa93` |
+| SHA256SUMS | `853c006c3f5a9a222a397fc4fcdac7c1adeb6804946a6863ca367432e9d3cc25` |
+| scripts/setup.py | `b96b0ddf60ddbdea71a71f43a593b76328ccaad4e0f18cedfecf6300eb858a06` |
+| mavris-1.1.0.dev4-macos-arm64-experimental.tar.gz | `3265f6e5df84b12ad79bbdffbfa72342f14f5752b4c2e60e4a34983e47284594` |
+| mavris-1.1.0.dev4-linux-arm64-experimental.tar.gz | `8bad147ffb6c33f8b723a92254b9ff400c1b9ef049cb5437031bae8646b873e6` |

@@ -233,3 +233,23 @@ release controls passed 9/9 and 4/4 respectively. Both dev3 archives passed
 the default offline CLI exercise. Linux ran with the additional egress
 control. The LM Studio boundary test used a stub; it did not rescan the
 workstation or requalify a live LM Studio installation.
+
+## Discovery and setup · 36179d0
+
+On macOS 27.2.1 ARM64 (CPython 3.12.8) and local network-disabled Debian 13
+ARM64 container (CPython 3.12.13), dev4 passed 146/146 audit regressions,
+17/17 host and evidence checks, 9/9 setup tests and the rules CLI exercise
+per host. T144–146 use inert samples only. The strengthened T146 exact-match
+and coverage assertions were rerun separately on both hosts. The isolated
+candidate test on each platform retained the documented two heuristic
+limitations in 15 inputs; see the [review register](../signatures/candidates/README.md).
+No production supplement or registry was changed by these tests.
+
+Both hosts built from the offline source checkout with eight locked build
+wheels and their respective locked runtime sets, matched the same application
+wheel pin and passed doctor, history and default uninstall checks in fresh
+homes. Both [offline archives](licensing.md#discovery-build--36179d0)
+passed the existing archive controls. Linux used the additional egress
+filter; the Mac run does not establish absence of network attempts. The
+four release tests and package allowlist checks also passed on macOS.
+These are private development results, not native x86 or Windows evidence.

@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#host-adapter-build--0a2c5ee)
+The two [reviewed ARM64 archives](licensing.md#discovery-build--36179d0)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev3-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev3-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev4-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev4-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -108,7 +108,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev3-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev4-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -189,7 +189,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev3-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev4-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -338,3 +338,48 @@ registry. Exact confirmation then removed the test state directory and
 both commands. The separate synthetic model still contained its original
 bytes. On macOS, 9/9 installer controls and 4/4 release controls passed.
 The tests do not establish atomic recovery from an interrupted purge.
+
+## Troubleshooting and recovery
+
+Use these steps for the private ARM64 installer only. Keep the same account,
+prefix, state path and verified wheel sources. For an offline checkout, add
+the [same wheel options](#offline-or-prebuilt-from-the-checkout) to setup
+commands. For a verified archive, use its own installer without extra wheels.
+Never use setup to change a model or bypass an isolation failure.
+
+| Symptom | Action and successful control |
+|---|---|
+| Unsupported interpreter, architecture or native prerequisite | Run `./install.sh --dry-run` and follow [prerequisite diagnostics](#private-checkout). A supported host must pass preflight before installation. Windows and Intel are not tested targets. |
+| Missing wheel or digest mismatch | Stop. Reacquire the approved set through a trusted channel. Check the [release record](licensing.md#discovery-build--36179d0). Retry only with a verified set. Do not edit pins. |
+| Command conflict or missing command | Check `command -v mavris` and `command -v model-audit`. Do not overwrite another program. Use the absolute managed path printed by setup. For a missing managed launcher run `./install.sh --repair` then `mavris --doctor`. |
+| Active audit or failed upgrade | Let the audit finish. Never remove the lock. After a rejected activation verify the previous command and history. For invalid TOML restore your own last known valid configuration, check `mavris --history`, then retry `./install.sh --upgrade`. Verify doctor and compare prior reports. |
+| Doctor exits 40 | Stop using the installation. For drift, use a separately trusted installer. Check ownership, links and private permissions before restoring known-good state. Do not delete the database. If tampering is suspected preserve evidence before repair. Require matching diagnostics from both commands. |
+| Scanner or isolation unavailable | Check doctor and the specific coverage failure. Restore verified dependencies or use a host with working restrictions. A prior PASS does not qualify the changed environment. |
+| Unreadable model, unsupported mount or missing shards | Check the selected local root and package manifest. Use an authorized complete local package, not a redirected network root. Retry `mavris --full --model "/path/to/package"` only on the affected package. |
+| Unexpected memory use, timeout or interruption | Stop competing work and inspect recorded limits. Retry an interrupted run with `mavris --new` and the same scope. Completed eligible groups may be reused; unfinished groups need fresh work. A repeated timeout remains incomplete. |
+| Missing trusted digest | Obtain an independent, revision-specific reference. Do not paste the locally calculated digest into the trust list to clear the finding. |
+
+### Recovery controls
+
+For source 36179d0 use the [lifecycle test](#reproduce-the-lifecycle-test)
+with `--previous /path/to/ca91004 /path/to/dev3.whl` before the current wheel
+and wheel directories. Use the actual pinned dev3 wheel filename. The
+test deliberately damages disposable state only. It checks refusal before
+overwrite, failed activation, restored configuration and prior history,
+successful upgrade, missing command repair, retained reports and default
+uninstall. It restores known test bytes for tamper controls, not unknown
+production files. It does not simulate forensic recovery or total disk loss.
+
+Related tests: tests/test_setup.py for prerequisite and download failures,
+tests/offline_cli.py for damaged bundles, tests/test_audit.py T12, T19–21,
+T25, T114–115, T129–130 and T143 for packages, resumption and worker failures.
+These are bounded checks, not a demonstration of safe recovery on Windows.
+
+Dev3 to dev4 passed these lifecycle checks in fresh private homes on macOS
+27.2.1 ARM64 and local network-disabled Debian 13 ARM64. Both rejected
+an invalid wheel, an unrelated command, an active lock, invalid configuration,
+an extra package file, overly broad config permissions, a linked registry
+and a modified notice. After restoring the test inputs, both preserved the
+earlier history across upgrade and repair. Default uninstall retained the
+configuration, registry, prior report, synthetic model and unmanaged marker.
+See [platform results](platform-support.md#discovery-and-setup--36179d0).
