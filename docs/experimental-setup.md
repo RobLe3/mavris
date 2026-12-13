@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#mount-policy-build--8516ef5)
+The two [reviewed ARM64 archives](licensing.md#offline-review-build--b6ba941)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev8-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev8-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -108,7 +108,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev7-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev8-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -189,7 +189,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev7-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev8-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -489,3 +489,12 @@ controls and no covered calls during the rehearsal. Both archives passed
 manifest, tamper, installation, doctor, CLI, inert scan, reuse and default
 removal checks. These tests do not establish the absence of connection
 attempts across all Mac processes. C05 remains open.
+
+### dev8 rehearsal
+
+The macOS ARM64 disposable dev7 to dev8 upgrade at b6ba941 passed the
+active-lock and failed-activation checks, staged replacement, integrity
+negatives, repair and history comparison. Uninstall preserved the synthetic
+model, configuration, report, registry and unmanaged marker. This was not
+an upgrade of the installed rc15 auditor. For both ARM64 offline archive
+results see [the build record](licensing.md#offline-review-build--b6ba941).

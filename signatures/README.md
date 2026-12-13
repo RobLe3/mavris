@@ -1,8 +1,8 @@
 # MAVRIS · offline signature pack review
 
-This checkout-only tool verifies **one signed JSON candidate** for review.
+The offline verifier verifies **one signed JSON candidate** for review.
 It never imports rules into SQLite, changes the installed scanner, retrieves
-URLs or approves a publisher. It is not part of the application wheel. The
+URLs or approves a publisher. The
 [research register](candidates/README.md) is unsigned and remains inactive.
 
 Use the reviewed CPython 3.12 environment from the private build on an
@@ -13,6 +13,12 @@ Do not pass private keys. Reject a key supplied solely by the pack.
     python3.12 -IB signatures/verify.py /absolute/path/to/pack \
         --publisher "$PUBLISHER" --pack "$PACK" --public-key "$TRUSTED_PUBLIC_KEY" \
         --first
+
+In the dev8 wheel use the locked environment’s Python and replace
+`signatures/verify.py` with `-m mavris.verify`. This is a separate review
+command, not a way to load signed content into the auditor. A successful
+return verifies the envelope against the caller's inputs, not the
+publisher's detection claims or redistribution rights.
 
 For a successor, replace --first with:
 
@@ -362,3 +368,32 @@ Both ARM64 test environments passed 6 YARA, 6 envelope, 13 registry and
 5 reassessment tests, plus the CLI coexistence exercise. Run the four
 corresponding test modules and `tests/rules_cli.py --coexist` in the
 reviewed isolated CPython environment. No Windows or x86-64 results.
+
+## Installed review controls
+
+At b6ba941, tests/package_contents.py checked exact source and wheel
+allowlists and module bytes. The four packaged modules are verify,
+registry, reassess and yara_review. Research candidates, test keys and
+fixture rules are excluded. The library still requires an explicitly
+supplied disposable database for development. It does not attach to
+the installed auditor automatically.
+
+On macOS ARM64 (CPython 3.12.8) and local Debian 13 ARM64 (CPython
+3.12.13, network-disabled container), all 30 cases passed separately
+from source and from the installed wheel on each host. These are
+the same tests twice, not 60 distinct scenarios. Use the locked
+test interpreter with these scripts, first normally and then with
+MAVRIS_TEST_WHEEL=1 after installing the reviewed wheel:
+
+| Test under tests/ | Cases | Scope |
+|---|---:|---|
+| test_signature_pack.py | 6 | Signed JSON, key mismatch, tampering and directory CLI |
+| test_pack_registry.py | 13 | Transactional lifecycle and independent publisher controls |
+| test_reassess.py | 5 | Historical evidence and missing fields |
+| test_yara_review.py | 6 | Restricted profile, receipts, isolated matches and failure paths |
+
+Both source CLI coexistence exercises passed. The macOS wheel also passed
+the three-entry-point workflow and 19 evidence checks ran successfully
+from source. The Linux wheel passed doctor. These runs used synthetic
+data. They provide no additional real-world detection or approval evidence.
+Signed-pack effects on the production cache and audit decisions remain open.

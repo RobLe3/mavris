@@ -597,3 +597,24 @@ inert scans, incremental reuse and default removal. The Linux observer
 reported no covered egress calls between working controls. The Mac
 observation limits in the [provisioning test](experimental-setup.md#mac-build-step-network-restriction)
 still apply. No release authorization or native dependency clearance follows.
+
+## Offline review build · b6ba941
+
+Unsigned private dev8 engineering artifacts only. The new review modules
+use cryptography 51.0.1 and packaging 26.4 from the existing runtime locks.
+No third-party rule was added. Existing license and native provenance
+blockers remain. The six CycloneDX XML files validated, including the
+x86-64 metadata candidates (not runtime tests). All 199 checksum entries
+verified. Exact SHA-256 values for this build:
+
+    source    5a54a3742920f71192883788a3e03c4e59b71d0604e5954e282cfff6d1806468
+    wheel     e9d084f0a389ace5e4e51250de6c0b35c09ca4be4afab1ce3f2c000fcc31fad4
+    macOS ARM64 archive   bfde2ba9095ff94f4895104d1ae71454ba77bbec18895acbc3850c34bde76365
+    Linux ARM64 archive   c0a0e05107da44f4c6a987eb2e4cb38de4b9a5bbfa21146593d214f0e1d2d689
+    SHA256SUMS            6cf0fe4c72c9c8cbed98da36a7b75de15d73adc6c21515c0a5a39f95cfd2b68d
+
+Both offline rehearsals verified 214 entries per archive, rejected missing,
+modified and external wheels, passed doctor, CLI scope and inert scan
+checks, and removed the disposable installation. The local Debian ARM64
+monitor observed the control events and no covered outbound attempts.
+Equivalent whole-process observation on macOS remains unresolved.

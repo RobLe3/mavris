@@ -4,6 +4,14 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev8 · experimental
+
+The wheel now includes offline signed JSON verification and the private
+registry, historical comparison and restricted YARA review modules.
+The scanner extra declares the two already locked verification libraries.
+No candidate content, trust key or new detector is enabled in audits.
+See [review controls](signatures/README.md#installed-review-controls).
+
 ## 1.1.0.dev7 · experimental
 
 Discovery checks a bounded Darwin ARM64 mount table and rejects unknown
