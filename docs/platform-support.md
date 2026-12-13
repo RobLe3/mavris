@@ -531,3 +531,50 @@ model-supplied paths. This is not a loader simulation: optional mappings
 may be ignored and indirect links may be missed. Source markers are not
 evidence of execution. Identical local digests are not publisher evidence.
 No security decision or platform qualification was promoted by these tests.
+
+### dev12 wheel equivalence
+
+Compare installed dev12 wheel 7f795fda…d47c2f14 from 8177382 on macOS
+27.2.1 ARM64, CPython 3.12.8 and the local network-disabled Debian 13
+ARM64 container, CPython 3.12.13. The sample unit is one synthetic audit
+outcome, not a model family or independent malware detection. Use the same
+wheel, matching target dependency locks and [wheel test](../tests/wheel_cli.py)
+on each host. With the reviewed wheel installed in a disposable venv:
+
+    MAVRIS_TEST_WHEEL=1 "$VENV/bin/python" -IB tests/wheel_cli.py "$VENV" --signed > test.log
+    grep '^equivalence ' test.log > comparison.rows
+    wc -l comparison.rows
+    shasum -a 256 comparison.rows
+
+Require exit zero, all expected rows and byte-identical ordered output
+(`cmp`) for these common properties. The eight earlier `normalized` rows
+remain available separately. The extended rows compare decisions, gaps,
+finding IDs, severity, confidence, coverage class, exit code, prior
+decision, priority, replay and reuse evidence, bytes hashed, artifact
+digests, numerical coverage, scanner results, provenance, targeted
+assurance, source roles, process markers and execution linkage where
+recorded. The comparison uses synthetic basenames, not absolute paths;
+it excludes timestamps, ephemeral signing identities, performance and
+host-specific isolation details. Each run separately verifies signed
+manifest binding. Matching rows cannot establish equivalent sandboxes.
+
+* Rows 1–8: GGUF, caching, quick and targeted checks, integrity mismatch,
+  weightless loader and supplemental indicator.
+* Rows 9–18: pending review, activation, policy change, historical replay,
+  confirmed hash match, recheck after replacement and withdrawal.
+* Rows 19–21: valid Safetensors, same-length corruption with both bounds
+  and digest findings, then sidecar-only inspection retaining the prior
+  restriction. Configuration names one module; it references a sibling.
+  A separate utility has a process marker, not evidence of execution.
+* Rows 22–23: the same valid Safetensors bytes without an independent
+  reference produced REVIEW (PRV-001), not a cached PASS. A different
+  file containing a known NaN matched its fixture reference yet produced
+  REVIEW (WGT-001). Both use exit 10. Neither asserts malicious intent.
+
+At test revision 4fe07c9 all 23 ordered records matched: nine PASS
+(including reuse), seven INCOMPLETE, five BLOCK and two REVIEW. The
+SHA-256 of each comparison.rows file, including the line prefixes and
+newlines, was `cae6dae33e3cf04b4bd617f1f7cb9e9f241d06be12d3d0111bd029bfa28d3fd3`.
+The first 21 records also matched the earlier b2e31e7 trial. This is a
+paired regression result, not a detection-rate estimate or evidence of
+native Windows, x86-64 or additional Linux distribution support.
