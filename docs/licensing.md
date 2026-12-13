@@ -535,3 +535,65 @@ offline flag changed. [Setup results](experimental-setup.md#mac-build-step-netwo
 | scripts/setup.py | `689940887a3995d303ef227e1c7a3e2e93810c04c1a216836a15238da49d3c14` |
 | mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz | `ab3be2883617b78e83c85649a099ab1a30a89aac071b83cb971f4cb947d62b16` |
 | mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz | `6732db2d2292fd1da04c2fe497ae4c80f554e09cbcbafb8154fed791d6921a70` |
+
+### Notice evidence by exact wheel member
+
+Private review32, source 21a003b. The [review index](../scripts/notice_review.json)
+identifies ten packages for which the previous generator could not establish
+a declared SPDX expression. These are **notice text observations**, not
+licensing conclusions about entire binaries. They do not change the
+publisher declaration field, remove unresolved review flags or authorize
+redistribution. The generator verifies the locked wheel first, then requires
+the specific package version, notice path and one reviewed notice digest.
+A changed version, renamed file or different bytes stop generation for a
+listed package. Review a new notice before adding its hash. An unlisted
+component receives no such evidence. Check its inventory separately.
+
+| Selected notice | Text identified | Boundary |
+|---|---|---|
+| GGUF | [MIT](https://spdx.org/licenses/MIT.html) | GGUF Python project, not all of GGML |
+| pyasn1-modules | [BSD-2-Clause](https://spdx.org/licenses/BSD-2-Clause.html) | Two numbered or bulleted redistribution conditions |
+| Jinja2, s3fs, Colorama, SciPy | [BSD-3-Clause](https://spdx.org/licenses/BSD-3-Clause.html) | Includes the non-endorsement clause; SciPy's opening notice only |
+| Safetensors, trove-classifiers | [Apache-2.0](https://spdx.org/licenses/Apache-2.0.html) | Standard license texts, not a review of linked code |
+| pathspec | [MPL-2.0](https://spdx.org/licenses/MPL-2.0.html) | Build dependency |
+| python-dateutil | Apache-2.0 and BSD-3-Clause text | Apache scope names contributions after 2017-12-01 and relicensed contributions. Retain both notices. Do not infer a choice for the whole package. |
+
+The full original files remain in the private notice bundle. No attribution
+was guessed when the reviewed text did not establish the project holder.
+Windows Safetensors has a separate byte digest, matching after line-ending
+normalization. The generator checks original bytes, not normalized text.
+SciPy has three distinct notice digests. Its conditional sections mention
+OpenBLAS, LAPACK, GCC runtime and libquadmath. The project notice is not
+evidence of which of those components a particular binary links.
+
+Reproduce with the reviewed CPython 3.12 environment:
+
+    python3.12 -IB tests/test_release.py
+    python3.12 -IB scripts/release_evidence.py --review-x86 --offline-bundles \
+        evidence/build23 evidence/review32 evidence/runtime-wheels evidence/build-wheels \
+        evidence/linux-aarch64 evidence/linux-x86_64 evidence/windows-amd64
+    (cd evidence/review32 && shasum -a 256 -c SHA256SUMS)
+
+Use a fresh destination. The release suite passed 15/15. All six CycloneDX
+XML files validated. The generator checked the notice properties against
+both JSON and XML. The six inventories contained 34 scoped records:
+7 each for macOS ARM64, Linux ARM64 and candidate Linux x86-64, 8 for
+candidate Windows x86-64, 2 for the Unix build and 3 for the Windows
+build. All other inventory fields matched review31 or the corresponding
+intel-target19b candidate. No x86 installer was generated.
+
+All 199 outer checksums matched. Compared with review31, only inventory.json,
+SBOM.cdx.json and SHA256SUMS changed in the two unsigned private archives.
+These hashes supersede review31 for the notice rehearsal only.
+
+| File | SHA-256 |
+|---|---|
+| SHA256SUMS | `fe3635ab36484eb8190e94d0b132523f9f4f55e0680bd0ae86cddac78cefd582` |
+| mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz | `e6dd69c70d81a280440ed782a76afcd29db25766d11139ad6157da8f2eea1f66` |
+| mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz | `7d033044bf5ecf23fd4f3d38c836358c2e909d3f917339e234711308a183ae0a` |
+
+Both ARM64 rehearsals passed the 214-entry checks, isolated setup, doctor,
+inert scans, incremental reuse and default removal. The Linux observer
+reported no covered egress calls between working controls. The Mac
+observation limits in the [provisioning test](experimental-setup.md#mac-build-step-network-restriction)
+still apply. No release authorization or native dependency clearance follows.
