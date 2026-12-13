@@ -16,9 +16,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev5"
+VERSION = "1.1.0.dev6"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "11615054f2cb76636b164d0c529b484a59cc55690810050bd43ffdd2a3b4463d"
+DIGEST = "28233cf864034c538c17480d7173861908e059fb03e8666d629c5620628def6d"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -868,6 +868,8 @@ def offline_profile(args):
         "THIRD_PARTY_NOTICES.md",
         "SBOM.cdx.json",
         "RELEASE_NOTES.md",
+        "README.md",
+        "SECURITY.md",
         "inventory.json",
         *LOCKS[sys.platform][::2],
     }

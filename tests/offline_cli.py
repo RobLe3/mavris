@@ -4,6 +4,9 @@ import argparse
 import hashlib
 import json
 import os
+import re
+import struct
+import tomllib
 from pathlib import Path
 import subprocess
 import sys
@@ -222,6 +225,55 @@ def exercise(archive, expected, root, removal):
     fixture.write_bytes(b"GGUF")
     run(["mavris", "--quick", "--model", fixture], 30)
     assert b"quick" in run(["mavris", "--history"])
+    if not removal and ("1.1.0.dev6" in name or (base / "README.md").exists()):
+        guide = (base / "README.md").read_text()
+        assert archive.name in guide and (base / "SECURITY.md").stat().st_size
+        app = next((base / "wheels").glob("mavris-*.whl"))
+        assert app.name in guide and app.name.split("-")[1].encode() in doctor
+        table = guide.split("### CLI reference", 1)[1].split("No arguments means", 1)[0]
+        options = re.compile(r"--[a-z][a-z-]*")
+        documented = set(options.findall(table))
+        actual = set(options.findall(run(["mavris", "--help"]).decode()))
+        assert documented == actual, documented ^ actual
+        (registry,) = home.rglob("registry.sqlite3")
+        state = registry.parent
+        config = state / "config.toml"
+        defaults = re.search(r"(?m)^    roots = \[\]\n(?:    [^\n]+\n){4}", guide)[0]
+        assert tomllib.loads(defaults) == tomllib.loads(config.read_text())
+        config.write_text(defaults.replace("roots = []", 'roots = [""]'))
+        run(["mavris", "--doctor"], 40)
+        store = home / "prepared store"
+        store.mkdir()
+        model = store / "fixture.gguf"
+        raw = (
+            struct.pack("<4sIQQQ", b"GGUF", 3, 1, 0, 1)
+            + b"x"
+            + struct.pack("<IQIQ", 1, 1, 0, 0)
+        ).ljust(64, b"\0") + struct.pack("<f", 1)
+        model.write_bytes(raw)
+        roots = json.dumps([str(store)], ensure_ascii=False)
+        config.write_text(
+            defaults.replace("roots = []", "roots = " + roots)
+            + f'[references.{json.dumps(str(model), ensure_ascii=False)}]\n'
+            f'sha256="{digest(model)}"\nsource="inert test vector"\n'
+        )
+        run(["mavris", "--doctor"])
+        run(["mavris", "--model", ""], 2)
+        for n, mode in enumerate(["--inventory", "--full", "--new"], 2):
+            run(["mavris", mode, "--model", store])
+            report = json.loads((state / f"reports/{n}.json").read_bytes())
+            assert (state / f"reports/{n}.html").stat().st_size
+            assert str(model) in json.dumps(report, ensure_ascii=False)
+            if n == 2:
+                assert not report["summary"].get("PASS")
+            elif n == 3:
+                assert report["summary"]["PASS"] == 1
+            else:
+                assert report["summary"]["unchanged"] == 1
+        run(["mavris", "--findings"])
+        assert run(["mavris", "--history"]) == run(["model-audit", "--history"])
+        assert model.read_bytes() == raw
+        print(len(actual), "options, defaults, scope, inventory, full and reuse passed")
     if removal:
         import fcntl
 

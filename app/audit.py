@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev5"
+APP = "1.1.0.dev6"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -807,6 +807,7 @@ def assess(key, files, args, c, rules, cache, counts):
 def cli():
     p = argparse.ArgumentParser(
         prog="mavris",
+        allow_abbrev=False,
         description="MAVRIS · Model Artifact Verification, Risk and Integrity Scanner. Verify before you infer. Read-only static inspection. Recommendations only.",
     )
     modes = p.add_mutually_exclusive_group()
@@ -825,7 +826,9 @@ def cli():
     p.add_argument(
         "--root", action="append", default=[], help="extra local model directory"
     )
-    p.add_argument("--model", help="restrict to one artifact or directory")
+    p.add_argument(
+        "--model", action="append", help="restrict to one artifact or directory"
+    )
     p.add_argument(
         "--all-local",
         action="store_true",
@@ -848,6 +851,19 @@ def cli():
         "--rules-sha256", help="independently verified SHA-256 of supplement"
     )
     args = p.parse_args()
+    if args.model is not None:
+        if len(args.model) != 1 or not args.model[0].strip():
+            p.error("--model requires exactly one nonempty path")
+        args.model = args.model[0]
+    if any(not root.strip() for root in args.root):
+        p.error("--root requires a nonempty path")
+    if (args.history or args.findings or args.doctor) and (
+        args.model or args.root or args.all_local or args.online or args.investigate
+    ):
+        p.error("administrative commands cannot be combined with scan options")
+    if args.inventory and (args.online or args.investigate):
+        p.error("--inventory does not verify provenance or investigate")
+
     if args.rules_file is not None or args.rules_sha256 is not None:
         if not (args.update_rules and args.rules_file and args.rules_sha256):
             p.error(
@@ -1478,6 +1494,15 @@ def main():
         or not 1 <= c["header_mib"] <= 64
     ):
         raise ValueError()
+    roots = c.get("roots")
+    if not isinstance(roots, list) or not all(
+        isinstance(root, str)
+        and root.strip()
+        and "\0" not in root
+        and Path(root).expanduser().is_absolute()
+        for root in roots
+    ):
+        raise ValueError("configured roots must be absolute local paths")
     incidents.validate_config(c)
     seed = (CODE / "rules/seed.json").read_bytes()
     if sha(seed) != "d507eac6ba8e5c595a923864670704a7625d1dc9b9cd9bf3c926b58f876af736":

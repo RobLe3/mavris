@@ -41,7 +41,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "3af43a778d764f8b52d49a255f7a1fbcc258a7e68f4ac6017a871edf44c3a646"
+SDIST_HASH = "650594c9c729f1ad1fcf29186e30a2956d01869d13f2f75ccd2a1adae8913a1d"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (
@@ -390,7 +390,13 @@ def bundle(system, wheels, out):
             if checksum:
                 require(digest(path) == checksum, "Bundle integrity mismatch")
 
-        for item in ("NOTICE.md", "THIRD_PARTY_NOTICES.md", *setup.LOCKS[system][::2]):
+        for item in (
+            "README.md",
+            "SECURITY.md",
+            "NOTICE.md",
+            "THIRD_PARTY_NOTICES.md",
+            *setup.LOCKS[system][::2],
+        ):
             add(out / item, item)
         for item in ("SBOM.cdx.json", "inventory.json"):
             add(out / target / item, item)
@@ -427,7 +433,7 @@ def bundle(system, wheels, out):
             + (
                 "macOS 15+, sandbox-exec and ps."
                 if system == "darwin"
-                else "Linux glibc 2.28+, readable procfs, Landlock ABI 3+ and libseccomp.so.2."
+                else "Linux glibc 2.28+, readable procfs, Landlock ABI 3+ and libseccomp.so.2 recognizing fchmodat2."
             )
             + " Verify archive SHA-256 against a trusted independent record before extraction. "
             "Use a clean disposable account. Keep the extracted directory unchanged. "
@@ -467,6 +473,12 @@ def generate(args, out):
     )
     sdist = dist / f"mavris-{setup.VERSION}.tar.gz"
     require(digest(sdist) == SDIST_HASH, "Unexpected sdist")
+    with tarfile.open(sdist, "r:gz") as source:
+        readme = source.extractfile(f"mavris-{setup.VERSION}/README.md")
+        require(
+            readme and readme.read() == (ROOT / "README.md").read_bytes(),
+            "Guide does not match pinned source",
+        )
     assets = {}
     with zipfile.ZipFile(dist / setup.WHEEL) as archive:
         for name, (rev, url, lic) in ASSETS.items():
@@ -552,6 +564,8 @@ def generate(args, out):
         "install.sh",
         "scripts/setup.py",
         "scripts/release_evidence.py",
+        "README.md",
+        "SECURITY.md",
         "NOTICE.md",
         "THIRD_PARTY_NOTICES.md",
         "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",

@@ -607,6 +607,38 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(self.s["hashed_bytes"], 0)
         self.assertIn("no supported sidecars", self.m["reasons"])
 
+    def test148_reject_ambiguous_scope_before_opening_state(self):
+        for args in (
+            ["--model", ""],
+            ["--model= "],
+            ["--root", ""],
+            ["--on"],
+            ["--model", "one", "--model", "two"],
+            ["--history", "--model", "one"],
+            ["--findings", "--investigate"],
+            ["--doctor", "--all-local"],
+            ["--inventory", "--online"],
+            ["--inventory", "--investigate"],
+        ):
+            with (
+                self.subTest(args=args),
+                patch.object(sys, "argv", ["mavris", *args]),
+                patch.object(A.host, "environment") as host,
+                contextlib.redirect_stderr(io.StringIO()),
+                self.assertRaises(SystemExit) as exc,
+            ):
+                A.main()
+            self.assertEqual(exc.exception.code, 2)
+            host.assert_not_called()
+        with patch.object(
+            sys, "argv", ["mavris", "--model", " path with spaces ", "--online"]
+        ):
+            self.assertEqual(A.cli().model, " path with spaces ")
+        with patch.object(
+            sys, "argv", ["mavris", "--quick", "--root", "one", "--root", "two"]
+        ):
+            self.assertEqual(A.cli().root, ["one", "two"])
+
     def test142_targeted_cli_scope(self):
         for args in (
             [],

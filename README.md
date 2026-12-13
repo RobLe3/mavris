@@ -19,17 +19,101 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev5 experimental source**. The installed
+The checkout now contains **1.1.0.dev6 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-For a **private setup test** in a clean, disposable ARM64 environment, use
-`./install.sh --dry-run` from the trusted checkout. Read the
-[installation, offline, repair and removal instructions](docs/experimental-setup.md)
-before running `./install.sh`. Do not replace the qualified Mac deployment.
-The current candidate is unsigned and has
-[unresolved native dependency risks](docs/licensing.md).
+## Private installation · 1.1.0.dev6
+
+Use a **disposable, non-administrator account** for this experimental build.
+Do not install over the rc15 source deployment. No public download exists.
+Obtain a reviewed private checkout or a matching archive from the owner.
+Do not install a similarly named package from a public index.
+
+| Target | Prerequisites beyond CPython 3.12 with venv and ensurepip | Status |
+|---|---|---|
+| macOS ARM64 | macOS 15+, sandbox-exec and /bin/ps | Experimental; rc15 source alone qualified on 27.2.1 |
+| Linux ARM64 | glibc 2.28+, procfs, Landlock ABI 3+, libseccomp.so.2 recognizing fchmodat2 | Experimental; Debian 13 container only |
+| Intel Mac, Linux x86-64, native Windows | No qualified installer | Not tested; do not substitute another architecture or WSL |
+
+Allow at least 700 MiB free in the installation and temporary locations,
+plus space for retained environments. The installer does not install Python.
+Use python.org on macOS or your distribution's CPython and venv packages
+on Linux. No inference runtime is required.
+
+**Offline archive.** Select the matching file below. Compare the output
+with the independently obtained [private checksum record](docs/licensing.md)
+**before** extracting into a new private directory. Stop on any mismatch.
+
+    # macOS
+    shasum -a 256 mavris-1.1.0.dev6-macos-arm64-experimental.tar.gz
+    # Linux
+    sha256sum mavris-1.1.0.dev6-linux-arm64-experimental.tar.gz
+
+Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
+The archive supplies the application, scanner wheels, rules and defaults.
+Use the following commands there. No model scan starts during setup.
+
+    ./install.sh --dry-run
+    ./install.sh --yes
+    export PATH="$HOME/.local/bin:$PATH"
+    mavris --doctor
+    model-audit --history
+
+Omit --yes to confirm interactively. On a fresh account, history should
+be empty. If doctor fails, stop. Do not remove protections to get a pass.
+
+**Private source checkout.** With authorized Git access, clone
+`https://github.com/RobLe3/mavris.git` and check out the reviewed revision.
+The same setup commands in the repository instead fetch pinned dependencies
+from files.pythonhosted.org and build locally. For a prepared offline
+checkout, replace the install line with the following command. The directory
+must contain every approved runtime wheel for your platform.
+
+    ./install.sh --yes --offline --wheelhouse /path/to/wheels \
+        --wheel /path/to/mavris-1.1.0.dev6-py3-none-any.whl
+
+**Maintenance.** From the verified archive use one operation at a time:
+`./install.sh --upgrade`, `./install.sh --repair` or
+`./install.sh --uninstall`. For checkout-based offline maintenance repeat
+the wheel and wheelhouse arguments. Keep the same account and prefix.
+Uninstallation keeps the registry, settings and reports by default.
+Repair cannot restore a lost registry. Stop all audits before backup or
+maintenance. Save a private copy of the complete state directory first.
+Do not merge registries or copy a database while it is in use. See
+[recovery, removal and troubleshooting](docs/experimental-setup.md).
+The archive includes this guide; repository-relative links to supporting
+documents require the matching private checkout.
+
+## Threat model and decisions
+
+Treat the weights, tokenizer, templates, configuration and source as
+untrusted data. A local digest identifies bytes. An independent reference
+can establish a match to a distribution. Neither establishes that the
+model behaves safely. Trained backdoors, novel instructions, payloads
+outside inspected regions and missing historical events can go undetected.
+
+| Decision, highest precedence first | What to do |
+|---|---|
+| BLOCK | Do not load. Inspect high-risk evidence such as a trusted digest mismatch. Check coverage gaps separately. |
+| INCOMPLETE | Do not infer approval. Resolve missing files, failed checks or unavailable controls where possible. |
+| REVIEW | Resolve suspicious observations, statistical anomalies or missing trust references before use. |
+| PASS | Applicable mandatory checks and provenance passed for the recorded scope. Reassess after changes. |
+
+Severity describes potential impact. Confidence describes how strongly
+the evidence supports the finding. For example, an inert template fixture
+with a credential disclosure instruction in chat_template.jinja can produce
+LMSCA-TPL-001. A tool-enabled runtime could expose data. Without execution
+records, historical execution is unknown, even with high confidence that
+the instruction exists. Compare the trusted template and investigate only
+relevant authorized traces.
+
+Discovery → package grouping → sequential isolated static checks and digest
+comparison → MAVRIS policy → SQLite and escaped JSON/HTML reports.
+Host adapters supply paths, file identity, worker controls and evidence
+sources. Upstream scanners provide observations, not the package verdict.
+See [security reporting](SECURITY.md) and [release notes](RELEASE_NOTES.md).
 
 ## Start here
 
@@ -108,6 +192,35 @@ Use --full --model on the same directory to reassess the entire package.
     mavris --history
     mavris --update-rules
 
+### CLI reference · development build
+
+Choose at most one mode. Use complete option names. Invalid syntax exits 2
+before discovery. An empty shell variable is not a valid model path.
+
+| Mode | Effect |
+|---|---|
+| --help, -h | Print usage without opening state. |
+| --doctor | Check the installation and controls; may initialize private state. |
+| --history | List recorded runs. |
+| --findings | Show outstanding assessment findings, including later targeted findings. |
+| --inventory | Record discovery, not security approval. |
+| --quick | Record offline triage; no investigation, online lookup or extended local sweep. |
+| --targeted | With --model DIR, record offline sidecar checks only. |
+| --new | Inspect changes; report eligible metadata reuse. |
+| --full | Rehash and reassess even when cached evidence exists. |
+| --update-rules | Verify local rules and initialize the bundled snapshot if absent; with both --rules-file FILE and --rules-sha256 HEX, install a separately approved complete replacement supplement. |
+
+| Modifier | Scope |
+|---|---|
+| --model PATH | One file or package directory. Do not combine with extra roots. |
+| --root DIR | Add a local directory; repeatable. This does **not** restrict discovery to that directory. |
+| --all-local | Extend regular discovery to shared local locations. |
+| --online | Allow configured public reference requests during fresh, full or incremental checks only. |
+| --investigate | Correlate findings with authorized evidence during fresh, full or incremental checks. |
+
+Administrative modes do not take scan modifiers. Inspection writes local
+evidence, never repaired models. The rule update is local and never fetches a feed.
+
 No arguments means a fresh scan. Inventory does not grant approval. After interruption
 use --new: matching metadata and policy can reuse committed results, including
 unchanged format limitations (unsupported numerics, architecture or template selection).
@@ -161,7 +274,8 @@ Both commands live in `~/.local/bin`. If this directory is not on PATH, use
 `"$HOME/.local/bin/mavris"`. No alias is required. Existing installations
 keep state and their dependency environment at `~/.local/share/model-audit/`.
 New macOS installations use `~/Library/Application Support/mavris/`.
-Both layouts contain config.toml, registry.sqlite3,
+Linux uses `$XDG_DATA_HOME/mavris/` or `~/.local/share/mavris/`.
+All layouts contain config.toml, registry.sqlite3,
 reports/RUN.json and reports/RUN.html. Treat these as sensitive. Do not commit them.
 SQLite stores one immutable model result per run with JSON check, evidence, reference
 and incident records. Views: artifacts, findings. A started run without a finish
@@ -175,7 +289,24 @@ see scope.excluded and scope.errors. Avoid network, cloud-synced and private roo
 Missing or excluded explicit roots count as coverage errors even when another
 package passes. Relative --root arguments are interpreted from the working
 directory. Optional application defaults that do not exist remain notes.
---all-local adds /Users, /Applications, /opt and /usr/local, not the entire disk.
+--all-local adds /Users, /Applications, /opt and /usr/local on macOS;
+on Linux it adds /home, /opt and /usr/local. Neither covers the entire disk.
+
+In the installed config.toml edit the existing top-level keys, rather than
+appending duplicate keys. Start with the following defaults. To add a
+known store, replace the empty roots array with an array of absolute local
+directory names. The timeout is per worker in seconds (1–86400). Run
+`mavris --doctor` after editing. Keep the file private to the account.
+
+    roots = []
+    timeout = 3600
+    header_mib = 16
+    sidecar_mib = 32
+    log_files = []
+
+A temporary root or invalid path is not a substitute for an empty list.
+Use `mavris --inventory --model "/path/to/package"` to check a single
+directory before requesting security inspection.
 
 Use the package directory for a sharded model. Discovery retains a standard
 Safetensors or .bin weight index even when all weights are nested or missing.
@@ -205,6 +336,10 @@ Use [the offline rule update guide](rules/README.md) to install a strictly valid
 JSON supplement with an independently verified digest. No downloaded code or
 Internet feed is used. Untrusted identity matches do not establish compromise.
 See NOTICE.md for attribution and limits on applicability.
+For exact runtime indicator comparisons, use an optional TOML table
+`[runtime_versions]` with one quoted version per runtime key. Without
+that declaration there is no runtime-version assessment. A match does
+not prove loading, exploitation or malicious intent.
 
 ## Incident evidence
 
@@ -257,6 +392,25 @@ matching records. Offset references assume the source has not since rotated.
 At most 100 records are included in each artifact report. Unreadable or changing
 sources are recorded as gaps. Never supply password stores or secret files.
 
+## Format coverage
+
+| Discovered input | Structure and static payload checks | Templates | Numerical checks |
+|---|---|---|---|
+| GGUF, including projections and split files | GGUF directory and regions, Radar, prefix YARA and streaming signatures | Embedded and adjacent | Supported tensor types only |
+| Safetensors, including MLX and adapters | Official parser, byte ranges, index consistency, selected ModelAudit checks | Adjacent | Supported floats and recognized packing only |
+| Hugging Face snapshots and Ollama packages | Validated cache links or manifest relationships; inner format determines coverage | Package text and recognized layers | Depends on inner weights |
+| PyTorch and pickle candidates, including relevant .bin files | Partial static serialization and archive checks; never unpickle | Adjacent if associated | No general weight analysis |
+| NumPy NPY and NPZ | Bounded headers and archive checks; NPZ coverage incomplete | Adjacent if associated | Supported arrays only |
+| ONNX | Partial static structure; no inference | Adjacent if associated | Not independently verified |
+| Recognized source, configuration and unknown binary sidecars | Text and code indicators where applicable; unknown formats remain incomplete | Recognized text only | Not weight validation |
+
+Full worker fingerprints can be compared with independent SHA-256 references
+for each included file. Manifest consistency alone is not publisher
+authentication. Shard and adapter coverage depends on the package layout.
+A model role such as embedding or reranking does not determine file format.
+No universal loader, numeric decoder or arbitrary nested archive expansion
+is implied.
+
 ## Implementation and limits
 
 GGUF Radar supplies the maintained parser, local scan and Jinja AST analysis.
@@ -297,14 +451,14 @@ Before a full or incremental run launches workers, MAVRIS tests a disposable
 marker outside and inside the profile. Both must read the selected marker.
 Only the unrestricted control may read the sibling marker, write a marker,
 bind an ephemeral loopback socket or fork. No outbound connection is made.
-In dev5 the unrestricted control must also be able to open the existing
+In dev6 the unrestricted control must also be able to open the existing
 marker for update and change its mode. The restricted worker must fail
 both operations. Linux requires libseccomp to recognize fchmodat2.
 A loopback test does not verify every network operation. Reports distinguish
 tested restrictions from broader profile requests and record worker outcomes
 and sampled RSS.
 
-In dev5 each full or targeted worker checks the open descriptor and pathname
+In dev6 each full or targeted worker checks the open descriptor and pathname
 against the dispatched device, inode, size and nanosecond modification and
 change times before and after inspection. A mismatch invalidates the result.
 These snapshots cannot exclude a transient replacement between checks,
@@ -328,6 +482,8 @@ The LM Studio CLI inventory and supervisor are outside that child profile.
 No assumption of safety against parser vulnerabilities or active local attackers.
 
 ## macOS source setup
+
+**Legacy procedure only: check out 15e8509 first. Never run deploy.sh from development HEAD.**
 
 Use a trusted checkout of [RobLe3/mavris](https://github.com/RobLe3/mavris)
 with private repository access. This interim source installer targets macOS
@@ -424,6 +580,17 @@ cannot issue PASS. The separate sidecar_mib limit defaults to 32 MiB; the
 are bounded at 64 MiB. Scanner output includes failed check names, skip counts
 and bounded outcome identifiers; an inconclusive external scan remains a gap.
 
+
+## Performance and testing
+
+The historical Mac ARM64 rc1 sweep hashed 256,850,831,327 bytes in
+4,662.43 seconds across 195 candidate groups. The rc2 known-store QUICK
+sampled 27,873,471 bytes in 1.75 seconds across 56 groups. These workloads
+differ in discovery, scanner coverage and version. They cannot establish
+a speedup. Neither byte count measures total I/O. See [measurements](results/STATUS.md)
+and [matched inert comparisons](results/comparison-dev1.md).
+For private development see [build and test evidence](docs/platform-support.md),
+[release verification](docs/licensing.md) and the [acceptance ledger](docs/qualification/definition-of-done.md).
 
 ## Credits and licensing
 
