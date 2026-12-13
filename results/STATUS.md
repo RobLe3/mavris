@@ -47,3 +47,15 @@ Quick never approves. Two initial phrase matches came from adjacent vocabulary
 entries rather than instructions. The revised filter and regression test distinguish
 those. Different discovery scope and warm caches preclude a general speedup claim.
 All model names, local paths, private logs, reports and raw inventory stay local.
+
+## Corrected inventory and matched timing
+
+A new home/application inventory took 189.95 s: 148 candidate groups, all seven
+LM Studio entries matched, no recorded discovery errors, 9,888 excluded entries.
+All 148 group keys occurred in the initial scan; this is not a new full assessment.
+
+On one 84,106,624-byte GGUF, CLI stage times in quick/full/full/quick order were
+0.01 / 1.73 / 1.36 / 0.01 seconds (rounded, excluding startup). Both quick runs
+reported no new signal and both full runs retained incomplete coverage for an
+unsupported numeric representation plus a missing trusted digest. Neither mode
+approved the artifact. One warm, small input cannot predict disk-wide performance.
