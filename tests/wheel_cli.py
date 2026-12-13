@@ -146,8 +146,9 @@ with tempfile.TemporaryDirectory() as work:
     assert matched["decision"] == "BLOCK" and matched["incomplete"]
     assert any(x["id"] == "LMSCA-IOC-003" for x in matched["findings"])
     assert helper.read_bytes() == marker
+
     # Compare only synthetic security properties, never host paths or times.
-    for n in range(1, 9):
+    def compare(n, *, extended=False):
         r = report(n)
         m = r["models"][0]
         findings = sorted(
@@ -160,6 +161,58 @@ with tempfile.TemporaryDirectory() as work:
             )
             for x in m.get("findings", [])
         )
+        # Keep the original eight-row series comparable with older wheels.
+        # The extended record also compares verification and reuse semantics.
+        changes = m.get("changes")
+        replay = (
+            changes.get("signed_reassessment", {}) if isinstance(changes, dict) else {}
+        )
+        assessment = m.get("assessment", {})
+        artifacts = []
+        for a in m["artifacts"]:
+            checks = a.get("checks", {})
+            artifacts.append(
+                dict(
+                    member=Path(a["path"]).name,
+                    format=a["format"],
+                    fingerprint=a.get("sha256"),
+                    invalid=a.get("invalid", False),
+                    provenance=a.get("provenance", {}).get("verified"),
+                    assurance=a.get("assurance"),
+                    numeric=a.get("numeric"),
+                    radar=checks.get("Radar"),
+                    modelaudit=checks.get("ModelAudit", {}).get("success"),
+                )
+            )
+        record = dict(
+            mode=r["mode"],
+            exit=r["summary"]["exit"],
+            decision=m["decision"],
+            gaps=m.get("incomplete"),
+            previous=m.get("previous_full_decision"),
+            priority=m.get("priority"),
+            findings=findings,
+            hashed_bytes=r["summary"].get("hashed_bytes"),
+            reused=m.get("original_run"),
+            replay=replay.get("status"),
+            comparisons=replay.get("comparisons"),
+            execution=assessment.get("execution_chain_recorded"),
+            references=assessment.get("reference_matches"),
+            roles=sorted(
+                (
+                    Path(x["path"]).name,
+                    x["role"],
+                    x["process_or_dynamic_marker"],
+                    x["reference_match"],
+                )
+                for x in assessment.get("source_roles", [])
+            ),
+            unresolved=len(assessment.get("unresolved", [])),
+            artifacts=sorted(artifacts, key=lambda a: a["member"]),
+        )
+        print("equivalence", json.dumps(record, sort_keys=True, allow_nan=False))
+        if n > 8 or extended:
+            return
         print(
             "normalized",
             json.dumps(
@@ -173,6 +226,9 @@ with tempfile.TemporaryDirectory() as work:
                 ]
             ),
         )
+
+    for n in range(1, 9):
+        compare(n)
     assert model.read_bytes() == raw
     assert len({cli(i, 0, "--history") for i in range(3)}) == 1
     if "--signed" in sys.argv:
@@ -262,7 +318,75 @@ with tempfile.TemporaryDirectory() as work:
         assert report(15)["models"][0]["decision"] == "BLOCK"
         assert model.read_bytes() == raw
         db.close()
+        for n in range(9, 19):
+            compare(n)
         print("Signed wheel PASS, pending gap, BLOCK, reuse and withdrawal verified.")
+
+        # Use a second fresh home so revoked content cannot mask a false PASS
+        # or force INCOMPLETE in the following independent package controls.
+        home = Path(work).resolve() / "Safetensors Ω"
+        home.mkdir(mode=0o700)
+        env["HOME"] = str(home)
+        state = home / "Library/Application Support/mavris"
+        if sys.platform == "linux":
+            env["XDG_DATA_HOME"] = str(home / "data")
+            state = home / "data/mavris"
+        cli(0, 0, "--doctor")
+        package = home / "fixture α"
+        package.mkdir()
+        weight = package / "model.safetensors"
+        header = b'{"weight":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
+        header += b" " * (-len(header) % 8)
+        valid = struct.pack("<Q", len(header)) + header + struct.pack("<f", 2)
+        weight.write_bytes(valid)
+        with (state / "config.toml").open("a") as f:
+            f.write(
+                f'\n[references.{json.dumps(str(weight), ensure_ascii=False)}]\nsha256="{hashlib.sha256(valid).hexdigest()}"\nsource="inert independent fixture"\n'
+            )
+        cli(1, 0, "--full", "--model", package)
+        good = report(1)["models"][0]
+        assert (
+            good["decision"] == "PASS"
+            and good["artifacts"][0]["numeric"]["mode"] == "FULL"
+        )
+        assert good["assessment"]["reference_matches"] == 1
+        # Same length, invalid bounds and wrong digest: both must remain visible.
+        weight.write_bytes(valid.replace(b"[0,4]", b"[4,8]"))
+        cli(0, 20, "--full", "--model", package)
+        bad = report(2)["models"][0]
+        assert bad["decision"] == "BLOCK"
+        assert any(x["id"].startswith("LMSCA-STR-") for x in bad["findings"])
+        assert any(x["id"] == "LMSCA-INT-001" for x in bad["findings"])
+        weight.write_bytes(valid)
+        members = {
+            "config.json": b'{"auto_map":{"AutoModel":"modeling_demo.Demo"}}',
+            "modeling_demo.py": b"from .helper import Demo",
+            "helper.py": b"# inert",
+            "bench.py": b"# lexical marker only: subprocess.run(",
+        }
+        for filename, content in members.items():
+            (package / filename).write_bytes(content)
+        cli(2, 30, "--targeted", "--model", package)
+        focused = report(3)
+        assert focused["summary"]["hashed_bytes"] == sum(map(len, members.values()))
+        row = focused["models"][0]
+        assert (
+            row["previous_full_decision"] == "BLOCK" and row["decision"] == "INCOMPLETE"
+        )
+        assessment = row["assessment"]
+        assert not assessment["execution_chain_recorded"]
+        assert {
+            Path(x["path"]).name: (x["role"], x["process_or_dynamic_marker"])
+            for x in assessment["source_roles"]
+        } == {
+            "modeling_demo.py": ("DIRECT_MAPPING", False),
+            "helper.py": ("RELATIVE_IMPORT_MARKER", False),
+            "bench.py": ("NO_LINK_OBSERVED", True),
+        }
+        assert weight.read_bytes() == valid
+        for n in range(1, 4):
+            compare(n, extended=True)
+
         sys.exit(0)
     if sys.platform == "linux":
         assert not legacy.exists()
