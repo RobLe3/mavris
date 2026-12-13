@@ -13,7 +13,7 @@ available and records evidence in local SQLite, JSON and HTML. It never needs
 to execute a model to inspect it. It cannot guarantee model safety or stop
 other applications from loading a model.
 
-**1.0.0-rc9 · macOS arm64 qualification candidate.** Linux and Windows are
+**1.0.0-rc10 · macOS arm64 qualification candidate.** Linux and Windows are
 planned, not qualified. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
@@ -240,7 +240,7 @@ arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
 automatically start a model scan. A release installer and offline wheelhouse
 are not yet qualified.
 
-**Existing rc9 installation:** from the checkout, run `sh deploy.sh` using
+**Existing rc9 or rc10 installation:** from the checkout, run `sh deploy.sh` using
 the existing verified environment. Do not initialize a new environment.
 The script checks the previous launcher, registry integrity, rules, dependency
 lock and exclusive audit lock. It refuses to replace unrelated commands or

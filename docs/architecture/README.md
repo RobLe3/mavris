@@ -40,5 +40,5 @@ Default and --full request fresh checks. --new may reuse matching metadata under
 
 - Documentation correction: a targeted engineering recheck is not a shipped TARGETED mode.
 - Acceptable implementation difference: contexts share dictionaries and functions. Workers suggest dispositions; reports and SQLite receive the same assessment rather than requiring a database reread.
-- Implementation defects under review: a blocking worker finding can mask missing checks; review truncation and confidence defaults need independent evidence controls (A10–11).
+- Implementation defects corrected in rc10: blocking findings could mask missing checks, empty scanner results could appear successful, and review truncation lacked a gap. Confidence now follows evidence rather than disposition (A10–11, T120–123).
 - Planned improvement: move remaining host assumptions behind small adapters and include verified platform capabilities in reuse decisions. No alternative host policy.

@@ -1,6 +1,6 @@
 # Verification · 13 December 2026
 
-**Release candidate, not an approval gate.** The current build passed 119 synthetic
+**Release candidate, not an approval gate.** The rc9 build passed 119 synthetic
 tests including all 30 requested scenarios. See acceptance.txt. Registry responses
 were simulated, not queried with workstation identities. No inference was run.
 The macOS sandbox controls allowed reading an inert marker, denied creating a
@@ -290,3 +290,27 @@ No installed Python module or distribution collision was found for mavris
 in the checked environment. The PyPI project JSON and simple index endpoints
 returned 404 at migration time; this does not establish entitlement, availability
 at publication time or trademark clearance. No name was reserved.
+
+## MAVRIS 1.0.0-rc10 · ba34334
+
+Two inert adapter faults reproduced on rc9: a BLOCK concealed missing ModelAudit
+coverage, and a nominally successful response with zero checks on a trusted
+fixture produced PASS. Neither demonstrates a real-world scanner exploit.
+T120–121 now retain BLOCK plus the gap (exit 20) and return INCOMPLETE (30)
+respectively. T122–123 verify a visible package finding limit, retention of a
+later block and confidence independent of the requested action.
+
+[123 shared tests](acceptance-rc10.txt) passed, including T01–30. Nine report
+and installation-binding tests passed. The disposable rules CLI passed.
+Selected marker reads succeeded; sibling reads, writes, loopback bind and fork
+succeeded outside and were denied inside the macOS profile. The environment
+marker was absent. These are bounded controls, not universal containment.
+
+Staged and installed against the existing locked environment. From the filesystem
+root both commands returned zero and identical doctor, help, history and findings
+output. The original state snapshot matched after installation, including the
+registry and historical reports. A read-only check of stored assessments from
+run 29 through 39 found no successful ModelAudit entry with zero recorded checks
+and no GGUF, Safetensors or NumPy artifact in a gap-free assessment missing the
+new success/count/skip conditions. This does not requalify old results or change
+their decisions. No inventory-wide scan, online lookup or model execution.
