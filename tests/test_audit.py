@@ -661,6 +661,55 @@ class TestAudit(unittest.TestCase):
 
         self.assertIn("WGT-001", self.codes)
 
+    def test120_block_cannot_mask_missing_checks(self):
+        self.put(trust=True)
+        parse = A.parse_result
+
+        def damaged(blob):
+            result = parse(blob)
+            result["checks"].pop("ModelAudit")
+            result["issues"].append(["STR-002", "inert", "file", "BLOCK"])
+            return result
+
+        with patch.object(A, "parse_result", damaged):
+            self.assertEqual(self.scan(), "BLOCK")
+        self.assertEqual(self.rc, 20)
+        self.assertTrue(self.m["incomplete"])
+        self.assertIn("STR-002", self.codes)
+        self.assertIn("COV-001", self.codes)
+
+    def test121_empty_scanner_success_is_not_evidence(self):
+        self.put(trust=True)
+        parse = A.parse_result
+
+        def damaged(blob):
+            result = parse(blob)
+            result["checks"]["ModelAudit"]["checks"] = 0
+            return result
+
+        with patch.object(A, "parse_result", damaged):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+
+    def test122_package_budget_preserves_gap_and_late_block(self):
+        m = dict(model="fixture", findings=[])
+        a = dict(path="inert")
+        for _ in range(502):
+            A.record(m, a, "TPL-001", "inert")
+        A.record(m, a, "INT-001", "digest mismatch", "file", "BLOCK")
+        self.assertEqual(A.decide(m)["decision"], "BLOCK")
+        self.assertTrue(m["incomplete"])
+        self.assertEqual(len(m["findings"]), 502)
+        self.assertEqual(m["findings"][500]["id"], "LMSCA-COV-010")
+
+    def test123_action_does_not_determine_confidence(self):
+        m = dict(model="fixture", findings=[])
+        for action in ("REVIEW", "BLOCK"):
+            A.record(m, dict(path="inert"), "COD-004", "inert", "file", action)
+        first, second = m["findings"]
+        self.assertNotEqual(first["severity"], second["severity"])
+        self.assertEqual(first["confidence"], second["confidence"])
+        self.assertNotEqual(second["confidence"], "CONFIRMED")
+
     def test102_npz_traversal(self):
         import zipfile
 

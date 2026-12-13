@@ -31,7 +31,7 @@ def state_dir(code):
 
 
 BASE = state_dir(CODE)
-APP = "1.0.0-rc9"
+APP = "1.0.0-rc10"
 WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -265,7 +265,7 @@ def worker(a, c):
                 raise ValueError("scanner exit")
             status["applied"] = True
             d = parse_result(buf)
-            if not any(item[3] in ("INCOMPLETE", "BLOCK") for item in d["issues"]):
+            if not any(item[3] == "INCOMPLETE" for item in d["issues"]):
                 checks = d["checks"]
                 missing = []
                 prefix = checks.get("YARA_prefix_bytes")
@@ -274,10 +274,19 @@ def worker(a, c):
                 if a["format"] in ("gguf", "safetensors", "numpy"):
                     if not checks.get("structure"):
                         missing.append("structural validation")
-                    if checks.get("ModelAudit", {}).get("success") is not True:
-                        missing.append("successful ModelAudit result")
+                    scan = checks.get("ModelAudit")
+                    if (
+                        not isinstance(scan, dict)
+                        or scan.get("success") is not True
+                        or type(scan.get("checks")) is not int
+                        or scan["checks"] <= 0
+                        or scan.get("skipped_checks") != 0
+                    ):
+                        missing.append("successful ModelAudit checks")
                     if d["numeric"].get("mode") not in ("FULL", "SAMPLED"):
                         missing.append("numerical coverage")
+                elif a["format"] not in ("text", "source", "index", "manifest"):
+                    missing.append("supported comprehensive format coverage")
                 if a["format"] == "gguf" and checks.get("Radar") != "CLEAN":
                     if checks.get("Radar") not in (
                         "MALICIOUS",
@@ -462,7 +471,15 @@ def gap_class(why):
 
 def record(m, a, code, why, where="file", level="REVIEW"):
     if len(m["findings"]) >= 500 and level == "REVIEW":
+        if not any(x["id"] == "LMSCA-COV-010" for x in m["findings"]):
+            record(m, a, "COV-010", "package finding budget reached", "package", "INCOMPLETE")
         return
+    # Confidence describes the observation, not the action or malicious intent.
+    confidence = (
+        "CONFIRMED" if code in {"INT-001", "INT-002", "STR-002", "STR-004", "STR-005", "PAY-004"}
+        else "HIGH" if code.startswith(("STR-", "COV-", "PRV-"))
+        else "MEDIUM"
+    )
     m["findings"].append(
         dict(
             id="LMSCA-" + code,
@@ -478,11 +495,7 @@ def record(m, a, code, why, where="file", level="REVIEW"):
             else "MEDIUM"
             if level == "REVIEW"
             else "LOW",
-            confidence="CONFIRMED"
-            if level == "BLOCK"
-            else "HIGH"
-            if level == "INCOMPLETE" or code.startswith("PRV")
-            else "MEDIUM",
+            confidence=confidence,
             mechanism=code[:3],
             location=clean(where),
             excerpt=clean(why),
@@ -590,7 +603,7 @@ def provenance(m, a, c, args, rules):
         why = f"{indicator['type']} indicator {indicator['id']}: {indicator['applies']}"
         previous = len(m["findings"])
         record(m, a, code, why, where, level)
-        if len(m["findings"]) > previous:
+        if len(m["findings"]) > previous and m["findings"][-1]["id"] == "LMSCA-" + code:
             m["findings"][-1].update(
                 source=indicator["source"],
                 published=indicator["date"],
