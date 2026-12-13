@@ -1,39 +1,62 @@
-"""Non-model controls for the installed macOS scanner profile. No remote connection."""
+"""Non-model scanner controls. No remote connection or user files."""
 
 import os, subprocess, sys, tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import audit
+import isolation
 
 
-def run(sandbox, script, p):
-    cmd = [sys.executable, "-IB", "-c", script, str(p)]
-    if sandbox:
-        cmd = ["/usr/bin/sandbox-exec", "-p", audit.PROFILE, *cmd]
+def run(sandbox, script, target, other):
+    cmd = isolation.command(target) if sandbox else [sys.executable, "-IB"]
     return subprocess.run(
-        cmd,
-        cwd=audit.BASE,
+        [*cmd, "-c", script, str(target), str(other)],
+        cwd=target.parent,
         timeout=8,
-        env={"HOME": "/var/empty", "PATH": "/usr/bin:/bin"},
+        env=isolation.environment(),
         capture_output=True,
-    ).returncode
+    )
 
 
 with tempfile.TemporaryDirectory() as d:
-    p = Path(d) / "marker"
-    write = "from pathlib import Path;import sys;Path(sys.argv[1]).write_text('test')"
-    read = "from pathlib import Path;import sys;assert Path(sys.argv[1]).read_text()=='test'"
-    bind = "import socket;s=socket.socket();s.bind(('127.0.0.1',0));s.close()"
-    assert run(False, write, p) == 0
-    assert run(True, read, p) == 0
-    p.unlink()
-    assert run(True, write, p) != 0 and not p.exists()
+    p = Path(d).resolve() / 'marker = " 雪'
+    p.write_text("test")
+    q = p.parent / "unrelated"
+    q.write_text("private marker")
+    basic = """from pathlib import Path
+import sys,os,socket
+assert Path(sys.argv[1]).read_text()=="test"
+assert os.getenv("MODEL_AUDIT_TEST_MARKER") is None
+q=Path(sys.argv[2])
+"""
+    os.environ["MODEL_AUDIT_TEST_MARKER"] = "inert"
+    for label, action in [
+        ("other file read", 'assert q.read_text()=="private marker"'),
+        ("write", 'q.with_suffix(".out").write_text("inert")'),
+        ("loopback bind", 's=socket.socket();s.bind(("127.0.0.1",0));s.close()'),
+        ("fork", "pid=os.fork();os._exit(0) if not pid else os.waitpid(pid,0)"),
+    ]:
+        code = (
+            basic
+            + "try:\n    "
+            + action
+            + "\nexcept PermissionError:\n    print('denied')\nelse:\n    print('allowed')"
+        )
+        for confined in (False, True):
+            r = run(confined, code, p, q)
+            if r.returncode or r.stdout.strip() != (
+                b"denied" if confined else b"allowed"
+            ):
+                raise RuntimeError(f"control failed: {label}, sandbox={confined}")
+            if label == "write":
+                out = q.with_suffix(".out")
+                if not confined:
+                    out.unlink()
+                elif out.exists():
+                    raise RuntimeError("unexpected write")
+        print(
+            label + ": allowed outside, denied inside; selected read succeeded in both"
+        )
     print(
-        "Positive controls: normal write, sandbox read. Negative control: sandbox marker write denied."
-    )
-    assert run(False, bind, p) == 0
-    assert run(True, bind, p) != 0
-    print(
-        "Positive control: local ephemeral bind. Negative control: sandbox bind denied. No outbound connection attempted."
+        "Synthetic environment marker not inherited. No outbound connection attempted."
     )

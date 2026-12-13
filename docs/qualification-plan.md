@@ -1,4 +1,4 @@
-# LMSCA qualification sequence
+# model-audit qualification sequence
 
 This is a work plan, not a release or support claim. The original v1 requirements
 and Goals A and B are cumulative. Preserve the private repository, one Python
@@ -29,8 +29,8 @@ Require secret checks and artifact content review before release.
    rights. Produce LICENSE, NOTICE.md, LICENSES/, THIRD_PARTY_NOTICES.md and
    docs/licensing.md. Do not publish, reserve names or create signing identities.
 4. Build one PEP 517 sdist and wheel with packaged rules and shared model-audit
-   and python -m lmsca entry points. Start with Python 3.12. Verify proposed
-   lmsca-model-audit name before use. Pin build tools separately. Lock approved
+   and python -m model_audit entry points. Start with Python 3.12. Verify proposed
+   distribution name before use. Pin build tools separately. Lock approved
    binary wheels per target with exact versions, URLs, filenames and SHA-256;
    no fallback to source builds. Record libc requirements. Validate installation
    from source, built wheel and local hash-locked wheelhouse.

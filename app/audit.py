@@ -4,14 +4,11 @@ from importlib.metadata import version
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular, H
-import indicators, incidents
+import indicators, incidents, isolation
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc8"
+APP = "1.0.0-rc9"
 WORKER = Path(__file__).with_name("worker.py")
-PROFILE = (
-    "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
-)
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
 
@@ -53,7 +50,7 @@ def reports(base, r):
     dest = base / "reports" / str(r["run"])
     atomic(dest.with_suffix(".json"), s)
     body = (
-        "<meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>LMSCA</title><style>body{font:16px system-ui;margin:4%;color:#163047}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:1em;background:#eef5fa}details{margin:.5em}</style><h1>Local model audit</h1>"
+        "<meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>model-audit</title><style>body{font:16px system-ui;margin:4%;color:#163047}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:1em;background:#eef5fa}details{margin:.5em}</style><h1>model-audit</h1>"
         + html.escape(str(datetime.datetime.now().astimezone()))
         + "<pre>"
         + html.escape(json.dumps(r["summary"], indent=2))
@@ -168,25 +165,18 @@ def packing_input(payload):
 
 
 def worker(a, c):
-    env = {
-        "PATH": "/usr/bin:/bin",
-        "HOME": "/var/empty",
-        "HF_HUB_OFFLINE": "1",
-        "PROMPTFOO_DISABLE_TELEMETRY": "1",
-        "NO_ANALYTICS": "1",
-        "OPENBLAS_NUM_THREADS": "1",
-        "OMP_NUM_THREADS": "1",
-        "VECLIB_MAXIMUM_THREADS": "1",
-    }
+    status = a["supervision"] = dict(
+        termination="not launched", provider="sandbox-exec", applied=False
+    )
+    if c.get("_isolation", {}).get("state") != "ready":
+        raise PermissionError("scanner isolation unavailable")
+    env = isolation.environment()
     cmd = [
-        "/usr/bin/sandbox-exec",
-        "-p",
-        PROFILE,
-        sys.executable,
-        "-IB",
+        *isolation.command(a["physical"]),
         str(WORKER),
         a["physical"],
         a["format"],
+        a.get("ollama_role", ""),
         str(
             c.get("sidecar_mib", 32)
             if a["format"] in ("text", "manifest", "index", "source")
@@ -208,8 +198,11 @@ def worker(a, c):
     ):
         import selectors
 
+        status.update(termination="started", rss_samples=0, peak_observed_kib=None)
+
         buf = bytearray()
         until = time.monotonic() + c["timeout"]
+        next_sample = time.monotonic() + 0.5
         try:
             with selectors.DefaultSelector() as sel:
                 sel.register(p.stdout, selectors.EVENT_READ)
@@ -217,12 +210,26 @@ def worker(a, c):
                     left = until - time.monotonic()
                     if left <= 0:
                         raise TimeoutError()
-                    if not sel.select(min(1, left)):
-                        rss = subprocess.check_output(
-                            ["/bin/ps", "-o", "rss=", "-p", str(p.pid)], timeout=3
+                    readable = sel.select(min(0.5, left))
+                    if time.monotonic() >= next_sample and p.poll() is None:
+                        sample = subprocess.run(
+                            ["/bin/ps", "-o", "rss=", "-p", str(p.pid)],
+                            timeout=3,
+                            env={"PATH": "/usr/bin:/bin"},
+                            capture_output=True,
                         )
-                        if int(rss) > 1024 * 1024:
-                            raise MemoryError()
+                        if p.poll() is None:
+                            if sample.returncode or not sample.stdout.strip().isdigit():
+                                raise OSError("worker RSS unavailable")
+                            rss = int(sample.stdout)
+                            status["rss_samples"] += 1
+                            status["peak_observed_kib"] = max(
+                                rss, status["peak_observed_kib"] or 0
+                            )
+                            if rss > 1024 * 1024:
+                                raise MemoryError()
+                        next_sample = time.monotonic() + 0.5
+                    if not readable:
                         continue
                     b = os.read(p.stdout.fileno(), 65536)
                     if not b:
@@ -232,6 +239,7 @@ def worker(a, c):
                         raise ValueError("worker output limit")
             if p.wait(timeout=5):
                 raise ValueError("scanner exit")
+            status["applied"] = True
             d = parse_result(buf)
             if not any(item[3] in ("INCOMPLETE", "BLOCK") for item in d["issues"]):
                 checks = d["checks"]
@@ -258,10 +266,25 @@ def worker(a, c):
                     )
             if d["bytes"] != a["identity"][2]:
                 raise ValueError("short hash")
+            status["termination"] = "completed"
+            d["supervision"] = status
             return d
+        except BaseException as e:
+            status["termination"] = (
+                "timeout"
+                if isinstance(e, (TimeoutError, subprocess.TimeoutExpired))
+                else "memory limit"
+                if isinstance(e, MemoryError)
+                else "interrupted"
+                if isinstance(e, KeyboardInterrupt)
+                else "worker or result failure"
+            )
+            raise
         finally:
             if p.poll() is None:
                 p.kill()
+                p.wait()
+            status["returncode"] = p.returncode
 
 
 def public_revision(ref):
@@ -348,12 +371,82 @@ def investigate(a, files, codes, extra=()):
     return incidents.correlate(a, files, codes, runtime_logs(), extra)
 
 
+def gap_class(why):
+    if why.startswith("ModelAudit inconclusive: PyTorch ZIP Scan"):
+        return "IMPLEMENTATION_DEFECT"
+    if why.startswith(
+        (
+            "no independent trusted digest",
+            "immutable upstream",
+            "no authoritative LFS",
+            "registry request",
+        )
+    ):
+        return "EXTERNAL_PROVENANCE_DEPENDENCY"
+    if why.startswith(
+        (
+            "missing shard",
+            "missing indexed",
+            "unfinished download",
+            "missing or inconsistent GGUF",
+            "invalid shard",
+            "conflicting shard",
+            "validation stopped",
+            "indexed shard",
+            "sidecar or manifest only",
+            "no nonempty",
+        )
+    ):
+        return "INCOMPLETE_MODEL_PACKAGE"
+    if why.startswith(
+        ("ModelAudit", "Radar", "partial ModelAudit", "ONNX full protobuf")
+    ):
+        return "UPSTREAM_SCANNER_LIMITATION"
+    if why.startswith(
+        (
+            "unsupported",
+            "no independent numerical",
+            "metadata-only",
+            "unknown or unfinished",
+            "unknown GGML",
+            "architecture-specific",
+            "object array",
+            "GGUF version",
+        )
+    ):
+        return "UNSUPPORTED_FORMAT"
+    if why.startswith(("sample budget", "template override")):
+        return "INTRINSIC_DETECTION_LIMITATION"
+    if "budget" in why or why.startswith(
+        (
+            "unreadable, changed or scanner failure: OSError",
+            "unreadable, changed or scanner failure: TimeoutError",
+            "unreadable, changed or scanner failure: MemoryError",
+            "changed or inaccessible",
+            "incident evidence source",
+            "mandatory scanner isolation",
+            "window unreadable",
+            "not regular",
+            "short ",
+            "quantization descriptor size",
+        )
+    ):
+        return "ENVIRONMENT_LIMITATION"
+    # Unknown internal errors need triage, never dismiss them as upstream.
+    return "IMPLEMENTATION_DEFECT"
+
+
 def record(m, a, code, why, where="file", level="REVIEW"):
     if len(m["findings"]) >= 500 and level == "REVIEW":
         return
     m["findings"].append(
         dict(
             id="LMSCA-" + code,
+            **(
+                {"coverage_class": gap_class(why)}
+                if level == "INCOMPLETE" or code == "PRV-001"
+                else {}
+            ),
             model=m["model"],
             artifact=a["path"],
             severity="HIGH"
@@ -513,7 +606,7 @@ def package(m):
     for a in files:
         name = relative(a)
         metadata.update(a.get("metadata", {}))
-        templates.extend(a.get("templates", {}))
+        templates.extend(a.get("templates", {}).values())
         match = re.search(r"-([0-9]{5})-of-([0-9]{5})(?=\.|$)", name)
         if match:
             start, total = map(int, match.groups())
@@ -553,7 +646,21 @@ def package(m):
         a.pop("index", None)
     if inventory_class(files) == "PARTIAL_DOWNLOAD":
         gap(m, files[0], "unfinished download marker; not an installed release")
-    if len(templates) > 1:
+    digests = sorted(set(templates))
+    m["package_templates"] = dict(
+        candidates=len(templates),
+        distinct=len(digests),
+        content_sha256=digests[0] if len(digests) == 1 else None,
+        selection="none observed"
+        if not templates
+        else "single candidate"
+        if len(templates) == 1
+        else "identical candidate content"
+        if len(digests) == 1
+        else "unresolved",
+        runtime_override="not established",
+    )
+    if len(digests) > 1:
         gap(m, files[0], "template override precedence unresolved")
     if "split.count" in metadata:
         parts = [x["metadata"] for x in files if "split.no" in x.get("metadata", {})]
@@ -633,6 +740,11 @@ def assess(key, files, args, c, rules, cache, counts):
         a["format"] not in ("text", "index", "source", "manifest") for a in files
     ):
         gap(m, files[0], "sidecar or manifest only; no model weights assessed")
+    if c.get("_isolation", {}).get("state") != "ready":
+        for a in files:
+            a["supervision"] = dict(termination="not launched", applied=False)
+        gap(m, files[0], "mandatory scanner isolation unavailable or unverified")
+        return decide(m)
     packing = None
     for a in sorted(files, key=lambda x: Path(x["path"]).name != "config.json"):
         say(
@@ -646,7 +758,7 @@ def assess(key, files, args, c, rules, cache, counts):
                 raise OSError()
             token = tuple(before) + (a["format"],)
             if a["format"] == "text":
-                token += (Path(a["path"]).suffix,)
+                token += (Path(a["path"]).suffix, a.get("ollama_role"))
             params = c
             if a["format"] == "safetensors" and packing:
                 token += (sha(packing),)
@@ -661,7 +773,13 @@ def assess(key, files, args, c, rules, cache, counts):
                     cache[token] = result
             else:
                 result = cache[token]
+            reused = "supervision" not in a
             a.update(result)
+            if reused and "supervision" in result:
+                a["supervision"] = {
+                    **result["supervision"],
+                    "reused_physical_result": True,
+                }
             a["metadata"] = dict(a["metadata"])
             if (
                 Path(a["path"]).name == "config.json"
@@ -885,6 +1003,18 @@ def inventory_class(files):
         for a in files
     ):
         return "PARTIAL_DOWNLOAD"
+    weights = [
+        a for a in files if a["format"] not in ("text", "manifest", "source", "index")
+    ]
+    if weights and all(
+        a.get("checks", {}).get("GGUF_role") in ("VOCABULARY_ONLY", "METADATA_ONLY")
+        for a in weights
+    ):
+        return (
+            "VOCABULARY_ONLY"
+            if all(a["checks"]["GGUF_role"] == "VOCABULARY_ONLY" for a in weights)
+            else "METADATA_ONLY"
+        )
     if any(
         a["format"] in ("gguf", "safetensors", "numpy", "onnx", "pickle", "pytorch_zip")
         for a in files
@@ -896,7 +1026,11 @@ def inventory_class(files):
 def run(base, args, c, versions, rules, db):
     start = time.monotonic()
     groups, scope = discover(args, c, base)
+    scanning = not (args.inventory or getattr(args, "quick", False))
+    provider = isolation.capabilities(c["timeout"], inspect=scanning)
+    c = {**c, "_isolation": provider}
     context = dict(
+        isolation=provider,
         scope=scope,
         versions=versions,
         rules=rules,
@@ -908,7 +1042,13 @@ def run(base, args, c, versions, rules, db):
     )
     policy = sha(
         json.dumps(
-            {**context, "scope": scope["runtime"]},
+            {
+                **context,
+                "scope": scope["runtime"],
+                "isolation": {
+                    k: v for k, v in provider.items() if k not in ("verified", "state")
+                },
+            },
             sort_keys=True,
         ).encode()
     )
@@ -964,6 +1104,7 @@ def run(base, args, c, versions, rules, db):
                     x["identity"],
                     x["format"],
                     x["manifest_digest"],
+                    x.get("ollama_role"),
                 ]
                 for x in items
             }
@@ -1024,6 +1165,7 @@ def run(base, args, c, versions, rules, db):
             )
         elif (
             args.new
+            and provider["state"] == "ready"
             and same
             and not (prior or {}).get("pending_probe")
             and can_reuse(old, files, c, args)
@@ -1055,7 +1197,7 @@ def run(base, args, c, versions, rules, db):
                     previous_decision=old["decision"],
                 )
             )
-        m["inventory_class"] = inventory_class(files)
+        m["inventory_class"] = inventory_class(m["artifacts"])
         if isinstance(m.get("changes"), dict) and "changed_paths" in m["changes"]:
             delta = m["changes"]
             say(
@@ -1098,6 +1240,12 @@ def run(base, args, c, versions, rules, db):
             value = item[field]
             tally[value] = tally.get(value, 0) + 1
     counts["groups_with_gaps"] = counts["INCOMPLETE"]
+    classes = counts["coverage_class_groups"] = {}
+    for item in report["models"]:
+        for name in sorted(
+            {f["coverage_class"] for f in item["findings"] if "coverage_class" in f}
+        ):
+            classes[name] = classes.get(name, 0) + 1
     counts["elapsed_seconds"] = round(time.monotonic() - start, 2)
     counts["exit"] = exitcode(states)
     reports(base, report)
@@ -1166,7 +1314,7 @@ def main():
         )
     ):
         raise ValueError("invalid runtime version map")
-    versions = {"LMSCA": APP}
+    versions = {"model-audit": APP}
     for name in (
         "gguf-radar",
         "modelaudit",
@@ -1214,18 +1362,18 @@ def main():
             name, v = line.split()[0].split("==")
             if version(name) != v:
                 raise ValueError("dependency drift")
+        provider = isolation.capabilities(c["timeout"])
+        say("Scanner controls", provider["state"], provider["verified"])
+        if provider["state"] != "ready":
+            raise RuntimeError("mandatory sandbox failed")
         subprocess.run(
             [
-                "/usr/bin/sandbox-exec",
-                "-p",
-                PROFILE,
-                sys.executable,
-                "-IB",
+                *isolation.command(WORKER),
                 "-c",
                 "import yara,gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
             ],
             check=True,
-            env={"PROMPTFOO_DISABLE_TELEMETRY": "1", "HOME": "/var/empty"},
+            env=isolation.environment(),
             timeout=30,
         )
         say(

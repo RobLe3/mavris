@@ -24,6 +24,15 @@ test108_invalid_ordinal (__main__.TestAudit.test108_invalid_ordinal) ... ok
 test109_conflicting_counts (__main__.TestAudit.test109_conflicting_counts) ... ok
 test10_custom (__main__.TestAudit.test10_custom) ... ok
 test110_partial_separate_from_complete_safetensors (__main__.TestAudit.test110_partial_separate_from_complete_safetensors) ... ok
+test111_static_zip_read_only (__main__.TestAudit.test111_static_zip_read_only) ... ok
+test112_gguf_vocabulary (__main__.TestAudit.test112_gguf_vocabulary) ... ok
+test113_template_equivalent_and_conflict (__main__.TestAudit.test113_template_equivalent_and_conflict) ... ok
+test114_isolation_failure_does_not_reuse_pass (__main__.TestAudit.test114_isolation_failure_does_not_reuse_pass) ... ok
+test115_supervision_timeout (__main__.TestAudit.test115_supervision_timeout) ... ok
+test116_index_alias_not_suffix_guess (__main__.TestAudit.test116_index_alias_not_suffix_guess) ... ok
+test117_coverage_classes (__main__.TestAudit.test117_coverage_classes) ... ok
+test118_explicit_snapshot_blob (__main__.TestAudit.test118_explicit_snapshot_blob) ... ok
+test119_ollama_layer_roles (__main__.TestAudit.test119_ollama_layer_roles) ... ok
 test11_inert_header (__main__.TestAudit.test11_inert_header) ... ok
 test12_missing_shard (__main__.TestAudit.test12_missing_shard) ... ok
 test13_index (__main__.TestAudit.test13_index) ... ok
@@ -110,6 +119,6 @@ test87_unrelated_evidence_excluded (__main__.TraceTests.test87_unrelated_evidenc
 test88_permissions_not_execution (__main__.TraceTests.test88_permissions_not_execution) ... ok
 
 ----------------------------------------------------------------------
-Ran 110 tests in 50.763s
+Ran 119 tests in 64.168s
 
 OK

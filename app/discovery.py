@@ -125,6 +125,56 @@ def runtime():
         yield p, True
 
 
+def resolve_lms(row, groups, index_rows):
+    """Match only already discovered groups. An index is not permission to read paths."""
+    rel = row.get("path")
+    row.update(matched=False, local_packages=[], resolution="unresolved")
+    if (
+        not isinstance(rel, str)
+        or not rel
+        or Path(rel).is_absolute()
+        or ".." in Path(rel).parts
+    ):
+        return
+    suffix = {k for k in groups if k.endswith("/" + rel)}
+    exact = set()
+    virtuals = {}
+    for entry in index_rows:
+        key = entry.get("concreteModelDirAbsolutePath")
+        parent = entry.get("containingDirAbsolutePath")
+        if (
+            not isinstance(key, str)
+            or key not in groups
+            or not isinstance(parent, str)
+            or not parent.endswith("/" + rel)
+        ):
+            continue
+        if entry.get("sourceDirectoryType") == "hub":
+            virtuals[key] = parent
+        if (
+            row.get("modelKey")
+            and entry.get("defaultIdentifier") == row["modelKey"]
+            and entry.get("containingDirSubpath") == rel
+            and entry.get("format") == row.get("format")
+            and entry.get("sizeBytes") == row.get("sizeBytes")
+        ):
+            exact.add(key)
+    candidates = exact or (suffix | set(virtuals))
+    row["candidate_count"] = len(candidates)
+    if len(candidates) != 1:
+        if candidates:
+            row["resolution"] = "ambiguous"
+        return
+    key = next(iter(candidates))
+    row.update(
+        matched=True,
+        local_packages=[key],
+        resolution="index_identity" if exact else "unique_path",
+    )
+    if key in virtuals:
+        row["virtual"] = virtuals[key]
+
+
 def discover(args, config, base):
     groups = {}
     notes = []
@@ -270,21 +320,47 @@ def discover(args, config, base):
                             raise ValueError()
                         b = root / "blobs" / digest.replace(":", "-")
                         blobs.add(b)
-                        kind = layer.get("mediaType", "").split(".")[-1]
-                        fmt = (
-                            "text"
-                            if kind
-                            in (
-                                "template",
-                                "system",
-                                "params",
-                                "license",
-                                "json",
-                                "messages",
-                            )
-                            else identify(b, b, True)
-                        )
+                        media = layer.get("mediaType", "")
+                        role = None
+                        if media in (
+                            "application/vnd.docker.container.image.v1+json",
+                            "application/vnd.oci.image.config.v1+json",
+                        ):
+                            role = "config"
+                        elif media.startswith("application/vnd.ollama.image."):
+                            role = media.removeprefix("application/vnd.ollama.image.")
+                        fmt = identify(b, b, True)
+                        if role in (
+                            "template",
+                            "prompt",
+                            "system",
+                            "params",
+                            "license",
+                            "messages",
+                            "config",
+                        ):
+                            if fmt == "unknown":
+                                fmt = "text"
+                            else:
+                                errors.append(
+                                    str(p)
+                                    + " manifest role conflicts with file signature"
+                                )
+                                role = None
+                        prior = groups[str(p)].get(str(b))
+                        if prior and prior.get("ollama_role") != role:
+                            raise ValueError("conflicting roles")
                         add(p, b, b, fmt, digest[7:])
+                        if role in (
+                            "template",
+                            "prompt",
+                            "system",
+                            "params",
+                            "license",
+                            "messages",
+                            "config",
+                        ):
+                            groups[str(p)][str(b)]["ollama_role"] = role
                 except Exception:
                     errors.append(str(p) + " manifest missing/invalid")
                     add(p, p, p, "unknown")
@@ -443,7 +519,15 @@ def discover(args, config, base):
         try:
             if (
                 not root.is_absolute()
-                or root.resolve() != root
+                or (
+                    root.resolve() != root
+                    and not (
+                        args.model
+                        and root.is_symlink()
+                        and root.parent.resolve() == root.parent
+                        and target(root).is_file()
+                    )
+                )
                 or any(
                     x in root.parts
                     for x in ("CloudStorage", "Mobile Documents", "Network", "System")
@@ -553,35 +637,21 @@ def discover(args, config, base):
                         items[str(sub)] = batch[str(sub)].copy()
             except Exception:
                 continue
-    aliases = {}
+    index_rows = []
     if inventory:
         try:
             index = json.loads(
                 small(H / ".lmstudio/.internal/model-index-cache.json", 8 << 20)
             )
-            for entry in index["models"]:
-                concrete = entry.get("concreteModelDirAbsolutePath")
-                virtual = entry.get("containingDirAbsolutePath")
-                if (
-                    virtual
-                    and concrete in groups
-                    and entry.get("sourceDirectoryType") == "hub"
-                ):
-                    aliases[virtual] = concrete
+            index_rows = [x for x in index["models"] if isinstance(x, dict)]
         except (OSError, ValueError, TypeError, KeyError):
             notes.append("LM Studio virtual index not available")
     for row in inventory:
-        rel = row.get("path", "")
-        if not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
-            continue
-        row["local_packages"] = [k for k in groups if k.endswith("/" + rel)]
-        for virtual, concrete in aliases.items():
-            if virtual.endswith("/" + rel):
-                row["local_packages"].append(concrete)
-                row["virtual"] = virtual
-        row["matched"] = bool(row["local_packages"])
+        resolve_lms(row, groups, index_rows)
         if not row["matched"]:
-            errors.append("LM Studio entry not resolved: " + rel)
+            errors.append(
+                "LM Studio entry unresolved or ambiguous: " + str(row.get("path", ""))
+            )
     used = {x["physical"] for g in groups.values() for x in g.values()}
     for p in pending:
         if (

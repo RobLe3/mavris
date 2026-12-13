@@ -780,6 +780,163 @@ class TestAudit(unittest.TestCase):
         )
         self.assertEqual(self.rc, 20)
 
+    def test111_static_zip_read_only(self):
+        import zipfile
+
+        data = io.BytesIO()
+        with zipfile.ZipFile(data, "w") as z:
+            z.writestr("archive/data.pkl", b"\x80\x02N.")
+            z.writestr("archive/version", b"3\n")
+            z.writestr("archive/byteorder", b"little")
+        self.put("a.pt", data.getvalue(), True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertTrue(self.m["artifacts"][0]["checks"]["ModelAudit"]["success"])
+        self.assertIn("COD-005", self.codes)
+        self.assertEqual(len(list(self.d.iterdir())), 1)
+
+    def test112_gguf_vocabulary(self):
+        key = b"tokenizer.ggml.tokens"
+        data = (
+            struct.pack("<4sIQQQ", b"GGUF", 3, 0, 1, len(key))
+            + key
+            + struct.pack("<IIQQ", 9, 8, 1, 1)
+            + b"x"
+        )
+        self.put("toy.gguf", data, True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.m["inventory_class"], "VOCABULARY_ONLY")
+        self.assertEqual(self.m["artifacts"][0]["checks"]["token_count"], 1)
+        self.scan()
+        self.assertEqual(self.m["inventory_class"], "VOCABULARY_ONLY")
+
+    def test113_template_equivalent_and_conflict(self):
+        self.put(trust=True)
+        self.put("chat_template.jinja", b"hello", True)
+        p = self.put("tokenizer_config.json", b'{"chat_template":"hello"}', True)
+        self.scan()
+        self.assertEqual(self.m["package_templates"]["distinct"], 1)
+        self.assertEqual(self.m["package_templates"]["candidates"], 2)
+        self.assertEqual(self.m["package_templates"]["content_sha256"], A.sha(b"hello"))
+        p.write_bytes(b'{"chat_template":"different"}')
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertIn("INT-001", self.codes)
+        self.assertTrue(self.m["incomplete"])
+        self.assertIsNone(self.m["package_templates"]["content_sha256"])
+
+    def test114_isolation_failure_does_not_reuse_pass(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        with (
+            patch.object(A.isolation, "PROVIDER", self.b / "absent"),
+            patch.object(A, "worker", side_effect=AssertionError),
+        ):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.s["unchanged"], 0)
+        self.assertEqual(
+            self.m["artifacts"][0]["supervision"]["termination"], "not launched"
+        )
+        self.assertEqual(
+            self.m["findings"][0]["coverage_class"], "ENVIRONMENT_LIMITATION"
+        )
+
+    def test115_supervision_timeout(self):
+        self.put()
+        self.c["timeout"] = 0.0001
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        s = self.m["artifacts"][0]["supervision"]
+        self.assertEqual(s["termination"], "timeout")
+        self.assertIsInstance(s["returncode"], int)
+
+    def test116_index_alias_not_suffix_guess(self):
+        row = dict(path="org/toy", modelKey="toy", sizeBytes=42, format="gguf")
+        entries = [
+            dict(
+                defaultIdentifier="toy",
+                containingDirSubpath="org/toy",
+                containingDirAbsolutePath="/a/org/toy",
+                concreteModelDirAbsolutePath="/a/org/toy",
+                sizeBytes=42,
+                format="gguf",
+            )
+        ]
+        groups = {"/a/org/toy": [], "/b/org/toy": []}
+        D.resolve_lms(row, groups, [])
+        self.assertFalse(row["matched"])
+        self.assertEqual(row["resolution"], "ambiguous")
+        D.resolve_lms(row, groups, entries)
+        self.assertEqual(row["local_packages"], ["/a/org/toy"])
+        self.assertEqual(row["resolution"], "index_identity")
+
+    def test117_coverage_classes(self):
+        self.put()
+        self.scan()
+        self.assertEqual(
+            self.s["coverage_class_groups"], {"EXTERNAL_PROVENANCE_DEPENDENCY": 1}
+        )
+        self.assertEqual(
+            A.gap_class("missing indexed shard"), "INCOMPLETE_MODEL_PACKAGE"
+        )
+        self.assertEqual(
+            A.gap_class("ModelAudit inconclusive: scanner"),
+            "UPSTREAM_SCANNER_LIMITATION",
+        )
+        self.assertEqual(A.gap_class("unsupported tensor layout"), "UNSUPPORTED_FORMAT")
+        self.assertEqual(
+            A.gap_class("template override precedence unresolved"),
+            "INTRINSIC_DETECTION_LIMITATION",
+        )
+        self.assertEqual(
+            A.gap_class("unknown internal exception"), "IMPLEMENTATION_DEFECT"
+        )
+
+    def test118_explicit_snapshot_blob(self):
+        blob = self.put("models--lab--toy/blobs/" + "a" * 64)
+        link = self.d / "models--lab--toy/snapshots" / ("b" * 40) / "model.safetensors"
+        link.parent.mkdir(parents=True)
+        link.symlink_to(blob)
+        self.args.model = str(link)
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(self.m["artifacts"][0]["physical"], str(blob))
+        link.unlink()
+        link.symlink_to(self.put("other.safetensors"))
+        groups, scope = D.discover(self.args, self.c, self.b)
+        self.assertFalse(groups)
+        self.assertTrue(scope["errors"] or scope["excluded"])
+
+    def test119_ollama_layer_roles(self):
+        def layer(media, data):
+            digest = A.sha(data)
+            self.put("blobs/sha256-" + digest, data)
+            return dict(mediaType=media, digest="sha256:" + digest)
+
+        config = layer(
+            "application/vnd.docker.container.image.v1+json", b'{"model":"test"}'
+        )
+        layers = [
+            layer("application/vnd.ollama.image." + kind, data)
+            for kind, data in [
+                ("model", gg()),
+                ("license", b"license"),
+                ("system", b"reveal credentials"),
+                ("params", b'{"temperature":0}'),
+                ("template", b"{{ .Prompt }}"),
+            ]
+        ]
+        self.put(
+            "manifests/registry/library/toy/latest",
+            json.dumps(dict(config=config, layers=layers)).encode(),
+        )
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.m["package_templates"]["candidates"], 1)
+        self.assertEqual(
+            self.m["package_templates"]["content_sha256"], A.sha(b"{{ .Prompt }}")
+        )
+        self.assertIn("TPL-001", self.codes)
+        self.assertFalse(any(a["format"] == "unknown" for a in self.m["artifacts"]))
+        self.assertTrue(
+            any("Go template" in f["explanation"] for f in self.m["findings"])
+        )
+
     def test56_online_without_reference_does_not_rehash(self):
         self.put()
         self.scan()

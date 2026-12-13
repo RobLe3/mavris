@@ -1,4 +1,6 @@
-# model-audit · LMSCA 1.0.0-rc8
+# model-audit
+
+Local Model Supply Chain Auditor · 1.0.0-rc9
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
@@ -56,6 +58,23 @@ the same logical path. Added or removed paths, first available fingerprints,
 lost fingerprints and paths still lacking a valid hash are separate fields.
 Before rc8, changes in hash availability could also appear in `changed_paths`.
 Neither a first local fingerprint nor repeated matching hashes prove authenticity.
+
+A full GGUF inspection labels a tensor-free file with a nonempty string token
+array as VOCABULARY_ONLY. Other tensor-free files are METADATA_ONLY. Neither
+is a complete weight assessment. When several template sources have identical
+SHA-256 digests, the package report records one distinct text, not a claim
+about which file the runtime prefers. Divergent alternatives remain unresolved
+unless the runtime choice is established. No template is rendered. Ollama
+configuration, parameters, license and system text are not counted as templates.
+Prompt and template layers get static instruction checks, not a Go AST verdict.
+[Ollama 0.40.22](https://github.com/ollama/ollama/blob/v0.40.22/server/images.go#L793-L849)
+can prefer embedded GGUF text depending on runtime settings and template
+capabilities. Distinct alternatives therefore retain a coverage gap.
+
+Coverage reasons are grouped by `coverage_class` in findings. Counts overlap:
+a missing external reference and an unsupported layout can affect one package.
+A ModelAudit parser disagreement is not a claim that a file is malicious.
+Historical records retain their original version keys and finding identifiers.
 
 The launcher lives in ~/.local/bin. If needed, use the absolute path or add
 `alias model-audit="$HOME/.local/bin/model-audit"` to your own zsh configuration.
@@ -147,7 +166,7 @@ sources are recorded as gaps. Never supply password stores or secret files.
 ## Implementation and limits
 
 GGUF Radar supplies the maintained parser, local scan and Jinja AST analysis.
-When a parsed GGUF directory contains an unknown quantization type, LMSCA
+When a parsed GGUF directory contains an unknown quantization type, model-audit
 inspects available metadata and templates separately but does not guess tensor
 sizes, infer trailing payload regions or claim a full scanner verdict.
 ModelAudit is called through selected scanner classes, not the universal dispatcher.
@@ -172,8 +191,20 @@ checks are not credited. A structural parse alone cannot approve that model.
 
 Per artifact, the supervisor uses a timeout, a 1 GiB worker RSS watchdog (not a hard
 cap), best-effort data limits, a 32 MiB result ceiling and a configurable header
-budget. The parent holds discovery and report records in memory. sandbox-exec denies
-network and writes for scanner children, but is not a VM or a read allowlist.
+budget. The parent holds discovery and report records in memory. The macOS
+[sandbox-exec utility is deprecated](https://keith.github.io/xcode-man-pages/sandbox-exec.1.html).
+The scanner profile denies network, writes and forks. It restricts file data
+reads to the selected artifact, worker, rules, interpreter, virtual environment,
+Python library and specified runtime locations (including system libraries,
+shared data and package-manager dylibs). It does not isolate all metadata,
+IPC, inherited streams or runtime contents. It is not a VM.
+
+Before launching scanners, a disposable marker check must read the selected
+file and be denied both a sibling read and a write. Failure prevents scanner
+launch and cache approval. Quick and inventory modes do not invoke scanners.
+Reports record requested restrictions, actual controls, worker outcomes and
+sampled RSS, not a claim that every restriction was tested on every artifact.
+The loopback-bind and fork controls run separately in tests/controls.py.
 The LM Studio CLI inventory and supervisor are outside that child profile.
 No assumption of safety against parser vulnerabilities or active local attackers.
 

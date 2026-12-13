@@ -509,6 +509,18 @@ def structure(f, fmt, size, cap, packing=None):
             raise Limit("alignment budget")
         start = r.data_section_offset
         if not nt:
+            token_count = next(
+                (
+                    kv.array_len
+                    for kv in r.kv_entries
+                    if kv.key == "tokenizer.ggml.tokens" and kv.array_elem_type == 8
+                ),
+                0,
+            )
+            out["checks"]["GGUF_role"] = (
+                "VOCABULARY_ONLY" if token_count else "METADATA_ONLY"
+            )
+            out["checks"]["token_count"] = token_count or 0
             require(r.tensor_dir_end_offset <= size, "metadata exceeds file length")
             gap("metadata-only GGUF; no weight tensors")
             start = r.tensor_dir_end_offset
@@ -558,6 +570,12 @@ def structure(f, fmt, size, cap, packing=None):
         require(isinstance(d, dict), "invalid header")
         if "__metadata__" in d:
             out["checks"]["metadata_type"] = type(d["__metadata__"]).__name__
+            if d["__metadata__"] is None:
+                issue(
+                    "STR-007",
+                    "null metadata instead of a string map; parsers may disagree",
+                    "$.__metadata__",
+                )
         inspect_data(d.pop("__metadata__", {}))
         for name, z in d.items():
             a, b = z["data_offsets"]
@@ -798,6 +816,13 @@ def scanners(fmt):
     }.get(fmt)
     if not cls:
         return
+    if fmt == "pytorch_zip":
+        # ModelAudit 0.3.0 uses gettempdir() to construct a lexical path
+        # validation root. Avoid its writable-directory probe. The worker
+        # remains write-denied; operations requiring actual writes must fail.
+        import tempfile
+
+        tempfile.tempdir = "/var/empty"
     mod = importlib.import_module("modelaudit.scanners." + fmt + "_scanner")
     # ModelAudit 0.3.0: any positive threshold selects the file-backed
     # parser above that size. Zero would restore the whole-file default.
@@ -1014,7 +1039,12 @@ def run(f, fmt, cap):
                 s,
             ):
                 issue("COD-004", "dynamic code or process reference", m.start())
-        if sys.argv[4] == ".json" or fmt in ("manifest", "index"):
+        role = sys.argv[3]
+        if (
+            sys.argv[5] == ".json"
+            or fmt in ("manifest", "index")
+            or role in ("config", "params", "messages")
+        ):
             d = json.loads(s, object_pairs_hook=pairs)
             if fmt == "index":
                 w = d.get("weight_map")
@@ -1034,9 +1064,14 @@ def run(f, fmt, cap):
             else:
                 inspect_data(d)
         else:
-            if fmt == "text":
+            if role in ("template", "prompt"):
+                out["templates"]["ollama." + role] = hashlib.sha256(
+                    s.encode()
+                ).hexdigest()
+                gap("unsupported Go template AST; static instructions only")
+            elif fmt == "text" and not role:
                 template(s, "standalone")
-            instructions(s, "text")
+            instructions(s, "ollama." + role if role else "text")
     elif fmt == "unknown":
         gap("unknown or unfinished artifact")
     else:
@@ -1063,7 +1098,7 @@ if __name__ == "__main__":
         with os.fdopen(
             os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
         ) as f:
-            run(f, fmt, int(sys.argv[3]) << 20)
+            run(f, fmt, int(sys.argv[4]) << 20)
     except (Invalid, json.JSONDecodeError) as e:
         issue("STR-001", str(e), "header or package", "BLOCK")
         gap("validation stopped")

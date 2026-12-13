@@ -1,6 +1,6 @@
 # Verification · 13 December 2026
 
-**Release candidate, not an approval gate.** The current build passed 110 synthetic
+**Release candidate, not an approval gate.** The current build passed 119 synthetic
 tests including all 30 requested scenarios. See acceptance.txt. Registry responses
 were simulated, not queried with workstation identities. No inference was run.
 The macOS sandbox controls allowed reading an inert marker, denied creating a
@@ -228,3 +228,38 @@ The known-store quick run took 6.85 s internally: 276 probes, 27,873,471 bytes,
 The change of policy is itself a reason to reassess before use. These are not
 malware counts. The broad results above are rc7 evidence; rc8 was tested on a
 specific real GGUF and in quick mode, not a second broad full audit.
+
+## rc9 · scoped scanner and inventory corrections
+
+119 main tests and seven report controls passed, plus the separate rule CLI
+and macOS controls. Doctor passed from outside the checkout. The previous
+installation was copied and verified before replacement, and the registry
+identity and configuration digest were preserved. No dependency was changed.
+The Python module name model_audit was unused in the dedicated environment;
+this does not establish a public distribution name reservation.
+
+Before the final layer-role correction, selected worker checks rehashed
+22 files (2,107,484,880 bytes). All matched rc7. All 16 tensor-free GGUFs
+had nonempty token arrays. A null-metadata Safetensors check and a file-backed
+ONNX check retained their respective coverage gaps. The three ZIP checks
+advanced to pickle inspection. A positive GGUF scanner control also completed.
+
+With the final rc9 application digest, six targeted full CLI runs rehashed
+2,273,223,994 bytes across 16 associations, all matching rc7. Reports reconciled
+against SQLite. The three archives now warn that the static scanner could not
+establish inert import initialization for an allowlisted tensor reconstruction
+reference. This is not a confirmed payload or execution. All three remained
+INCOMPLETE, as did a vocabulary-only GGUF and an Ollama package with distinct
+embedded and Go template candidates. The operational GGUF remained REVIEW for
+missing provenance alone. No models were executed. No inventory-wide rescan.
+
+The known-store quick run took 1.21 s internally for 56 groups / 276 probes /
+27,873,471 bytes. 11 NOW, 45 BEFORE_USE. Six LM Studio entries matched by
+index identity and one by unique path. Two earlier suffix matches had actually
+identified multiple candidate directories. The corrected seven mappings all had
+unchanged file metadata compared with rc7. A separate sequential worker pass
+rehashed the 66 text, source and index files in those packages (75,909,637 bytes);
+all matched. Two groups had multiple template files but only one distinct text
+each. Nine source-file alerts, eight custom loading references and one dynamic
+invocation reference remained. These are not new execution evidence.
+See [coverage and correction details](COVERAGE.md).

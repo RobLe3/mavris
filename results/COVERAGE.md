@@ -22,3 +22,65 @@ not waived merely because the implementation calls them incomplete.
 The initial full run used an earlier release. Read corrections and later targeted
 rechecks in chronological order. A clean retest of one format cannot be applied
 retroactively to the entire inventory.
+
+## Gap classification and corrections · rc9
+
+The rc7 registry and reports were not rewritten. Mapping all 260 coverage findings
+and 421 missing-reference findings by reason gives the following initial triage.
+Groups overlap; these are not counts of defective models. One symptom can
+require further attribution, as the corrections below illustrate.
+
+| Class | Findings | Groups | Interpretation |
+| --- | ---: | ---: | --- |
+| IMPLEMENTATION_DEFECT | 3 | 3 | The generic ZIP check stopped before pickle inspection. Corrected below. |
+| UPSTREAM_SCANNER_LIMITATION | 115 | 75 | ModelAudit and Radar checks that could not conclude under the approved static policy. |
+| UNSUPPORTED_FORMAT | 116 | 109 | Non-weight files, unrecognized representations or unsupported numerical checks. Not all unknown blobs were actually unknown formats. |
+| EXTERNAL_PROVENANCE_DEPENDENCY | 421 | 148 | No independent digest. Local hashes are not substituted for a reference. |
+| INCOMPLETE_MODEL_PACKAGE | 16 | 10 | Six truncated downloads, their six unfinished markers and four missing index targets. |
+| ENVIRONMENT_LIMITATION | 3 | 2 | One unavailable artifact (two findings) and one archive above the expansion budget. |
+| INTRINSIC_DETECTION_LIMITATION | 7 | 7 | Initially unresolved runtime choices. Two were actually duplicate content, four included unrelated layers, and one had named alternatives. |
+
+**Attribution refinements.** The 57 groups with inconclusive ModelAudit results
+break down as follows. No scanner success has been inferred from another check.
+
+* 40 ONNX: upstream limitation under the file-backed policy. ModelAudit 0.3.0
+  omits whole-buffer detectors and full schema validation on that route.
+  Test 100 and a targeted ONNX recheck confirmed file-backed operation.
+* 14 Safetensors: ModelAudit rejected null metadata; safe_open accepted it.
+  The [format specification](https://github.com/safetensors/safetensors#format)
+  describes a string map. This is a package compatibility problem as well
+  as a parser disagreement, not a reason to bypass either parser. Test 66 and
+  one recheck retain the gap; STR-007 now separately flags null metadata.
+* 3 PyTorch ZIP: an implementation defect. ModelAudit used gettempdir() to
+  construct a validation path. Its writable-directory probe failed inside
+  the sandbox. Providing a fixed, nonwritable lexical base avoided the probe
+  without granting write permission. Test 111 verifies the inert case. All
+  three real rechecks now reach a different, upstream pickle coverage limit.
+  Serialization and numerical gaps remain.
+
+Other implementation defects were identified behind broader reason labels:
+
+* Missing inventory distinction: test 112 and the 16 GGUF worker checks
+  establish vocabulary-only classification from a token array and zero tensors.
+  The lack of weights is not itself a malformed tensor finding.
+* False template conflicts: test 113 separates identical text from conflicting
+  alternatives. Two LM Studio groups had matching sidecar digests. Test 119
+  separates Ollama template/prompt layers from system, license, parameters and
+  config. Five Docker JSON config blobs had been classified as unknown.
+  One manifest recheck confirmed the fix. Go AST support remains unavailable;
+  when GGUF and Go alternatives differ, runtime choice remains unproven.
+* Ambiguous LM Studio suffix matches: test 116 and a live CLI inventory now
+  distinguish a matching index identity from merely similar directory names.
+  Test 118 verifies direct selection of a snapshot file within the recognized
+  blob boundary and rejection of an escaping link.
+* Worker isolation and supervision: tests 114–115 cover unavailable isolation
+  after a PASS and timed-out child collection. The separate positive and
+  denial controls cover read scope, write, fork and loopback bind. They do
+  not prove all network operations or every read path are contained.
+
+Test 117 checks reason categories. They are triage labels, not proof of cause.
+Unknown internal failures default to implementation review. Release closure
+still needs numerical/packing scope review, remaining discovery and runtime
+edge cases, and confirmation that mandatory checks cannot silently disappear.
+Neither missing publisher hashes nor a correctly reported unsupported format
+is a software release failure on its own.
