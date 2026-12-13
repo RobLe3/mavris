@@ -14,7 +14,7 @@ import setup
 MARKER = re.compile(
     rb"OpenSSL [0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}[a-z]{0,3} +[0-9]{1,2} [A-Za-z]{3} [0-9]{4}"
 )
-NATIVE = re.compile(r"(?i)\.(?:so(?:\.\d+)*|dylib|dll|pyd|exe|a|wasm)$")
+NATIVE = re.compile(r"(?i)\.(?:so(?:\.\d+)*|dylib|dll|pyd|exe|a|lib|obj|wasm)$")
 
 
 def read_markers(stream):
@@ -72,13 +72,20 @@ def inspect(wheels, profile):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("wheels", type=Path, nargs="+")
+    parser.add_argument(
+        "--review-x86",
+        action="store_true",
+        help="Include the unqualified target wheel sets (requires release tools)",
+    )
     args = parser.parse_args()
+    profiles = setup.LOCKS.copy()
+    if args.review_x86:
+        from release_evidence import CANDIDATES
+
+        profiles.update(CANDIDATES)
     print(
         json.dumps(
-            {
-                name: inspect(args.wheels, profile)
-                for name, profile in setup.LOCKS.items()
-            },
+            {name: inspect(args.wheels, profile) for name, profile in profiles.items()},
             indent=2,
         )
     )

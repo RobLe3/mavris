@@ -4,12 +4,66 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import release_evidence as release
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_windows_build_requires_colorama(self):
+        rows = {"build": dict(requires=['colorama; os_name == "nt"'])}
+        self.assertEqual(release.edges(rows, "linux-x86_64"), {"build": set()})
+        with self.assertRaisesRegex(RuntimeError, "colorama"):
+            release.edges(rows, "windows-x86_64")
+        rows["colorama"] = dict(version="0.4.6", requires=[])
+        self.assertEqual(release.edges(rows, "windows-x86_64")["build"], {"colorama"})
+        self.assertFalse(set(release.CANDIDATES) & set(release.setup.LOCKS))
+
+    def test_linux_machine_markers(self):
+        rows = {
+            "one": dict(requires=['two; platform_machine == "x86_64"']),
+            "two": dict(version="1", requires=[]),
+        }
+        self.assertEqual(release.edges(rows, "linux-x86_64")["one"], {"two"})
+        self.assertFalse(release.edges(rows, "linux")["one"])
+        with self.assertRaises(KeyError):
+            release.edges(rows, "unsupported")
+
+    def test_candidate_abi_and_windows_native_archive(self):
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "toy-1-cp312-cp312-win_amd64.whl"
+
+            def fixture(tag="cp312-cp312-win_amd64", python=">=3.12"):
+                with zipfile.ZipFile(path, "w") as archive:
+                    archive.writestr(
+                        "toy-1.dist-info/METADATA",
+                        f"Name: toy\nVersion: 1\nRequires-Python: {python}\n",
+                    )
+                    archive.writestr("toy-1.dist-info/WHEEL", f"Tag: {tag}\n")
+                    archive.writestr("toy/example.LIB", b"inert")
+
+            def inspect(target):
+                return release.wheel(
+                    path,
+                    release.digest(path),
+                    "test",
+                    Path(temp),
+                    target=target,
+                    allowed=release.target_tags(target),
+                )
+
+            fixture()
+            self.assertIn("toy/example.LIB", inspect("windows-x86_64")["native"])
+            with self.assertRaisesRegex(RuntimeError, "tags"):
+                inspect("linux-x86_64")
+            fixture("py3-none-any")
+            with self.assertRaisesRegex(RuntimeError, "tags"):
+                inspect("windows-x86_64")
+            fixture(python=">=3.13")
+            with self.assertRaisesRegex(RuntimeError, "Python"):
+                inspect("windows-x86_64")
+
     def test_hash_before_archive(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "toy-1-py3-none-any.whl"

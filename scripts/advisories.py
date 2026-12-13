@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCKS = [
     "requirements.lock",
     "requirements/build-cp312-macos-arm64.lock",
+    "requirements/build-cp312-windows-x86_64.lock",
     "requirements/cp312-linux-arm64.lock",
     "requirements/cp312-linux-x86_64.lock",
     "requirements/cp312-windows-x86_64.lock",

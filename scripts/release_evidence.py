@@ -27,10 +27,13 @@ from cyclonedx.output.xml import XmlV1Dot6
 from packageurl import PackageURL
 from packaging.licenses import canonicalize_license_expression, InvalidLicenseExpression
 from packaging.requirements import Requirement
+from packaging.specifiers import SpecifierSet
+from packaging.tags import compatible_tags, cpython_tags, mac_platforms, parse_tag
 from packaging.utils import canonicalize_name, parse_wheel_filename
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import setup
+from crypto_markers import NATIVE
 from setup import ROOT, digest, require
 
 TOOLS = {
@@ -39,10 +42,54 @@ TOOLS = {
     "packageurl-python": "0.17.6",
 }
 SDIST_HASH = "54e6241ddfb3b69f8aea89d3c68e8dc1c6c83344a22a9a1fbc6489ccb89caa93"
+# Evidence only. Never add a target to the installer's supported LOCKS here.
+CANDIDATES = {
+    "linux-x86_64": (
+        "requirements/cp312-linux-x86_64.lock",
+        "cd9b96de16b6141252867c9cdcde5faca254d0215463a1580de872bb0092e5a3",
+        "requirements/cp312-linux-x86_64.tsv",
+        "dfeb2773c9d408b8cf32bf61096e30a75e2f11297dcb7e9ecf0c82225add3b61",
+    ),
+    "windows-x86_64": (
+        "requirements/cp312-windows-x86_64.lock",
+        "5eee28dd64c551ff88d815bb422375b14bbbb8dd99ddbc767768f91a1090762c",
+        "requirements/cp312-windows-x86_64.tsv",
+        "60f26f5651a3864bf0ce33ffae8df439544f3b3559951a2903e116d4eeb7ef56",
+    ),
+    "build-windows-x86_64": (
+        "requirements/build-cp312-windows-x86_64.lock",
+        "d7497584d73573aa52d55ff7ec3bcb0b72e66f6f5df14ad5a96a4c8755cdecb4",
+        "requirements/build-cp312-windows-x86_64.tsv",
+        "a65dd04bc175dde6866195197651199edcf172043ee139bd6246742a12a8421b",
+    ),
+}
+HOSTS = {
+    "darwin": ("darwin", "Darwin", "arm64", "3.12.8"),
+    "linux": ("linux", "Linux", "aarch64", "3.12.13"),
+    "linux-x86_64": ("linux", "Linux", "x86_64", "3.12.13"),
+    "windows-x86_64": ("win32", "Windows", "AMD64", "3.12.8"),
+}
+
+
+def target_tags(system):
+    platform, _, cpu, _ = HOSTS[system]
+    if platform == "win32":
+        platforms = ["win_amd64"]
+    elif platform == "darwin":
+        platforms = list(mac_platforms((15, 0), cpu))
+    else:
+        platforms = [f"manylinux_2_{n}_{cpu}" for n in range(17, 29)]
+        platforms.append(f"manylinux2014_{cpu}")
+        if cpu == "x86_64":
+            platforms += ["manylinux1_x86_64", "manylinux2010_x86_64"]
+    return set(cpython_tags((3, 12), abis=["cp312"], platforms=platforms)) | set(
+        compatible_tags((3, 12), interpreter="cp312", platforms=platforms)
+    )
+
+
 NOTICE = re.compile(
     r"(?i)^(?:licen[cs]e[s]?|notice|copyright|copying|authors|third[-_ ]?party(?:[-_ ]?(?:notices|licenses))?)(?:[._ -].*)?$"
 )
-NATIVE = re.compile(r"(?i)\.(?:so(?:\.\d+)*|dylib|dll|pyd|exe|a|wasm)$")
 ASSETS = {
     "radar.yar": (
         "d3043062b1385ec7bc8ea78a8de8a4d23416a931",
@@ -72,12 +119,12 @@ def declaration(meta):
         return None
 
 
-def wheel(path, expected, source, out):
+def wheel(path, expected, source, out, *, target=None, allowed=None):
     require(
         path.is_file() and not path.is_symlink() and digest(path) == expected,
         "Missing or unapproved wheel: " + path.name,
     )
-    name, v, _, _ = parse_wheel_filename(path.name)
+    name, v, _, tags = parse_wheel_filename(path.name)
     with zipfile.ZipFile(path) as archive:
         infos = archive.infolist()
         require(
@@ -92,6 +139,28 @@ def wheel(path, expected, source, out):
             canonicalize_name(meta["Name"]) == name and str(v) == meta["Version"],
             "Wheel identity mismatch",
         )
+        if target:
+            (descriptor,) = (
+                i for i in infos if i.filename.endswith(".dist-info/WHEEL")
+            )
+            require(
+                descriptor.file_size <= 65536
+                and descriptor.filename.rsplit("/", 1)[0]
+                == metadata.filename.rsplit("/", 1)[0],
+                "Invalid WHEEL descriptor",
+            )
+            info = email.message_from_bytes(archive.read(descriptor))
+            declared_tags = {
+                tag for raw in info.get_all("Tag", []) for tag in parse_tag(raw)
+            }
+            require(
+                tags == declared_tags and bool(tags & allowed),
+                "Incompatible or inconsistent tags: " + path.name,
+            )
+            require(
+                HOSTS[target][3] in SpecifierSet(meta.get("Requires-Python", "")),
+                "Unsupported Python version: " + path.name,
+            )
         native, notices = {}, {}
         for i in infos:
             if i.is_dir():
@@ -172,15 +241,17 @@ def component(row):
 
 def edges(rows, system):
     # Evaluate dependency markers for the target, not the machine building the BOM.
+    platform, family, machine, python = HOSTS[system]
     env = dict(
-        sys_platform=system,
-        platform_system="Darwin" if system == "darwin" else "Linux",
-        platform_machine="arm64" if system == "darwin" else "aarch64",
+        sys_platform=platform,
+        platform_system=family,
+        platform_machine=machine,
         platform_release="",
         platform_version="",
-        os_name="posix",
+        os_name="nt" if platform == "win32" else "posix",
         python_version="3.12",
-        python_full_version="3.12.8" if system == "darwin" else "3.12.13",
+        python_full_version=python,
+        implementation_version=python,
         implementation_name="cpython",
         platform_python_implementation="CPython",
     )
@@ -414,9 +485,17 @@ def generate(args, out):
                 requires=[],
                 review=["see NOTICE.md; review pending"],
             )
-    for system, profile in [*setup.LOCKS.items(), ("build", setup.BUILD)]:
+    profiles = {**setup.LOCKS, "build": setup.BUILD}
+    if args.review_x86:
+        profiles.update(CANDIDATES)
+    for system, profile in profiles.items():
+        target = "darwin" if system == "build" else system.removeprefix("build-")
+        allowed = target_tags(target)
+        pinned = (ROOT / profile[0]).read_text().splitlines()
         rows = {}
-        for filename, checksum, url in setup.pins(profile):
+        for pin, (filename, checksum, url) in zip(
+            pinned, setup.pins(profile), strict=True
+        ):
             path = next(
                 (
                     base / filename
@@ -426,9 +505,21 @@ def generate(args, out):
                 None,
             )
             require(path is not None, "Missing wheel: " + filename)
-            row = wheel(path, checksum, url, out)
+            row = wheel(path, checksum, url, out, target=target, allowed=allowed)
+            package, ver = pin.split()[0].split("==")
+            require(
+                (canonicalize_name(package), ver) == (row["name"], row["version"]),
+                "Lock identity mismatch",
+            )
             require(row["name"] not in rows, "Duplicate package")
             rows[row["name"]] = row
+        if system in CANDIDATES:
+            # Check the app's dependency constraints but do not describe the
+            # application as installed, or produce an installer for this target.
+            if system == target:
+                edges(dict(rows, mavris=app, **assets), target)
+            export(rows, target, "candidate-" + system, out)
+            continue
         if system != "build":
             asset = digest(ROOT / "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt")
             require(
@@ -438,7 +529,10 @@ def generate(args, out):
             )
         if system == "build":
             require(
-                edges(rows, "darwin") == edges(rows, "linux"), "Build targets differ"
+                edges(rows, "darwin")
+                == edges(rows, "linux")
+                == edges(rows, "linux-x86_64"),
+                "Build targets differ",
             )
             export(rows, "darwin", "build", out)
         else:
@@ -466,7 +560,7 @@ def generate(args, out):
         "LICENSES/packageurl-python-MIT.txt",
         "scripts/advisories.py",
         "scripts/crypto_markers.py",
-        *(p for profile in [setup.BUILD, *setup.LOCKS.values()] for p in profile[::2]),
+        *(p for profile in profiles.values() for p in profile[::2]),
     ):
         if name.startswith("LICENSES/"):
             require(
@@ -499,6 +593,11 @@ if __name__ == "__main__":
         "--offline-bundles",
         action="store_true",
         help="Include private experimental offline installers; not for redistribution",
+    )
+    parser.add_argument(
+        "--review-x86",
+        action="store_true",
+        help="Include dependency-only evidence for unqualified x86-64 targets; no x86 installers",
     )
     parser.add_argument("dist", type=Path)
     parser.add_argument("output", type=Path)
