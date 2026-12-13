@@ -38,6 +38,40 @@ class HostIdentity(unittest.TestCase):
                 self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
         self.assertEqual(audit.dependency_status()["state"], "matched")
 
+    def test_macos_mount_policy(self):
+        mounts = [
+            (Path(p), ok)
+            for p, ok in [
+                ("/", True),
+                ("/Users/test/shared", False),
+                ("/Users/test/shared/nested", True),
+                ("/System/Volumes/Data/Users/test/Remote", False),
+                ("/Volumes/Local Disk", True),
+                ("/Volumes/Local Disk/Café", False),
+                ("/Volumes/A", True),
+                ("/Volumes/a", True),
+            ]
+        ]
+        allowed = audit.host.mac_local_check(mounts)
+        for p in ("/Users/test/shared2", "/Volumes/Local Disk/models"):
+            self.assertTrue(allowed(Path(p)))
+        for p in (
+            "/Users/TEST/shared/nested",
+            "/Users/test/remote/model",
+            "/Volumes/A",
+            "/Volumes/Missing",
+            "/Volumes/Local Disk/CAFE\u0301/model",
+            "/Users/test/../other",
+        ):
+            self.assertFalse(allowed(Path(p)))
+        for bad in ([], mounts + [(Path("/"), True)], [(Path("relative"), True)]):
+            with self.assertRaises(OSError):
+                audit.host.mac_local_check(bad)
+
+    def test_native_local_mount_positive(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(audit.host.local_check()(Path(tmp).resolve()))
+
     def test_linux_mount_policy(self):
         raw = rb"""1 0 0:1 / / rw - ext4 block rw
 2 1 0:2 / /shared\040models rw - nfs4 host rw
@@ -157,14 +191,18 @@ class HostIdentity(unittest.TestCase):
 
     def test_host_volume_and_lms_boundaries(self):
         host = audit.host
-        mounts = "remote on /Volumes/Shared (smbfs, nodev)\ndisk on /Volumes/Owned (apfs, local)\n"
+        mounts = [
+            (Path("/"), True),
+            (Path("/Volumes/Shared"), False),
+            (Path("/Volumes/Owned"), True),
+        ]
         with (
             patch.object(sys, "platform", "darwin"),
-            patch.object(host.subprocess, "check_output", return_value=mounts),
+            patch.object(host, "mac_mounts", return_value=mounts),
         ):
-            self.assertTrue(host.local_volume(Path("/Volumes/Owned/weights")))
-            self.assertFalse(host.local_volume(Path("/Volumes/Shared/weights")))
-            self.assertFalse(host.local_volume(Path("/Volumes/Missing")))
+            self.assertTrue(host.local_check()(Path("/Volumes/Owned/weights")))
+            self.assertFalse(host.local_check()(Path("/Volumes/Shared/weights")))
+            self.assertFalse(host.local_check()(Path("/Volumes/Missing")))
             self.assertFalse(host.quick_root(Path("/Users/Shared")))
         with (
             tempfile.TemporaryDirectory() as tmp,

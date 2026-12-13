@@ -294,9 +294,76 @@ def linux_mounts(lines):
     return mounts
 
 
+def mac_mounts():
+    """Darwin arm64 sys/mount.h: getfsstat with MNT_NOWAIT, no mount name parsing."""
+    import ctypes
+    import struct
+
+    # Darwin LP64 struct statfs: f_flags at 64; f_mntonname at 88.
+    # getfsstat's byte count bounds kernel writes even if the ABI changes.
+    if sys.platform != "darwin" or platform.machine() != "arm64":
+        raise OSError("unsupported mount table ABI")
+    getfsstat = ctypes.CDLL(None, use_errno=True).getfsstat
+    getfsstat.argtypes = [ctypes.c_void_p, ctypes.c_int, ctypes.c_int]
+    stride = 2168
+    capacity = 1024
+    buffer = ctypes.create_string_buffer(stride * capacity)
+    count = getfsstat(buffer, len(buffer), 2)
+    if not 0 < count < capacity:
+        raise OSError("mount table unavailable or truncated")
+    entries = []
+    for index in range(count):
+        start = index * stride
+        flags = struct.unpack_from("=I", buffer, start + 64)[0]
+        name, end, _ = buffer[start + 88 : start + 1112].partition(b"\0")
+        if not end or not name.startswith(b"/") or len(name) == 1023:
+            raise OSError("invalid mount table record")
+        entries.append((Path(os.fsdecode(name)), bool(flags & 0x1000)))
+    return entries
+
+
+def mac_local_check(entries):
+    import unicodedata
+
+    def key(path):
+        return unicodedata.normalize("NFD", str(path)).casefold()
+
+    mounts = {}
+    data = Path("/System/Volumes/Data")
+    for path, is_local in entries:
+        if path.anchor != "/" or ".." in path.parts:
+            raise OSError("invalid mount path")
+        # A nonlocal mount below the data volume may also be reached via
+        # a firmlink. Aliases can deny access, never grant it.
+        mounts[key(path)] = is_local and key(path) not in mounts
+        if not is_local and path != data and path.is_relative_to(data):
+            mounts[key(Path("/") / path.relative_to(data))] = False
+    if not mounts.get("/"):
+        raise OSError("missing or ambiguous local root")
+
+    def allowed(path):
+        if path.anchor != "/" or ".." in path.parts:
+            return False
+        normalized = key(path)
+        # Require positive mount evidence for explicitly named external disks.
+        if normalized.startswith("/volumes/") and not mounts.get(
+            "/volumes/" + normalized.split("/")[2]
+        ):
+            return False
+        while normalized:
+            if mounts.get(normalized) is False:
+                return False
+            normalized = normalized.rpartition("/")[0]
+        return True
+
+    return allowed
+
+
 def local_check():
+    if sys.platform == "darwin":
+        return mac_local_check(mac_mounts())
     if sys.platform != "linux":
-        return lambda path: True
+        raise OSError("unsupported mount policy")
     with open("/proc/self/mountinfo", "rb") as stream:
         raw = stream.read((4 << 20) + 1)
     if len(raw) > 4 << 20 or not raw.endswith(b"\n"):
@@ -476,28 +543,6 @@ def excluded_root(path):
         x in path.parts
         for x in ("CloudStorage", "Mobile Documents", "Network", "System")
     )
-
-
-def local_volume(root):
-    if sys.platform == "darwin" and len(root.parts) > 2 and root.parts[1] == "Volumes":
-        mounts = subprocess.check_output(
-            ["/sbin/mount"],
-            text=True,
-            timeout=5,
-            env={"PATH": "/usr/bin:/bin"},
-            stdin=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-        )
-        return any(
-            " on /Volumes/" + root.parts[2] + " (" in line
-            and "local" in line.rsplit(" (", 1)[-1].rstrip(")").split(", ")
-            for line in mounts.splitlines()
-        )
-    return True
-
-
-def local_filesystem(root):
-    return not hasattr(os, "ST_LOCAL") or bool(os.statvfs(root).f_flag & os.ST_LOCAL)
 
 
 def lms_inventory(home, base, local):

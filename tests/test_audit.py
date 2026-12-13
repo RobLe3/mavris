@@ -1310,6 +1310,23 @@ class TestAudit(unittest.TestCase):
             A.gap_class("unknown internal exception"), "IMPLEMENTATION_DEFECT"
         )
 
+    def test149_snapshot_link_cannot_chain_or_detour(self):
+        repo = self.d / "models--lab--toy"
+        blob = self.put("models--lab--toy/blobs/" + "a" * 64)
+        link = repo / "snapshots" / ("b" * 40) / "model.safetensors"
+        link.parent.mkdir(parents=True)
+        link.symlink_to("../../blobs/" + blob.name)
+        self.args.model = str(link)
+        self.assertEqual(self.scan(), "REVIEW")
+        chain = blob.with_name("c" * 64)
+        chain.symlink_to(blob)
+        for dest in (chain, "../../snapshots/../blobs/" + blob.name):
+            link.unlink()
+            link.symlink_to(dest)
+            groups, scope = D.discover(self.args, self.c, self.b)
+            self.assertFalse(groups)
+            self.assertTrue(scope["errors"])
+
     def test118_explicit_snapshot_blob(self):
         blob = self.put("models--lab--toy/blobs/" + "a" * 64)
         link = self.d / "models--lab--toy/snapshots" / ("b" * 40) / "model.safetensors"

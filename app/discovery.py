@@ -214,13 +214,29 @@ def discover(args, config, base):
         if "snapshots" not in p.parts:
             raise OSError("link excluded")
         boundary = next(d.parent for d in p.parents if d.name == "snapshots") / "blobs"
-        q = p.resolve(strict=True)
+        # Inspect the link text before touching its destination. Only direct
+        # blob references are allowed, never chains or intermediate detours.
+        raw = p.readlink()
+        if raw.is_absolute():
+            q = raw
+        else:
+            parts = list(raw.parts)
+            parent = p.parent
+            while parts and parts[0] == "..":
+                if parent == boundary.parent:
+                    raise OSError("link outside cache")
+                parent = parent.parent
+                parts.pop(0)
+            q = parent.joinpath(*parts)
         if (
-            not local(q)
-            or q.parent != boundary
+            q.parent != boundary
             or not re.fullmatch("[0-9a-f]{40,64}", q.name)
+            or not local(q)
+            or boundary.is_symlink()
+            or q.is_symlink()
         ):
             raise OSError("link outside cache")
+        regular(q)
         return q
 
     mount_gaps = set()
@@ -571,30 +587,19 @@ def discover(args, config, base):
         # location that could not be inspected invalidates run coverage.
         unavailable = errors if root in required else notes
         try:
-            if not host.local_volume(root):
+            if not local(root):
                 errors.append(str(root) + " excluded: volume not verified local")
                 continue
             if (
-                not local(root)
-                or not root.is_absolute()
-                or (
-                    root.resolve() != root
-                    and not (
-                        args.model
-                        and root.is_symlink()
-                        and root.parent.resolve() == root.parent
-                        and target(root).is_file()
-                    )
-                )
+                not root.is_absolute()
                 or host.excluded_root(root)
+                or any(parent.is_symlink() for parent in reversed(root.parents))
+                or (root.is_symlink() and not (args.model and target(root).is_file()))
             ):
                 unavailable.append(str(root) + " excluded root")
                 continue
             if not root.exists():
                 unavailable.append(str(root) + " missing")
-                continue
-            if not host.local_filesystem(root):
-                unavailable.append(str(root) + " nonlocal")
                 continue
             if root.is_file():
                 directory(
