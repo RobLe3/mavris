@@ -1,0 +1,403 @@
+"""Private, offline evidence for reviewed wheel sets. Never import scanned packages."""
+
+import argparse
+import email
+import hashlib
+from importlib.metadata import version
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import shutil
+import tempfile
+import zipfile
+import xml.etree.ElementTree as ET
+
+from cyclonedx import schema
+from cyclonedx.model import HashAlgorithm, HashType, Property
+from cyclonedx.model.bom import Bom
+from cyclonedx.model.component import Component, ComponentType
+from cyclonedx.model.license import LicenseExpression
+from cyclonedx.output.json import JsonV1Dot6
+from cyclonedx.output.xml import XmlV1Dot6
+from packageurl import PackageURL
+from packaging.licenses import canonicalize_license_expression, InvalidLicenseExpression
+from packaging.requirements import Requirement
+from packaging.utils import canonicalize_name, parse_wheel_filename
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import setup
+from setup import ROOT, digest, require
+
+TOOLS = {
+    "cyclonedx-python-lib": "11.14.0",
+    "packaging": "26.4",
+    "packageurl-python": "0.17.6",
+}
+SDIST_HASH = "08a27c1b2a6ca34de371867f4bc98cd570d93f499b09f6cd74ee7a24d6ea7946"
+NOTICE = re.compile(
+    r"(?i)^(?:licen[cs]e[s]?|notice|copyright|copying|authors|third[-_ ]?party(?:[-_ ]?(?:notices|licenses))?)(?:[._ -].*)?$"
+)
+NATIVE = re.compile(r"(?i)\.(?:so(?:\.\d+)*|dylib|dll|pyd|exe|a|wasm)$")
+ASSETS = {
+    "radar.yar": (
+        "d3043062b1385ec7bc8ea78a8de8a4d23416a931",
+        "https://github.com/Root0ne/gguf-radar/blob/d3043062b1385ec7bc8ea78a8de8a4d23416a931/rules/gguf_supply_chain_threats.yar",
+        "CC-BY-4.0",
+    ),
+    "seed.json": (
+        "1",
+        "https://malspark.com/blog/malicious-gguf-models-hugging-face/",
+        None,
+    ),
+}
+
+
+def declaration(meta):
+    raw = meta.get("License-Expression") or meta.get("License") or ""
+    first = raw.splitlines()[0].strip() if raw else ""
+    normalized = {
+        "Apache 2.0": "Apache-2.0",
+        "Apache License, Version 2.0": "Apache-2.0",
+        "MIT License": "MIT",
+        "PSFL": "PSF-2.0",
+    }.get(first, first)
+    try:
+        return canonicalize_license_expression(normalized)
+    except InvalidLicenseExpression:
+        return None
+
+
+def wheel(path, expected, source, out):
+    require(
+        path.is_file() and not path.is_symlink() and digest(path) == expected,
+        "Missing or unapproved wheel: " + path.name,
+    )
+    name, v, _, _ = parse_wheel_filename(path.name)
+    with zipfile.ZipFile(path) as archive:
+        infos = archive.infolist()
+        require(
+            len(infos) == len(set(archive.namelist()))
+            and sum(i.file_size for i in infos) < 512 << 20,
+            "Ambiguous or oversized wheel",
+        )
+        (metadata,) = (i for i in infos if i.filename.endswith(".dist-info/METADATA"))
+        require(metadata.file_size < 4 << 20, "Oversized wheel metadata")
+        meta = email.message_from_bytes(archive.read(metadata))
+        require(
+            canonicalize_name(meta["Name"]) == name and str(v) == meta["Version"],
+            "Wheel identity mismatch",
+        )
+        native, notices = {}, {}
+        for i in infos:
+            if i.is_dir():
+                continue
+            member = i.filename
+            basename = member.rsplit("/", 1)[-1]
+            if NATIVE.search(basename):
+                with archive.open(i) as stream:
+                    native[member] = hashlib.file_digest(stream, "sha256").hexdigest()
+            elif (
+                NOTICE.match(basename)
+                or ".dist-info/licenses/" in member
+                or member.startswith("mavris/LICENSES/")
+            ) and not basename.endswith((".py", ".json", ".pyi")):
+                require(i.file_size <= 8 << 20, "Oversized notice")
+                data = archive.read(i)
+                checksum = hashlib.sha256(data).hexdigest()
+                # No archive-controlled output paths, and no rewritten attribution.
+                (out / "LICENSES" / (checksum + ".txt")).write_bytes(data)
+                notices[member] = checksum
+    declared = declaration(meta)
+    gaps = ["redistribution review pending"]
+    if not declared:
+        gaps.append("unresolved license expression")
+    if not notices:
+        gaps.append("no notice file identified")
+    if native:
+        gaps.append("native linkage and embedded components unverified")
+    return dict(
+        name=name,
+        version=str(v),
+        wheel=path.name,
+        sha256=expected,
+        source=source,
+        declared=declared,
+        classifiers=[
+            c for c in meta.get_all("Classifier", []) if c.startswith("License ::")
+        ],
+        notices=notices,
+        native=native,
+        modified=False,
+        review=gaps,
+        requires=meta.get_all("Requires-Dist", []),
+    )
+
+
+def component(row):
+    name = row["name"]
+    return Component(
+        name=name,
+        components=[
+            Component(
+                name=member,
+                type=ComponentType.FILE,
+                bom_ref=name + ":" + member,
+                hashes=[HashType(alg=HashAlgorithm.SHA_256, content=checksum)],
+            )
+            for member, checksum in row.get("native", {}).items()
+        ],
+        version=row["version"],
+        bom_ref=name,
+        type=ComponentType.APPLICATION
+        if name == "mavris"
+        else ComponentType.FILE
+        if name in ASSETS
+        else ComponentType.LIBRARY,
+        purl=None
+        if name in ASSETS
+        else PackageURL(type="pypi", name=name, version=row["version"]),
+        hashes=[HashType(alg=HashAlgorithm.SHA_256, content=row["sha256"])],
+        licenses=[LicenseExpression(row["declared"])] if row["declared"] else [],
+        properties=[
+            Property(name="mavris:source", value=row["source"]),
+            Property(name="mavris:review", value="; ".join(row["review"])),
+        ],
+    )
+
+
+def edges(rows, system):
+    # Evaluate dependency markers for the target, not the machine building the BOM.
+    env = dict(
+        sys_platform=system,
+        platform_system="Darwin" if system == "darwin" else "Linux",
+        platform_machine="arm64" if system == "darwin" else "aarch64",
+        platform_release="",
+        platform_version="",
+        os_name="posix",
+        python_version="3.12",
+        python_full_version="3.12.8" if system == "darwin" else "3.12.13",
+        implementation_name="cpython",
+        platform_python_implementation="CPython",
+    )
+    graph = {name: set() for name in rows}
+    pending = [(name, "") for name in rows]
+    if "mavris" in rows:
+        pending.append(("mavris", "scanners"))
+        graph["mavris"].update(ASSETS)
+    seen = set()
+    while pending:
+        name, extra = pending.pop()
+        if (name, extra) in seen:
+            continue
+        seen.add((name, extra))
+        for text in rows[name]["requires"]:
+            dep = Requirement(text)
+            if dep.marker and not dep.marker.evaluate({**env, "extra": extra}):
+                continue
+            key = canonicalize_name(dep.name)
+            require(
+                not dep.url and key in rows and rows[key]["version"] in dep.specifier,
+                "Missing or inconsistent requirement: " + key,
+            )
+            graph[name].add(key)
+            pending.extend((key, x) for x in dep.extras)
+    return graph
+
+
+def export(rows, system, target, out):
+    graph = edges(rows, system)
+    components = {k: component(v) for k, v in rows.items()}
+    bom = Bom(components=[c for k, c in components.items() if k != "mavris"])
+    if "mavris" in components:
+        bom.metadata.component = components["mavris"]
+    for k, deps in graph.items():
+        bom.register_dependency(components[k], [components[d] for d in sorted(deps)])
+    require(bom.validate(), "Invalid component graph")
+    path = out / target
+    path.mkdir()
+    raw = JsonV1Dot6(bom).output_as_string(indent=2)
+    doc = json.loads(raw)
+    exported = doc["components"] + (
+        [doc["metadata"]["component"]] if "mavris" in components else []
+    )
+    require(
+        len(exported) == len(rows)
+        and {c["bom-ref"]: c["hashes"][0]["content"] for c in exported}
+        == {k: r["sha256"] for k, r in rows.items()},
+        "Lost component or digest",
+    )
+    require(
+        {d["ref"]: set(d.get("dependsOn", [])) for d in doc["dependencies"]} == graph,
+        "Lost dependency relationship",
+    )
+    for item in exported:
+        require(
+            {
+                child["name"]: child["hashes"][0]["content"]
+                for child in item.get("components", [])
+            }
+            == rows[item["bom-ref"]].get("native", {}),
+            "Lost native file identity",
+        )
+    (path / "SBOM.cdx.json").write_text(raw + "\n")
+    xml = path / "SBOM.cdx.xml"
+    xml.write_text(XmlV1Dot6(bom).output_as_string())
+    xsd = Path(schema.__file__).parent / "_res/bom-1.6.SNAPSHOT.xsd"
+    subprocess.run(
+        ["/usr/bin/xmllint", "--nonet", "--noout", "--schema", xsd, xml],
+        check=True,
+        timeout=30,
+    )
+    # Both serializations are generated here from verified inputs. Check
+    # their identities and graph separately from structural XSD validation.
+    tree = ET.parse(xml)
+    namespace = {"c": "http://cyclonedx.org/schema/bom/1.6"}
+    expected = {k: r["sha256"] for k, r in rows.items()}
+    for key, row in rows.items():
+        expected.update(
+            {key + ":" + member: h for member, h in row.get("native", {}).items()}
+        )
+    components_xml = tree.findall(".//c:component", namespace)
+    require(
+        len(components_xml) == len(expected)
+        and {
+            c.attrib["bom-ref"]: c.findtext(
+                "c:hashes/c:hash[@alg='SHA-256']", namespaces=namespace
+            )
+            for c in components_xml
+        }
+        == expected,
+        "XML identity mismatch",
+    )
+    require(
+        {
+            d.attrib["ref"]: {
+                i.attrib["ref"] for i in d.findall("c:dependency", namespace)
+            }
+            for d in tree.findall("c:dependencies/c:dependency", namespace)
+        }
+        == graph,
+        "XML relationship mismatch",
+    )
+    (path / "inventory.json").write_text(
+        json.dumps(rows, sort_keys=True, indent=2) + "\n"
+    )
+    print(
+        target,
+        len(rows),
+        "components;",
+        sum(len(v) for v in graph.values()),
+        "edges;",
+        sum(len(r.get("native", {})) for r in rows.values()),
+        "native files",
+    )
+
+
+def generate(args, out):
+    require(all(version(k) == v for k, v in TOOLS.items()), "Unexpected evidence tools")
+    (out / "LICENSES").mkdir()
+    dist = args.dist
+    app = wheel(
+        dist / setup.WHEEL, setup.DIGEST, "https://github.com/RobLe3/mavris", out
+    )
+    sdist = dist / f"mavris-{setup.VERSION}.tar.gz"
+    require(digest(sdist) == SDIST_HASH, "Unexpected sdist")
+    assets = {}
+    with zipfile.ZipFile(dist / setup.WHEEL) as archive:
+        for name, (rev, url, lic) in ASSETS.items():
+            checksum = digest(ROOT / "rules" / name)
+            require(
+                hashlib.sha256(archive.read("mavris/rules/" + name)).hexdigest()
+                == checksum,
+                "Rule drift",
+            )
+            assets[name] = dict(
+                name=name,
+                version=rev,
+                source=url,
+                sha256=checksum,
+                declared=lic,
+                requires=[],
+                review=["see NOTICE.md; review pending"],
+            )
+    for system, profile in [*setup.LOCKS.items(), ("build", setup.BUILD)]:
+        rows = {}
+        for filename, checksum, url in setup.pins(profile):
+            path = next(
+                (
+                    base / filename
+                    for base in args.wheels
+                    if (base / filename).is_file()
+                ),
+                None,
+            )
+            require(path is not None, "Missing wheel: " + filename)
+            row = wheel(path, checksum, url, out)
+            require(row["name"] not in rows, "Duplicate package")
+            rows[row["name"]] = row
+        if system != "build":
+            asset = digest(ROOT / "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt")
+            require(
+                asset in rows["gguf-radar"]["notices"].values()
+                and asset in app["notices"].values(),
+                "Asset attribution mismatch",
+            )
+        if system == "build":
+            require(
+                edges(rows, "darwin") == edges(rows, "linux"), "Build targets differ"
+            )
+            export(rows, "darwin", "build", out)
+        else:
+            rows.update(mavris=app, **assets)
+            export(
+                rows,
+                system,
+                ("macos" if system == "darwin" else system) + "-arm64",
+                out,
+            )
+    for artifact in (sdist, dist / setup.WHEEL):
+        shutil.copyfile(artifact, out / artifact.name)
+    (out / "REVIEW.txt").write_text(
+        "PRIVATE EXPERIMENTAL EVIDENCE ONLY. UNSIGNED. Redistribution blocked pending rights, vulnerability review and qualification.\n"
+    )
+    for name in (
+        "install.sh",
+        "scripts/setup.py",
+        "scripts/release_evidence.py",
+        "NOTICE.md",
+        "THIRD_PARTY_NOTICES.md",
+        "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
+        *(p for profile in [setup.BUILD, *setup.LOCKS.values()] for p in profile[::2]),
+    ):
+        dst = out / name
+        dst.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(ROOT / name, dst)
+    require(
+        digest(out / setup.WHEEL) == setup.DIGEST
+        and digest(out / sdist.name) == SDIST_HASH,
+        "Distribution changed while collecting evidence",
+    )
+    files = {
+        p.relative_to(out).as_posix(): digest(p) for p in out.rglob("*") if p.is_file()
+    }
+    (out / "SHA256SUMS").write_text(
+        "".join(f"{h}  {n}\n" for n, h in sorted(files.items()))
+    )
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("dist", type=Path)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("wheels", type=Path, nargs="+")
+    args = parser.parse_args()
+    require(not os.path.lexists(args.output), "Select a new evidence directory")
+    with tempfile.TemporaryDirectory(dir=args.output.parent) as tmp:
+        staged = Path(tmp) / "candidate"
+        staged.mkdir()
+        generate(args, staged)
+        staged.rename(args.output)

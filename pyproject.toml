@@ -24,6 +24,7 @@ model-audit = "mavris.audit:entry"
 [tool.hatch.build.targets.sdist]
 include = [
   "/app/*.py", "/rules/radar.yar", "/rules/seed.json", "/NOTICE.md",
+  "/THIRD_PARTY_NOTICES.md", "/LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
   "/config.example.toml", "/requirements.lock", "/sources.tsv",
   "/requirements/cp312-linux-arm64.lock", "/requirements/cp312-linux-arm64.tsv",
   "/requirements/build-cp312-macos-arm64.lock", "/requirements/build-sources.tsv"
@@ -45,3 +46,5 @@ exclude = ["**/__pycache__/**", "**/*.pyc"]
 "sources.tsv" = "mavris/sources.tsv"
 "requirements/cp312-linux-arm64.lock" = "mavris/requirements/cp312-linux-arm64.lock"
 "requirements/cp312-linux-arm64.tsv" = "mavris/requirements/cp312-linux-arm64.tsv"
+"THIRD_PARTY_NOTICES.md" = "mavris/THIRD_PARTY_NOTICES.md"
+"LICENSES/GGUF-Radar-LICENSE-ASSETS.txt" = "mavris/LICENSES/GGUF-Radar-LICENSE-ASSETS.txt"

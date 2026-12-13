@@ -25,6 +25,8 @@ modules = {
 }
 resources = {
     "NOTICE.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
     "rules/radar.yar",
     "rules/seed.json",
     "config.example.toml",
