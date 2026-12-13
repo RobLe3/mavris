@@ -499,3 +499,21 @@ three CycloneDX XML files. Only the installer, SBOM JSON and inner manifest
 changed within each archive. The archived installer differs from the
 reviewed checkout script only in its build flag. See the [rehearsal
 results](experimental-setup.md#offline-mode-binding--b362db0).
+
+### Mount policy build · 8516ef5
+
+Private dev7, build23 and review23. No change to dependency, notice or
+indicator pins. Exact package allowlists and source bytes verified. Only
+audit.py, discovery.py, host.py and packaging metadata changed in the
+wheel. Three CycloneDX XML files validated. All 149 outer hashes and each
+archive's 214 inner entries matched. Unsigned; do not redistribute. Obtain
+the reference hashes independently of the files.
+
+| File | SHA-256 |
+|---|---|
+| mavris-1.1.0.dev7-py3-none-any.whl | `7b76f55e082368c25f40908ba70d278322f657ffa702f51f12bb16b4b2133d57` |
+| mavris-1.1.0.dev7.tar.gz | `589eb73707547537f3defe2ec19577a1da2d7051ef6e39ee8af13f1a164518c1` |
+| SHA256SUMS | `e2cb7a38fd179daf824e77afc86419bb95933b18171e86176bd780aeb9472e40` |
+| scripts/setup.py | `1e834699a782e79da94d66bafb4e25c8288ad27dd011869e1f717c6e6f4e69f2` |
+| mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz | `d4ff6abc7d9e4baef5e586cd02718c19d3f084e172e21817b8f8cd94102c4f10` |
+| mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz | `2972a0d4302d880965a21954c8ec6ab10f211c073668a52b7a5c6061269b5e0a` |

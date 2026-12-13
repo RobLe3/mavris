@@ -4,6 +4,13 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev7 · experimental
+
+Discovery checks a bounded Darwin ARM64 mount table and rejects unknown
+external volumes, nonlocal descendants and indirect snapshot links.
+The offline build keeps the mode binding introduced in the dev6 installer
+refresh. Existing rules, dependencies and registry schema are unchanged.
+
 ## 1.1.0.dev6 · experimental
 
 Blank scan paths, repeated model selectors, abbreviated options and

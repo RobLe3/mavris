@@ -370,3 +370,40 @@ order matches audit.py; the threat model distinguishes detection, integrity,
 execution and safety. Unsupported targets and incomplete evidence are not
 approvals. Recheck these statements on each release. No native x86-64,
 Windows, unrestricted outbound monitoring or public release was tested.
+
+## Mount policy and cache links
+
+Development 1.1.0.dev7, source 8516ef5. The installed rc15 is unchanged.
+On the test Mac, CPython 3.12.8 lacks os.ST_LOCAL. The old fallback could
+accept unknown storage outside /Volumes. Do not rely on that fallback
+for discovery in environments containing remote mounts.
+
+* The Darwin ARM64 adapter reads a bounded getfsstat snapshot. The installed
+  SDK's sys/mount.h defines the LP64 statfs layout, MNT_NOWAIT and MNT_LOCAL.
+  A missing local root, unexpected record or full buffer stops discovery.
+  The check denies nonlocal ancestors and ambiguous case/Unicode mappings.
+  External disks below /Volumes need a positive matching entry.
+* On macOS 27.2.1 the snapshot matched the local flags of all 12 entries
+  reported by /sbin/mount (11 local). The one nonlocal entry failed the
+  path policy without opening it. This was not a live network-share test.
+  Synthetic tests also cover nested mounts, a data-volume alias, composed
+  and decomposed names, collisions and missing roots. Linux retains its
+  separate mountinfo adapter.
+* T149 accepts a direct relative Hugging Face blob reference but rejects a
+  chained link and an intermediate detour. T16 and T118 cover shared blobs
+  and explicit selection. T143 checks that an unverified location cannot
+  supply a successful result. Mount changes after the snapshot, other
+  aliases, remote-backed local filesystems and metadata I/O remain limits.
+
+Both the Mac and network-disabled Debian 13 ARM64 container (CPython
+3.12.13) passed 19/19 evidence tests, 11/11 setup tests, the isolated
+rule CLI and six pairs of permission controls. Both [offline packages](licensing.md#mount-policy-build--8516ef5)
+passed manifest, tamper, CLI, inert scan and removal checks. Both managed
+dev6 → dev7 upgrades passed failure recovery, repair and history checks.
+The Linux observer detected the two denial controls but no covered calls
+during setup and rehearsal. This does not resolve Mac egress observation,
+Windows or x86-64 qualification. Mac release controls passed 11/11.
+
+The 149 shared audit tests passed without skips on each ARM64 environment
+(93.961 s macOS, 133.547 s Debian). These are suite durations, not scan
+speed comparisons. No full workstation rescan was performed.

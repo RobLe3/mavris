@@ -54,7 +54,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
 | B01 | Run one OS-neutral security core without host commands in policy | 0a2c5ee [shared policy](../platform-support.md#development-evidence--0a2c5ee) | SATISFIED | Native target qualification separate |
-| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 0a2c5ee host.py, T137, test_evidence.py | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
+| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 8516ef5 [mount policy](../platform-support.md#mount-policy-and-cache-links), T137, T149 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | 0a8a0f5 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
 | B04 | Reproduce resolution with approved target and build locks | 4187629 [candidate build and runtime graphs](../platform-support.md#candidate-lock-validation) | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--36179d0); other targets pending |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
@@ -99,8 +99,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
 | E06 | Review repository and full history for sensitive content | 5e0afa8 [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
 | E07 | Confirm no private data in release, history, logs or examples | 5e0afa8 [identity review](#private-release-review) | IN_PROGRESS | Owner decision on Git contact metadata and final artifact review required |
-| E08 | Validate README, threat model and prominent unsupported scope | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev6 scope only; repeat before publication |
-| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev6 only; revalidate before a release or visibility change |
+| E08 | Validate README, threat model and prominent unsupported scope | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
+| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | P | BLOCKED | No authorization; readiness does not execute publication |
 
 ## Private release review
