@@ -44,7 +44,7 @@ def imports(data, fmt, arch):
     return names
 
 
-def mac_imports(data):
+def mac_requirements(data):
     # llvm-readobj also lists LC_ID_DYLIB (the library itself) on Mach-O.
     blocks = re.split(r"(?m)^Load command (\d+)\n", data.decode("ascii"))
     header = re.findall(
@@ -57,16 +57,37 @@ def mac_imports(data):
         "Incomplete ARM64 commands",
     )
     names = []
+    minimum = None
     for block in blocks[2::2]:
         cmd = re.findall(r"(?m)^\s*cmd (LC_\w+)$", block)
         setup.require(len(cmd) == 1, "Ambiguous load command")
+        if cmd[0].startswith(("LC_BUILD_VERSION", "LC_VERSION_MIN_")):
+            setup.require(
+                cmd[0] == "LC_BUILD_VERSION"
+                and minimum is None
+                and re.findall(r"(?m)^[ \t]*platform\b(.*)$", block) == [" macos"],
+                "Unexpected or ambiguous ARM64 platform",
+            )
+            values = re.findall(r"(?m)^[ \t]*minos\b(.*)$", block)
+            setup.require(
+                len(values) == 1
+                and re.fullmatch(
+                    r" [1-9][0-9]{0,2}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", values[0]
+                ),
+                "Invalid ARM64 deployment target",
+            )
+            minimum = values[0].strip()
         if cmd[0].endswith("_DYLIB") and cmd[0] != "LC_ID_DYLIB":
             name = re.findall(
                 r"(?m)^\s*name ([@a-zA-Z0-9_./+:-]+) \(offset \d+\)$", block
             )
             setup.require(len(name) == 1, "Missing library name")
             names.extend(name)
-    return names
+    setup.require(minimum is not None, "Missing ARM64 deployment target")
+    version = tuple(map(int, minimum.split(".")))
+    return dict(
+        imports=names, minimum_macos=minimum, above_macos_15=version > (15, 0, 0)
+    )
 
 
 def archive_headers(listing, headers, fmt, arch):
@@ -279,7 +300,7 @@ def inspect(tool, wheels, target):
                     else:
                         try:
                             if target == "macos-arm64":
-                                deps = mac_imports(
+                                requirements = mac_requirements(
                                     invoke(
                                         tool.with_name("llvm-objdump"),
                                         [
@@ -291,6 +312,8 @@ def inspect(tool, wheels, target):
                                         data,
                                     )
                                 )
+                                deps = requirements.pop("imports")
+                                row.update(requirements)
                             else:
                                 deps = imports(
                                     invoke(tool, ["--needed-libs", "-"], data),
@@ -355,7 +378,9 @@ if __name__ == "__main__":
         )
     )
     if any(
-        row["status"] == "UNRESOLVED" or row.get("above_glibc_2_28")
+        row["status"] == "UNRESOLVED"
+        or row.get("above_glibc_2_28")
+        or row.get("above_macos_15")
         for rows in results.values()
         for row in rows
     ):

@@ -674,3 +674,37 @@ Local macOS and Debian container (ARM64, versions in the table above):
 Evidence checks: 22 passed on Mac with one Linux-only libseccomp skip,
 23 passed on Linux. All 23 normalized wheel cases matched one another and
 the prior dev12 sample. This does not qualify other architectures.
+
+## Mac deployment requirements
+
+For the dev13 lock, the [native link review](../scripts/native_links.py)
+read the ARM64 slice of each dynamic member in 24 native wheels. It
+requires one macOS LC_BUILD_VERSION record. Missing or ambiguous records
+and minimum OS versions above 15.0.0 produce review exit 30. The SDK
+version is not the deployment target. The two static archives have
+separate member checks and are not counted as loadable modules.
+
+| ARM64 minimum (minos) | Dynamic members |
+|---|---:|
+| 11.0 | 25 |
+| 12.0 | 2 |
+| 13.3 | 1 |
+| 14.0 | 127 |
+| 15.0 | 2 |
+
+YARA 4.5.4's Python extension and bundled libcrypto set the highest
+declared minimum. Wheel filenames alone would miss two lower-level
+differences: protobuf 7.37.0's universal2 tag says 10.9 but its ARM64
+_message extension declares 12.0. ONNX 1.23.2's universal2 tag says 13.0
+but its ARM64 extension declares 13.3. Neither exceeds the installer floor.
+
+LLVM 23.1.7 reviewed all four profiles using the invocation in
+[licensing](licensing.md). The private JSON had SHA-256
+`7649bcd906519a8a717fdd9760b105838730f5b88e82b9a04c9cc37d29ada62f`.
+Apart from the new deployment fields, all results matched the previous
+review. For all 157 dynamic files in the disposable Mac wheel installation,
+the installed bytes matched the member digest and the minimum printed by
+`/usr/bin/otool -arch arm64 -l` agreed with LLVM. The 17 release controls
+passed, including ambiguous platform, missing minimum and patch-level
+boundary cases. This verifies declared requirements, not symbol resolution,
+Intel slices or execution on macOS 15.

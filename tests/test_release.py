@@ -267,18 +267,36 @@ class EvidenceTests(unittest.TestCase):
 
     def test_mach_install_name_is_not_import(self):
         blob = (
-            b"MH_MAGIC_64 ARM64 ALL 0x00 DYLIB 2 100\n"
+            b"MH_MAGIC_64 ARM64 ALL 0x00 DYLIB 3 100\n"
             b"Load command 0\n cmd LC_ID_DYLIB\n name own.dylib (offset 24)\n"
             b"Load command 1\n cmd LC_LOAD_DYLIB\n name @loader_path/other.dylib (offset 24)\n"
+            b"Load command 2\n cmd LC_BUILD_VERSION\n  platform macos\n  sdk 27.1\n minos 15.0\n"
         )
-        self.assertEqual(native_links.mac_imports(blob), ["@loader_path/other.dylib"])
+        result = native_links.mac_requirements(blob)
+        self.assertEqual(result["imports"], ["@loader_path/other.dylib"])
+        self.assertEqual(result["minimum_macos"], "15.0")
+        self.assertFalse(result["above_macos_15"])
+        for version in (b"15.0.1", b"15.1", b"16.0"):
+            self.assertTrue(
+                native_links.mac_requirements(blob.replace(b"15.0", version))[
+                    "above_macos_15"
+                ]
+            )
         for bad in (
             blob.split(b"Load command 1")[0],
             blob.replace(b"ARM64", b"X86_64"),
+            blob.replace(b"macos", b"ios"),
+            blob.replace(b"minos", b"unknown"),
+            blob.replace(b"15.0", b"15.0beta"),
+            blob.replace(b"15.0", b"14.0\n minos 15.0"),
+            blob.replace(b"LC_BUILD_VERSION", b"LC_VERSION_MIN_MACOSX"),
+            blob.replace(
+                b"LC_ID_DYLIB", b"LC_BUILD_VERSION\n platform macos\n minos 11.0"
+            ),
             blob.replace(b"name @", b"bad @"),
         ):
             with self.assertRaises(RuntimeError):
-                native_links.mac_imports(bad)
+                native_links.mac_requirements(bad)
 
     def test_windows_build_requires_colorama(self):
         rows = {"build": dict(requires=['colorama; os_name == "nt"'])}
