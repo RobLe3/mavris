@@ -10,14 +10,15 @@ second test matrix.
 | macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | QUALIFIED for [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
 | macOS arm64, 1.1 development | same host, same dependency versions | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
-| Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, internal tests only; CLI gated |
+| Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, private wheel CLI |
 | Linux x86-64 | Candidate wheels only | Unverified | NOT_TESTED |
 | Windows x86-64 and arm64 | No native result, no approved target locks | No qualified provider | NOT_TESTED; ARM64 conditional |
 
 Unknown platforms and architectures are UNSUPPORTED. Recognition does not
 permit operation. In 1.1 development, unsupported host combinations stop
-before opening the audit database. Linux libc identification is descriptive:
-absence of a result cannot establish wheel compatibility. A simulated host
+before opening the audit database. Linux arm64 requires CPython 3.12, glibc 2.28 or newer, procfs,
+positional reads and no-follow support. Missing isolation prevents scanner
+startup even on a recognized target. A simulated host
 test is not native execution.
 
 ## Source survey and first adapter
@@ -31,10 +32,10 @@ test is not native execution.
   locking, process limits and RSS query now live in host.py. The installed
   legacy state location must never be selected by guessing from a new path.
   Keep a single registry. The source-test fallback is not a wheel state path.
-* **Discovery:** app/discovery.py still has home, shared and system roots,
-  runtime configuration, LM Studio invocation, mount checks and exclusions
-  specific to macOS. Replace those with location providers before enabling
-  any other target. Preserve explicit-root failure reporting.
+* **Discovery:** host.locations supplies default caches, configuration and
+  extended roots. Discovery still handles the LM Studio invocation, macOS
+  volume checks, exclusions and package-specific cache links. Windows
+  needs native path and filesystem handling before enabling the CLI.
 * **Files:** discovery, incidents, indicators, triage and worker use no-follow
   descriptors, POSIX file identities, flags and positional reads. Validate
   local volumes, Windows reparse points, ACLs and unreliable identities
@@ -42,8 +43,8 @@ test is not native execution.
 * **Supervision:** app/audit.py still coordinates POSIX pipes, selectors and
   pre-exec limits. app/isolation.py implements the macOS profile; worker.py
   supplies a nonwritable lexical ZIP base. Keep reviewed scanner APIs.
-  Native Linux and Windows require their own verified isolation and process
-  supervision, not a retry without the profile.
+  Linux uses the worker restrictions below. Windows still requires native
+  isolation and supervision, not a retry without a profile.
 * **Delivery:** deploy.sh, scripts/deploy.py and the launchers assume a Mac
   venv, Unix permissions and symlinks. The current lock and its pinned digest
   are for one environment. Build and runtime pins, packaged resources and
@@ -153,8 +154,7 @@ marker. No external connection was attempted. This comparison tests worker
 restrictions within the same container, not network egress on a bare host.
 Runtime libraries and the venv remain readable. Metadata, IPC and all
 possible syscall paths have not been independently verified. The Linux
-CLI stays disabled pending discovery, mount handling, state and installer
-work. No Windows operation or general Linux qualification is implied.
+CLI was disabled at 2cb4211 pending discovery, mount and state work. No Windows operation or general Linux qualification is implied.
 
 **Test record, 2cb4211 development increment.** During development, all
 142 shared tests passed on macOS arm64 and in the Linux arm64 container.
@@ -165,3 +165,52 @@ also passed rules_cli.py. Linux pip check found no broken requirements.
 The rebuilt sdist and wheel passed package_contents.py on macOS. This was
 not a fresh installed wheel CLI test. No production registry or model
 inventory was needed.
+
+### Private arm64 wheel comparison · 0a8a0f5
+
+Same experimental wheel on the two arm64 environments above. Built from
+the sdist. SHA-256, unsigned:
+
+* Wheel: `d91949afd432a22484050c771a285234251d3766035829a251097edef24c9dd3`
+* Source: `f2a79811db79391741b3d66c40d1a70ce28f5dcc3ba6643dcaadb6b23e7eb089`
+
+Installed the wheel offline in fresh disposable environments from the
+corresponding 89-wheel runtime locks. Both pip checks passed. The three
+entry points agreed on help, doctor and history from a separate working
+directory. Linux used an explicit XDG data home and discovered an inert
+snapshot outside HOME via XDG_CACHE_HOME. The Mac retained its legacy
+registry selection and refused ambiguous state in a synthetic home.
+No existing audit data was migrated.
+
+Compare the five lines starting with `normalized ` from tests/wheel_cli.py
+in run order, including LF endings. The Mac and Linux records matched
+byte-for-byte (SHA-256
+`55f98a3130b5baa8cf07d8dda5ae37cb71a0bd567f8654e100ae7720cade5cfe`).
+They include mode, exit, decision, incomplete flag, prior full decision
+where supplied, and sorted finding IDs, levels, severity, confidence and
+coverage classes. They do not compare the platform controls themselves.
+
+| Inert GGUF scenario | Both systems |
+|---|---|
+| Trusted test bytes | FULL PASS, exit 0 |
+| Unchanged file | Incremental reuse, exit 0, not fresh verification |
+| Bounded windows | QUICK INCOMPLETE, exit 30 |
+| Added instruction template | TARGETED INCOMPLETE, exit 30, TPL-001 plus provenance and scope gaps |
+| Changed tensor bytes against fixed reference | FULL BLOCK, exit 20, INT-001 |
+
+The development runs passed 143/143 shared tests on each host. After the
+package coverage correction, reran the expanded T143 on each: an excluded
+template mount invalidates a prior PASS, forces incomplete coverage, and
+raises QUICK priority without reading the excluded file. Both final runs
+passed 14/14 host and report tests, rules_cli.py and the wheel checks above.
+These are scoped comparisons, not complete parity across all formats or OSes.
+
+Linux data lives under `$XDG_DATA_HOME/mavris` (default
+`~/.local/share/mavris`), including config.toml and the registry.
+Discovery reads the current mount namespace from /proc/self/mountinfo.
+Only recognized local types are eligible. Unknown types including overlay
+and FUSE are excluded; the container used tmpfs for writable state and
+fixtures. A mount snapshot is not protection against concurrent remounts.
+The deny cases used synthetic mount records and a simulated inaccessible
+mount, not a live network share. Other distributions, bare hosts, Linux
+x86-64 and Windows still need their own evidence.

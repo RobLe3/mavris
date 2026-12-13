@@ -15,8 +15,8 @@ other applications from loading a model.
 
 **1.0.0-rc15 · qualified macOS engineering baseline.** Only the existing
 macOS 27.2.1 arm64 deployment with CPython 3.12.8 was qualified. This is
-not a stable release or a qualified installer. Linux and Windows are
-planned, not qualified. See the [verification results](results/STATUS.md) and
+not a stable release or a qualified installer. The development wheel has run in a Linux arm64
+container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
 The checkout now contains **1.1.0.dev1 experimental source**. The installed

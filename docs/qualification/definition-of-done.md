@@ -55,17 +55,17 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
 | B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | b8056d8 host.py, T137 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
-| B03 | Build sdist and wheel, verify both console names and python -m mavris | cde663f package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS build only |
+| B03 | Build sdist and wheel, verify both console names and python -m mavris | 0a8a0f5 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
 | B04 | Reproduce resolution with approved target and build locks | cde663f build, 086a1a1 runtime | IN_PROGRESS | Linux arm64 runtime installed offline; build and other target installs pending |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
-| B07 | Run native Linux suite on claimed targets | 2cb4211, P platform states | IN_PROGRESS | arm64 container worker only; CLI gated, x86-64 untested |
+| B07 | Run native Linux suite on claimed targets | 0a8a0f5, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
 | B08 | Run native Windows suite on claimed targets | P platform states | NOT_STARTED | No native Windows evidence |
-| B09 | Compare normalized equivalent evidence on shared fixtures | P cases 19–20 | NOT_STARTED | Multiple native runs required |
+| B09 | Compare normalized equivalent evidence on shared fixtures | 0a8a0f5 [matched cases](../platform-support.md#private-arm64-wheel-comparison--0a8a0f5) | IN_PROGRESS | Five matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
 | B10 | Independently exercise every target's isolation properties | M, 2cb4211 controls; P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
-| B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Development source on macOS only; repeat on each target |
+| B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at 0a8a0f5; repeat on other targets |
 | B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
 | C01 | Validate prerequisites and diagnose failures without escalation | P setup 2,3,17 | IN_PROGRESS | Source checks only |
 | C02 | Install per-user from pinned artifacts automatically | M deploy.sh | IN_PROGRESS | Requires prepared venv |
