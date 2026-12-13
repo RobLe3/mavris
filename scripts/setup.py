@@ -581,13 +581,25 @@ def inspect_state(state, release, mode):
         sqlite3.connect(registry.as_uri() + "?mode=ro&immutable=1", uri=True)
     ) as db:
         db.execute("PRAGMA trusted_schema=OFF")
-        tables = {
-            row[0]
-            for row in db.execute("SELECT name FROM sqlite_schema WHERE type='table'")
+        # Allow only the reviewed dev12 catalog, before or after signed pack
+        # enrollment. Matching table names alone misses altered columns,
+        # extra views and triggers. Never import code from the installation.
+        old_limit = db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, 65536)
+        catalog = db.execute(
+            "SELECT type,name,tbl_name,sql FROM sqlite_schema ORDER BY type,name LIMIT 19"
+        ).fetchall()
+        expected = {
+            8: "4747f218987e4f30efe3af2699dfdb7dada2dae49e38cda09958f41a50c362b0",
+            18: "b3b94d6a0185e0f802569e123d0607821a145f73b156d04a45a0060b4ae405fe",
         }
         require(
-            tables == {"runs", "audits", "indicator_updates"}
-            and db.execute("PRAGMA quick_check(1)").fetchone() == ("ok",),
+            hashlib.sha256(json.dumps(catalog).encode()).hexdigest()
+            == expected.get(len(catalog)),
+            "Unknown registry schema; retaining data",
+        )
+        db.setlimit(sqlite3.SQLITE_LIMIT_LENGTH, old_limit)
+        require(
+            db.execute("PRAGMA quick_check(1)").fetchone() == ("ok",),
             "Unknown or invalid registry",
         )
         for path in (state / "reports").iterdir():
@@ -732,7 +744,7 @@ def install(args):
         print(
             {
                 "keep": "Uninstall application only; keep all user data.",
-                "reset": "Uninstall and remove personal settings including trust references. Keep audit history.",
+                "reset": "Uninstall and reset config.toml. Keep signed publisher keys, rules and audit history.",
                 "purge": "Uninstall and permanently remove settings, trusted references, reports, registry, rules and incident history for this user.",
             }[args.removal]
         )

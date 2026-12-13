@@ -187,7 +187,7 @@ def exercise(archive, expected, root, removal):
         MAVRIS_PYTHON=sys.executable,
     )
 
-    def run(cmd, code=0, answer=b""):
+    def run(cmd, code=0, answer=b"", *, stdout_only=False):
         proc = subprocess.run(
             cmd,
             cwd=home,
@@ -201,7 +201,7 @@ def exercise(archive, expected, root, removal):
             proc.stdout[-400:],
             proc.stderr[-300:],
         )
-        return proc.stdout + proc.stderr
+        return proc.stdout if stdout_only else proc.stdout + proc.stderr
 
     assert b"Offline manifest" in run([script, "--dry-run"])
     installer = base / "scripts/offline_setup.py"
@@ -287,6 +287,8 @@ def exercise(archive, expected, root, removal):
         print(len(actual), "options, defaults, scope, inventory, full and reuse passed")
     if removal:
         import fcntl
+        import sqlite3
+        from contextlib import closing
 
         (registry,) = home.rglob("registry.sqlite3")
         state = registry.parent
@@ -298,6 +300,28 @@ def exercise(archive, expected, root, removal):
         before = run(["mavris", "--history"])
         reset = [script, "--yes", "--uninstall", "--reset-config"]
         purge = [script, "--yes", "--uninstall", "--purge-data"]
+        run([*purge, "--dry-run"])
+        # Disposable RFC 8032 public test vector, never a production key.
+        sig = ["mavris", "signatures"]
+        run(
+            [
+                *sig,
+                "pin",
+                "fixture",
+                "example",
+                "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+            ]
+        )
+        pinned = json.loads(run([*sig, "list"], stdout_only=True))
+        assert len(pinned["keys"]) == 1
+        run([*purge, "--dry-run"])
+        # An unknown view does not change the set of table names.
+        with closing(sqlite3.connect(registry)) as db:
+            db.execute("CREATE VIEW unmanaged AS SELECT 1")
+        assert b"Unknown registry schema" in run([*purge, "--dry-run"], 40)
+        with closing(sqlite3.connect(registry)) as db:
+            db.execute("DROP VIEW unmanaged")
+        assert json.loads(run([*sig, "list"], stdout_only=True)) == pinned
         run([script, "--purge-data", "--yes"], 40)
         run([*reset, "--dry-run"])
         run(reset, 40, answer=b"yes\n")
@@ -307,6 +331,7 @@ def exercise(archive, expected, root, removal):
         assert registry.is_file() and not os.path.lexists(home / ".local/bin/mavris")
         run([script, "--yes"])
         assert run(["mavris", "--history"]) == before
+        assert json.loads(run([*sig, "list"], stdout_only=True)) == pinned
         run(["mavris", "--update-rules"])
         run([*purge, "--dry-run"])
         with (state / "audit.lock").open() as stream:

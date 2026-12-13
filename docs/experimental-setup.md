@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#package-assessment-build--8177382)
+The two [reviewed ARM64 archives](licensing.md#dev12-installer-correction)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -159,7 +159,9 @@ data removal if another installation depends on that state.
 * **Application and personal settings:** `./install.sh --uninstall --reset-config`
   replaces config.toml with verified defaults. Confirm by typing
   `RESET MAVRIS CONFIG`. This loses configured trust references, custom roots
-  and evidence source settings. It does not erase the registry, previously
+  and evidence source settings. Signed publisher pins and pack activation
+  records remain in SQLite and can still apply on reinstall. Resetting the
+  configuration does not revoke them. It does not erase the registry, previously
   imported indicators or historical reports, which can still contain
   information derived from old settings.
 * **Application and managed audit history:** first preview with
@@ -180,7 +182,8 @@ or undo. Preserve any records you still need before proceeding.
 Reset and purge require a matching managed registry identity recorded
 by the new installer. Old unbound releases, replaced registries, state
 outside HOME and nonprivate files are not eligible. Purge additionally
-requires a recognized SQLite schema, no extra state entries, private
+requires the exact reviewed SQLite catalog (base or signed-pack variant),
+no extra state entries, private
 regular files without extra links, recognizable reports tied to registry
 run numbers and no unfamiliar logs or rule files. Report headers and
 metadata checks do not prove that reports are unedited. Stop on any
@@ -526,3 +529,23 @@ the disposable dev11 to dev12 upgrade passed lock refusal, rollback,
 integrity checks, repair and history retention. Uninstall preserved the
 configuration, registry, reports, inert model and unmanaged marker.
 These checks do not authorize migration of an existing rc15 deployment.
+
+### dev12 removal regression
+
+The original installer checked only table names. It rejected the six
+additional signed-pack tables after publisher enrollment and could miss
+an unexpected view. The [corrected installers](licensing.md#dev12-installer-correction)
+check the ordered table, index and view definitions against two reviewed
+catalog digests. A future schema change needs explicit review. A matching
+catalog is not proof of database contents or ownership: the existing
+managed identity, permissions, lock and confirmation checks still apply.
+
+Run `python3.12 -IB tests/offline_cli.py --test-removal ARCHIVE SHA256`
+only with the verified experimental archive in a disposable environment.
+On macOS ARM64 and local network-disabled Debian ARM64 the test accepted
+both catalog previews, rejected an extra view, retained a synthetic
+publisher pin and history through reset and reinstall, then confirmed
+explicit removal without deleting the inert model. The first test run
+mixed stderr diagnostics with JSON. The corrected test reads stdout
+alone for signed operations; both reruns passed. The separate setup and
+release suites passed 13/13 and 15/15 on macOS. No live registry was used.

@@ -662,3 +662,16 @@ and 90 wheels each. No redistribution clearance or new third-party grant.
     macOS ARM64 archive   654e407d63bf204637422d6cb4e3d12a0ba8f18c4f68dd8aafda4f509f23a198
     Linux ARM64 archive   03da347ded8368551c4c5364a449ebee5a12e95d29b6fe584103d0779a92dddb
     SHA256SUMS            25b431872cc30625d965ded4d0b20723cd400c012fd7e8683e0d91ceff7aa6cc
+
+## dev12 installer correction
+
+These private experimental installer rebuilds supersede the dev12
+archives above. Verify by hash, not filename. Application wheel and
+source distribution remain at 8177382. The installer changed, not the
+application or dependency pins. All 199 manifest entries checked and six
+CycloneDX XML files validated. No release authorization or signature.
+
+    scripts/setup.py      4d84d5a74e3d5c590a6d1e2dee3420582bad17bdbdd656190bdd3d92306feda6
+    macOS ARM64 archive   e82b509648724fed537133139151ecb46d90d3d25f0fec50a4d4b437a89991e4
+    Linux ARM64 archive   a6ed7fc9110cabcb008c049cea40f9dd0c13ddc0c64957f81b048629c5fa5cbc
+    SHA256SUMS            794dd77273750ca0b5fcdf795291241225086e06507a5cb6c215890115a1f90d
