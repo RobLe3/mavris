@@ -3,6 +3,11 @@
 import hashlib, os, re, stat
 from pathlib import Path
 
+if __package__:
+    from . import host
+else:
+    import host
+
 WINDOW = 65536
 TEXT = 524288
 SIGNALS = [
@@ -47,14 +52,12 @@ def probe(a, identity):
         spans.append((max(header, total - WINDOW), min(WINDOW, total - header)))
     digest = hashlib.sha256()
     leads = []
-    with os.fdopen(
-        os.open(a["physical"], os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
-    ) as f:
+    with host.read_file(a["physical"]) as f:
         st = os.fstat(f.fileno())
         if not stat.S_ISREG(st.st_mode) or [st.st_dev, st.st_ino] != before[:2]:
             raise OSError()
         for start, count in spans:
-            buf = os.pread(f.fileno(), count, start)
+            buf = host.read_at(f, count, start)
             if len(buf) != count:
                 raise OSError()
             digest.update(buf)

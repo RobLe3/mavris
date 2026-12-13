@@ -1,6 +1,10 @@
 """Host identity and resource controls. Recognition is not authorization to scan."""
 
+import contextlib
 import os
+import stat
+import tempfile
+import time
 from pathlib import Path
 import platform
 import subprocess
@@ -305,3 +309,225 @@ def local_check():
         return next((mounts[p] for p in (path, *path.parents) if p in mounts), False)
 
     return allowed
+
+
+def placeholder(st):
+    return bool(getattr(st, "st_flags", 0) & 0x40000000)
+
+
+def artifact_identity(s):
+    if not s.st_ino or not stat.S_ISREG(s.st_mode) or placeholder(s):
+        raise OSError("missing reliable file identity")
+    return [
+        s.st_dev,
+        s.st_ino,
+        s.st_size,
+        s.st_mtime_ns,
+        s.st_ctime_ns,
+        s.st_blocks * 512 if hasattr(s, "st_blocks") else None,
+        getattr(s, "st_birthtime", None),
+    ]
+
+
+RUNTIME_LOCKS = {
+    ("macos", "arm64"): (
+        "requirements.lock",
+        "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664",
+    ),
+    ("linux", "arm64"): (
+        "requirements/cp312-linux-arm64.lock",
+        "d8728fd72a514f1803140808f9647720582d2385ac8e5aff795fae4d5d9a3ac8",
+    ),
+}
+
+
+@contextlib.contextmanager
+def packing_input(payload, base):
+    if not payload:
+        yield subprocess.DEVNULL
+        return
+    if len(payload) > 1 << 20:
+        raise ValueError("packing descriptor too large")
+    with tempfile.TemporaryFile(dir=base) as data:
+        data.write(payload)
+        data.seek(0)
+        yield data
+
+
+def sample_rss(p, status):
+    rss = rss_kib(p)
+    if rss is not None:
+        status["rss_samples"] += 1
+        status["peak_observed_kib"] = max(rss, status["peak_observed_kib"] or 0)
+        if rss > 1024 * 1024:
+            raise MemoryError()
+
+
+@contextlib.contextmanager
+def supervised_output(cmd, env, base, payload, timeout, status):
+    """Bound output, sampled RSS and lifetime, including waits after pipe EOF."""
+    with (
+        packing_input(payload, base) as source,
+        subprocess.Popen(
+            cmd,
+            stdin=source,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            cwd=base,
+            preexec_fn=limits,
+        ) as p,
+    ):
+        import selectors
+
+        status.update(termination="started", rss_samples=0, peak_observed_kib=None)
+
+        buf = bytearray()
+        until = time.monotonic() + timeout
+        next_sample = time.monotonic() + 0.5
+        try:
+            with selectors.DefaultSelector() as sel:
+                sel.register(p.stdout, selectors.EVENT_READ)
+                while True:
+                    left = until - time.monotonic()
+                    if left <= 0:
+                        raise TimeoutError()
+                    readable = sel.select(min(0.5, left))
+                    if time.monotonic() >= next_sample and p.poll() is None:
+                        sample_rss(p, status)
+                        next_sample = time.monotonic() + 0.5
+                    if not readable:
+                        continue
+                    b = os.read(p.stdout.fileno(), 65536)
+                    if not b:
+                        break
+                    buf.extend(b)
+                    if len(buf) > 32 << 20:
+                        raise ValueError("worker output limit")
+            # A worker may close stdout while remaining alive. Continue supervision.
+            while p.poll() is None:
+                left = until - time.monotonic()
+                if left <= 0:
+                    raise TimeoutError()
+                try:
+                    p.wait(timeout=min(0.5, left))
+                except subprocess.TimeoutExpired:
+                    sample_rss(p, status)
+            if p.returncode:
+                raise ValueError("scanner exit")
+            status["applied"] = True
+            yield buf
+            status["termination"] = "completed"
+        except BaseException as e:
+            status["termination"] = (
+                "timeout"
+                if isinstance(e, (TimeoutError, subprocess.TimeoutExpired))
+                else "memory limit"
+                if isinstance(e, MemoryError)
+                else "interrupted"
+                if isinstance(e, KeyboardInterrupt)
+                else "worker or result failure"
+            )
+            raise
+        finally:
+            if p.poll() is None:
+                p.kill()
+                p.wait()
+            status["returncode"] = p.returncode
+
+
+SKIP = set(
+    ".git .ssh .gnupg .aws .Trash node_modules .venv venv __pycache__ CloudStorage Mobile Documents".split()
+) - {"Documents", "Mobile"}
+SKIP.update(
+    [
+        "Mobile Documents",
+        "Library",
+        "Photos Library.photoslibrary",
+        "System",
+        "private",
+        "dev",
+        "proc",
+        "Volumes",
+        "Network",
+        ".Spotlight-V100",
+        "site-packages",
+        "dist-packages",
+        "__pypackages__",
+        ".npm",
+        ".cargo",
+        ".rustup",
+        ".pnpm-store",
+        "Keychains",
+        "Backups.backupdb",
+        ".gradle",
+        ".m2",
+        ".Trashes",
+    ]
+)
+
+
+def quick_root(path):
+    return sys.platform != "darwin" or path != Path("/Users/Shared")
+
+
+def excluded_root(path):
+    return any(
+        x in path.parts
+        for x in ("CloudStorage", "Mobile Documents", "Network", "System")
+    )
+
+
+def local_volume(root):
+    if sys.platform == "darwin" and len(root.parts) > 2 and root.parts[1] == "Volumes":
+        mounts = subprocess.check_output(
+            ["/sbin/mount"],
+            text=True,
+            timeout=5,
+            env={"PATH": "/usr/bin:/bin"},
+            stdin=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+        )
+        return any(
+            " on /Volumes/" + root.parts[2] + " (" in line
+            and "local" in line.rsplit(" (", 1)[-1].rstrip(")").split(", ")
+            for line in mounts.splitlines()
+        )
+    return True
+
+
+def local_filesystem(root):
+    return not hasattr(os, "ST_LOCAL") or bool(os.statvfs(root).f_flag & os.ST_LOCAL)
+
+
+def lms_inventory(home, base, local):
+    lms = home / ".lmstudio/bin/lms"
+    if not local(lms) or not lms.is_file() or not local(lms.resolve()):
+        return b"[]"
+    env = {
+        "HOME": str(home),
+        "PATH": "/usr/bin:/bin"
+        if sys.platform == "linux"
+        else "/usr/bin:/bin:/opt/homebrew/bin",
+        "NO_COLOR": "1",
+    }
+    with supervised_output([lms, "ls", "--json"], env, base, None, 25, {}) as buf:
+        return bytes(buf)
+
+
+def read_file(path):
+    before = os.lstat(path)
+    if not stat.S_ISREG(before.st_mode) or placeholder(before):
+        raise OSError("not local regular file")
+    stream = os.fdopen(os.open(path, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb")
+    try:
+        if not os.path.samestat(before, os.fstat(stream.fileno())):
+            raise OSError("file replaced at open")
+        return stream
+    except BaseException:
+        stream.close()
+        raise
+
+
+def read_at(stream, count, offset):
+    return os.pread(stream.fileno(), count, offset)

@@ -1,6 +1,5 @@
-import hashlib, json, os, stat, subprocess, re, time
+import hashlib, json, os, stat, re, time
 from pathlib import Path
-import sys
 
 if __package__:
     from . import host
@@ -10,47 +9,18 @@ else:
 H = Path.home()
 WEIGHTS = set("gguf safetensors pt pth ckpt pkl pickle onnx npy npz bin".split())
 CODE = set("py js cjs mjs sh bash zsh dylib so rb ts lua command exe bat ps1".split())
-SKIP = set(
-    ".git .ssh .gnupg .aws .Trash node_modules .venv venv __pycache__ CloudStorage Mobile Documents".split()
-) - {"Documents", "Mobile"}
-SKIP.update(
-    [
-        "Mobile Documents",
-        "Library",
-        "Photos Library.photoslibrary",
-        "System",
-        "private",
-        "dev",
-        "proc",
-        "Volumes",
-        "Network",
-        ".Spotlight-V100",
-        "site-packages",
-        "dist-packages",
-        "__pypackages__",
-        ".npm",
-        ".cargo",
-        ".rustup",
-        ".pnpm-store",
-        "Keychains",
-        "Backups.backupdb",
-        ".gradle",
-        ".m2",
-        ".Trashes",
-    ]
-)
 
 
 def regular(p):
     st = p.lstat()
-    if not stat.S_ISREG(st.st_mode) or getattr(st, "st_flags", 0) & 0x40000000:
+    if not stat.S_ISREG(st.st_mode) or host.placeholder(st):
         raise OSError("not local regular file")
     return st
 
 
 def small(p, n=1048576):
     regular(p)
-    with os.fdopen(os.open(p, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb") as f:
+    with host.read_file(p) as f:
         return f.read(n)
 
 
@@ -206,43 +176,29 @@ def discover(args, config, base):
             notes.append(
                 "quick scope: configured roots and application stores only, no home sweep"
             )
-            roots = [x for x in roots if x != Path("/Users/Shared") or x in required]
+            roots = [x for x in roots if host.quick_root(x) or x in required]
         if args.all_local:
             roots += host.locations(H)[2]
-        lms = H / ".lmstudio/bin/lms"
-        if local(lms) and lms.is_file() and local(lms.resolve()):
-            try:
-                raw = subprocess.check_output(
-                    [lms, "ls", "--json"],
-                    timeout=25,
-                    cwd=base,
-                    stderr=subprocess.DEVNULL,
-                    env={
-                        "HOME": str(H),
-                        "PATH": "/usr/bin:/bin"
-                        if sys.platform == "linux"
-                        else "/usr/bin:/bin:/opt/homebrew/bin",
-                        "NO_COLOR": "1",
-                    },
+        try:
+            raw = host.lms_inventory(H, base, local)
+            rows = json.loads(raw)
+            for x in rows:
+                inventory.append(
+                    {
+                        k: x[k]
+                        for k in ("modelKey", "type", "format", "sizeBytes", "path")
+                        if k in x
+                    }
                 )
-                rows = json.loads(raw)
-                for x in rows:
-                    inventory.append(
-                        {
-                            k: x[k]
-                            for k in ("modelKey", "type", "format", "sizeBytes", "path")
-                            if k in x
-                        }
-                    )
-                    for k in ("path", "modelPath", "directory"):
-                        if (
-                            isinstance(x.get(k), str)
-                            and x[k].startswith("/")
-                            and Path(x[k]).is_relative_to(H)
-                        ):
-                            roots.append(Path(x[k]))
-            except Exception:
-                errors.append("LM Studio CLI inventory unavailable")
+                for k in ("path", "modelPath", "directory"):
+                    if (
+                        isinstance(x.get(k), str)
+                        and x[k].startswith("/")
+                        and Path(x[k]).is_relative_to(H)
+                    ):
+                        roots.append(Path(x[k]))
+        except Exception:
+            errors.append("LM Studio CLI inventory unavailable")
     visited = set()
     blobs = set()
     pending = []
@@ -492,7 +448,7 @@ def discover(args, config, base):
             elif (
                 not stat.S_ISDIR(st.st_mode)
                 or st.st_dev != d.stat().st_dev
-                or getattr(st, "st_flags", 0) & 0x40000000
+                or host.placeholder(st)
             ):
                 inaccessible_templates = True
             else:
@@ -555,6 +511,9 @@ def discover(args, config, base):
         # location that could not be inspected invalidates run coverage.
         unavailable = errors if root in required else notes
         try:
+            if not host.local_volume(root):
+                errors.append(str(root) + " excluded: volume not verified local")
+                continue
             if (
                 not local(root)
                 or not root.is_absolute()
@@ -567,28 +526,14 @@ def discover(args, config, base):
                         and target(root).is_file()
                     )
                 )
-                or any(
-                    x in root.parts
-                    for x in ("CloudStorage", "Mobile Documents", "Network", "System")
-                )
+                or host.excluded_root(root)
             ):
                 unavailable.append(str(root) + " excluded root")
                 continue
-            if sys.platform == "darwin" and str(root).startswith("/Volumes/"):
-                mounts = subprocess.check_output(
-                    ["/sbin/mount"], text=True, timeout=5
-                ).splitlines()
-                if not any(
-                    " on /Volumes/" + root.parts[2] + " (" in line
-                    and "local" in line.split(" (")[-1].split(", ")
-                    for line in mounts
-                ):
-                    errors.append(str(root) + " excluded: volume not verified local")
-                    continue
             if not root.exists():
                 unavailable.append(str(root) + " missing")
                 continue
-            if hasattr(os, "ST_LOCAL") and not os.statvfs(root).f_flag & os.ST_LOCAL:
+            if not host.local_filesystem(root):
                 unavailable.append(str(root) + " nonlocal")
                 continue
             if root.is_file():
@@ -627,7 +572,7 @@ def discover(args, config, base):
                             raise OSError("unverified mount")
                         st = p.lstat()
                         skip = (
-                            n in SKIP
+                            n in host.SKIP
                             or (n == ".no_exist" and d.name.startswith("models--"))
                             or p
                             in (
@@ -639,7 +584,7 @@ def discover(args, config, base):
                             or p == base
                             or stat.S_ISLNK(st.st_mode)
                             or st.st_dev != dev
-                            or getattr(st, "st_flags", 0) & 0x40000000
+                            or host.placeholder(st)
                         )
                     except OSError:
                         errors.append(str(p) + " inaccessible")

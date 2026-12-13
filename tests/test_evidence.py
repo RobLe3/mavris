@@ -98,6 +98,91 @@ class HostIdentity(unittest.TestCase):
                 db.assert_not_called()
                 probe.assert_not_called()
 
+    def test_closed_pipe_keeps_resource_and_time_controls(self):
+        host = audit.host
+        with tempfile.TemporaryDirectory() as tmp:
+
+            def invoke(code, status, timeout=3):
+                with host.supervised_output(
+                    [sys.executable, "-IB", "-c", code],
+                    {"PATH": "/usr/bin:/bin"},
+                    Path(tmp),
+                    None,
+                    timeout,
+                    status,
+                ) as output:
+                    return bytes(output)
+
+            status = {}
+            self.assertEqual(invoke("print('control')", status), b"control\n")
+            self.assertEqual(
+                (status["termination"], status["returncode"]), ("completed", 0)
+            )
+            sleeper = "import os,time;os.close(1);time.sleep(2)"
+            status = {}
+            with self.assertRaises(TimeoutError):
+                invoke(sleeper, status, 0.3)
+            self.assertEqual(status["termination"], "timeout")
+            self.assertLess(status["returncode"], 0)
+            status = {}
+            with (
+                patch.object(host, "rss_kib", return_value=1024**2 + 1),
+                self.assertRaises(MemoryError),
+            ):
+                invoke(sleeper, status)
+            self.assertEqual(status["termination"], "memory limit")
+            self.assertLess(status["returncode"], 0)
+
+    def test_file_identity_and_no_follow(self):
+        import stat
+        from types import SimpleNamespace
+
+        host = audit.host
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "regular"
+            target.write_bytes(b"test")
+            with host.read_file(target) as stream:
+                self.assertEqual(host.read_at(stream, 2, 1), b"es")
+            link = target.with_name("link")
+            link.symlink_to(target)
+            with self.assertRaises(OSError):
+                host.read_file(link)
+            for inode, flags in [(0, 0), (1, 0x40000000)]:
+                with self.assertRaises(OSError):
+                    host.artifact_identity(
+                        SimpleNamespace(
+                            st_ino=inode, st_flags=flags, st_mode=stat.S_IFREG
+                        )
+                    )
+
+    def test_host_volume_and_lms_boundaries(self):
+        host = audit.host
+        mounts = "remote on /Volumes/Shared (smbfs, nodev)\ndisk on /Volumes/Owned (apfs, local)\n"
+        with (
+            patch.object(sys, "platform", "darwin"),
+            patch.object(host.subprocess, "check_output", return_value=mounts),
+        ):
+            self.assertTrue(host.local_volume(Path("/Volumes/Owned/weights")))
+            self.assertFalse(host.local_volume(Path("/Volumes/Shared/weights")))
+            self.assertFalse(host.local_volume(Path("/Volumes/Missing")))
+            self.assertFalse(host.quick_root(Path("/Users/Shared")))
+        with (
+            tempfile.TemporaryDirectory() as tmp,
+            patch.object(host, "supervised_output") as launch,
+        ):
+            home = Path(tmp)
+            cli = home / ".lmstudio/bin/lms"
+            cli.parent.mkdir(parents=True)
+            cli.touch()
+            self.assertEqual(host.lms_inventory(home, home, lambda p: False), b"[]")
+            launch.assert_not_called()
+            launch.return_value.__enter__.return_value = b"[]"
+            self.assertEqual(host.lms_inventory(home, home, lambda p: True), b"[]")
+            cmd, env, _, _, timeout, _ = launch.call_args.args
+            self.assertEqual(cmd, [cli, "ls", "--json"])
+            self.assertEqual(set(env), {"PATH", "HOME", "NO_COLOR"})
+            self.assertEqual(timeout, 25)
+
 
 class InstallationBinding(unittest.TestCase):
     def test_existing_registry_is_required(self):

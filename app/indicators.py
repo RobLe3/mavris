@@ -10,6 +10,11 @@ import stat
 from pathlib import Path
 from urllib.parse import urlsplit
 
+if __package__:
+    from . import host
+else:
+    import host
+
 LIMIT = 1 << 20
 DIGEST = r"[0-9a-f]{64}"
 NAME = r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,95}"
@@ -133,14 +138,10 @@ def install(db, path, expected, stamp):
     require(path.resolve(strict=True) == path, "rule file must not traverse symlinks")
     st = path.lstat()
     require(
-        stat.S_ISREG(st.st_mode)
-        and not getattr(st, "st_flags", 0) & 0x40000000
-        and st.st_size <= LIMIT,
+        stat.S_ISREG(st.st_mode) and not host.placeholder(st) and st.st_size <= LIMIT,
         "expected a bounded local regular file",
     )
-    with os.fdopen(
-        os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
-    ) as f:
+    with host.read_file(path) as f:
         opened = os.fstat(f.fileno())
         require(stat.S_ISREG(opened.st_mode) and os.path.samestat(st, opened))
         data = f.read(LIMIT + 1)

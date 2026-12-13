@@ -38,7 +38,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "1cb390ddcb46d5249dc4677df5475a5ab5acbeac4bbb9cb843dc9b67d0d94405"
+SDIST_HASH = "0651a68fc273372f0383b8e7f53109bba9f2f348e4d77d30ae930fcbd6802d60"
 NOTICE = re.compile(
     r"(?i)^(?:licen[cs]e[s]?|notice|copyright|copying|authors|third[-_ ]?party(?:[-_ ]?(?:notices|licenses))?)(?:[._ -].*)?$"
 )

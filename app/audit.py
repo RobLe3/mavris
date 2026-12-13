@@ -1,4 +1,4 @@
-import contextlib, argparse, datetime, hashlib, html, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, tomllib
+import argparse, datetime, hashlib, html, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, tomllib
 from pathlib import Path
 from importlib.metadata import version
 
@@ -6,18 +6,18 @@ MODULE = Path(__file__).resolve().parent
 if __package__:
     from . import host, indicators, incidents, isolation, targeted
     from .discovery import discover, regular
-    from .host import limits, runtime_logs, state_dir
+    from .host import runtime_logs, state_dir
     from .triage import screen
 else:
     sys.path.insert(0, str(MODULE))
     import host, indicators, incidents, isolation, targeted
     from discovery import discover, regular
-    from host import limits, runtime_logs, state_dir
+    from host import runtime_logs, state_dir
     from triage import screen
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev2"
+APP = "1.1.0.dev3"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -108,15 +108,7 @@ def identity(a):
     if p.resolve(strict=True) != q:
         raise OSError("link identity")
     s = regular(q)
-    return [
-        s.st_dev,
-        s.st_ino,
-        s.st_size,
-        s.st_mtime_ns,
-        s.st_ctime_ns,
-        s.st_blocks * 512,
-        getattr(s, "st_birthtime", None),
-    ]
+    return host.artifact_identity(s)
 
 
 def parse_result(raw):
@@ -152,19 +144,6 @@ def parse_result(raw):
     return d
 
 
-@contextlib.contextmanager
-def packing_input(payload):
-    if not payload:
-        yield subprocess.DEVNULL
-        return
-    if len(payload) > 1 << 20:
-        raise ValueError("packing descriptor too large")
-    with tempfile.TemporaryFile(dir=BASE) as data:
-        data.write(payload)
-        data.seek(0)
-        yield data
-
-
 def worker(a, c):
     status = a["supervision"] = dict(
         termination="not launched", provider=isolation.NAME, applied=False
@@ -185,108 +164,46 @@ def worker(a, c):
         ),
         Path(a["path"]).suffix.lower(),
     ]
-    with (
-        packing_input(c.get("_packing")) as source,
-        subprocess.Popen(
-            cmd,
-            stdin=source,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.DEVNULL,
-            env=env,
-            cwd=BASE,
-            preexec_fn=limits,
-        ) as p,
-    ):
-        import selectors
-
-        status.update(termination="started", rss_samples=0, peak_observed_kib=None)
-
-        buf = bytearray()
-        until = time.monotonic() + c["timeout"]
-        next_sample = time.monotonic() + 0.5
-        try:
-            with selectors.DefaultSelector() as sel:
-                sel.register(p.stdout, selectors.EVENT_READ)
-                while True:
-                    left = until - time.monotonic()
-                    if left <= 0:
-                        raise TimeoutError()
-                    readable = sel.select(min(0.5, left))
-                    if time.monotonic() >= next_sample and p.poll() is None:
-                        rss = host.rss_kib(p)
-                        if rss is not None:
-                            status["rss_samples"] += 1
-                            status["peak_observed_kib"] = max(
-                                rss, status["peak_observed_kib"] or 0
-                            )
-                            if rss > 1024 * 1024:
-                                raise MemoryError()
-                        next_sample = time.monotonic() + 0.5
-                    if not readable:
-                        continue
-                    b = os.read(p.stdout.fileno(), 65536)
-                    if not b:
-                        break
-                    buf.extend(b)
-                    if len(buf) > 32 << 20:
-                        raise ValueError("worker output limit")
-            if p.wait(timeout=5):
-                raise ValueError("scanner exit")
-            status["applied"] = True
-            d = parse_result(buf)
-            if not any(item[3] == "INCOMPLETE" for item in d["issues"]):
-                checks = d["checks"]
-                missing = []
-                prefix = checks.get("YARA_prefix_bytes")
-                if type(prefix) != int or prefix != min(d["bytes"], int(cmd[-2]) << 20):
-                    missing.append("YARA prefix coverage")
-                if a["format"] in ("gguf", "safetensors", "numpy"):
-                    if not checks.get("structure"):
-                        missing.append("structural validation")
-                    scan = checks.get("ModelAudit")
-                    if (
-                        not isinstance(scan, dict)
-                        or scan.get("success") is not True
-                        or type(scan.get("checks")) is not int
-                        or scan["checks"] <= 0
-                        or scan.get("skipped_checks") != 0
-                    ):
-                        missing.append("successful ModelAudit checks")
-                    if d["numeric"].get("mode") not in ("FULL", "SAMPLED"):
-                        missing.append("numerical coverage")
-                elif a["format"] not in ("text", "source", "index", "manifest"):
-                    missing.append("supported comprehensive format coverage")
-                if a["format"] == "gguf" and checks.get("Radar") != "CLEAN":
-                    if checks.get("Radar") not in (
-                        "MALICIOUS",
-                        "SUSPICIOUS",
-                    ) or not any(x[0] == "PAY-003" for x in d["issues"]):
-                        missing.append("valid Radar verdict and findings")
-                for check in missing:
-                    d["issues"].append(
-                        ["COV-001", "missing " + check, "file", "INCOMPLETE"]
-                    )
-            if d["bytes"] != a["identity"][2]:
-                raise ValueError("short hash")
-            status["termination"] = "completed"
-            d["supervision"] = status
-            return d
-        except BaseException as e:
-            status["termination"] = (
-                "timeout"
-                if isinstance(e, (TimeoutError, subprocess.TimeoutExpired))
-                else "memory limit"
-                if isinstance(e, MemoryError)
-                else "interrupted"
-                if isinstance(e, KeyboardInterrupt)
-                else "worker or result failure"
-            )
-            raise
-        finally:
-            if p.poll() is None:
-                p.kill()
-                p.wait()
-            status["returncode"] = p.returncode
+    with host.supervised_output(
+        cmd, env, BASE, c.get("_packing"), c["timeout"], status
+    ) as buf:
+        d = parse_result(buf)
+        if not any(item[3] == "INCOMPLETE" for item in d["issues"]):
+            checks = d["checks"]
+            missing = []
+            prefix = checks.get("YARA_prefix_bytes")
+            if type(prefix) != int or prefix != min(d["bytes"], int(cmd[-2]) << 20):
+                missing.append("YARA prefix coverage")
+            if a["format"] in ("gguf", "safetensors", "numpy"):
+                if not checks.get("structure"):
+                    missing.append("structural validation")
+                scan = checks.get("ModelAudit")
+                if (
+                    not isinstance(scan, dict)
+                    or scan.get("success") is not True
+                    or type(scan.get("checks")) is not int
+                    or scan["checks"] <= 0
+                    or scan.get("skipped_checks") != 0
+                ):
+                    missing.append("successful ModelAudit checks")
+                if d["numeric"].get("mode") not in ("FULL", "SAMPLED"):
+                    missing.append("numerical coverage")
+            elif a["format"] not in ("text", "source", "index", "manifest"):
+                missing.append("supported comprehensive format coverage")
+            if a["format"] == "gguf" and checks.get("Radar") != "CLEAN":
+                if checks.get("Radar") not in (
+                    "MALICIOUS",
+                    "SUSPICIOUS",
+                ) or not any(x[0] == "PAY-003" for x in d["issues"]):
+                    missing.append("valid Radar verdict and findings")
+            for check in missing:
+                d["issues"].append(
+                    ["COV-001", "missing " + check, "file", "INCOMPLETE"]
+                )
+        if d["bytes"] != a["identity"][2]:
+            raise ValueError("short hash")
+        d["supervision"] = status
+        return d
 
 
 def public_revision(ref):
@@ -1097,23 +1014,11 @@ def inventory_class(files):
     return "UNRESOLVED"
 
 
-RUNTIME_LOCKS = {
-    ("macos", "arm64"): (
-        "requirements.lock",
-        "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664",
-    ),
-    ("linux", "arm64"): (
-        "requirements/cp312-linux-arm64.lock",
-        "d8728fd72a514f1803140808f9647720582d2385ac8e5aff795fae4d5d9a3ac8",
-    ),
-}
-
-
 def dependency_status():
     """Check release pins, not installed file integrity or distributor trust."""
     try:
         info = host.environment()
-        filename, expected_hash = RUNTIME_LOCKS[info["os"], info["architecture"]]
+        filename, expected_hash = host.RUNTIME_LOCKS[info["os"], info["architecture"]]
         data = (CODE / filename).read_bytes()
     except (OSError, KeyError, ValueError):
         return {"state": "lock unavailable"}

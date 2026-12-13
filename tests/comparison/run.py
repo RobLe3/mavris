@@ -92,7 +92,7 @@ def single(tool, case, directory):
         stdin=subprocess.DEVNULL,
         stderr=subprocess.DEVNULL,
         stdout=subprocess.PIPE,
-        preexec_fn=A.limits,
+        preexec_fn=A.host.limits,
     )
     if result.returncode or len(result.stdout) > 16384:
         return dict(state="failed", exit=result.returncode)

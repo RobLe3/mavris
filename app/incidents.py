@@ -8,6 +8,11 @@ import re
 from pathlib import Path
 
 if __package__:
+    from . import host
+else:
+    import host
+
+if __package__:
     from .discovery import regular
 else:
     from discovery import regular
@@ -55,9 +60,7 @@ def local_lines(path):
     if path.resolve(strict=True) != path:
         raise ValueError("link")
     st = regular(path)
-    with os.fdopen(
-        os.open(path, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb"
-    ) as f:
+    with host.read_file(path) as f:
         if not os.path.samestat(st, os.fstat(f.fileno())):
             raise OSError()
         start = max(0, st.st_size - MAX_BYTES)
