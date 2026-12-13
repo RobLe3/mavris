@@ -83,6 +83,42 @@ class TestAudit(unittest.TestCase):
         self.codes = {x["id"][6:] for x in self.m["findings"]}
         return self.m["decision"]
 
+    def test147_dispatch_identity_must_match_open_input(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        self.args.new = False
+        real = A.host.supervised_output
+
+        def mismatch(cmd, *args):
+            expected = json.loads(cmd[-1])
+            expected[1] += 1  # Same length, times and device, different inode.
+            return real([*cmd[:-1], json.dumps(expected)], *args)
+
+        with patch.object(A.host, "supervised_output", mismatch):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+        result = self.m["artifacts"][0]
+        self.assertEqual(result["supervision"]["returncode"], 2)
+        self.assertNotIn("sha256", result)
+
+        # Test each side of the descriptor/path check independently.
+        import worker as w
+
+        selected = Path(result["physical"])
+        sibling = self.put("second.safetensors", selected.read_bytes())
+        expected = A.host.artifact_identity(selected.stat())[:5]
+        with selected.open("rb") as stream, sibling.open("rb") as other:
+            with patch.object(w, "path", selected, create=True):
+                w.verify_input(stream, expected)
+                with self.assertRaises(SystemExit):
+                    w.verify_input(other, expected)
+            with patch.object(w, "path", sibling, create=True):
+                with self.assertRaises(SystemExit):
+                    w.verify_input(stream, expected)
+            with patch.object(w, "path", selected, create=True):
+                selected.unlink()
+                with self.assertRaises(SystemExit):
+                    w.verify_input(stream, expected)
+
     def test144_loader_without_weights(self):
         self.put(
             "config.json", b'{"auto_map":{"AutoModel":"modeling_demo.Demo"}}', True

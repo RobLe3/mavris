@@ -25,6 +25,7 @@ def run(sandbox, script, target, other):
 with tempfile.TemporaryDirectory() as d:
     p = Path(d).resolve() / 'marker = " 雪'
     p.write_text("test")
+    p.chmod(0o600)
     q = p.parent / "unrelated"
     q.write_text("private marker")
     basic = """from pathlib import Path
@@ -36,6 +37,8 @@ q=Path(sys.argv[2])
     os.environ["MAVRIS_TEST_MARKER"] = "inert"
     for label, action in [
         ("other file read", 'assert q.read_text()=="private marker"'),
+        ("input open for update", 'Path(sys.argv[1]).open("r+b").close()'),
+        ("permission change", "Path(sys.argv[1]).chmod(0o640)"),
         ("write", 'q.with_suffix(".out").write_text("inert")'),
         ("loopback bind", 's=socket.socket();s.bind(("127.0.0.1",0));s.close()'),
         ("fork", "pid=os.fork();os._exit(0) if not pid else os.waitpid(pid,0)"),
@@ -52,6 +55,13 @@ q=Path(sys.argv[2])
                 b"denied" if confined else b"allowed"
             ):
                 raise RuntimeError(f"control failed: {label}, sandbox={confined}")
+            if label == "permission change":
+                expected_mode = 0o600 if confined else 0o640
+                if p.stat().st_mode & 0o777 != expected_mode:
+                    raise RuntimeError("unexpected marker permissions")
+                p.chmod(0o600)
+            if p.read_bytes() != b"test":
+                raise RuntimeError("marker modified")
             if label == "write":
                 out = q.with_suffix(".out")
                 if not confined:

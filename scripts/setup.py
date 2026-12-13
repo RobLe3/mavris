@@ -16,9 +16,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev4"
+VERSION = "1.1.0.dev5"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "4d377ba68c6a62c01db28e694a61711a7dfd63c4a4308b35852e5ceff27b5eb9"
+DIGEST = "11615054f2cb76636b164d0c529b484a59cc55690810050bd43ffdd2a3b4463d"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -237,6 +237,11 @@ def linux_requirements():
             "seccomp_release",
         ):
             getattr(sec, symbol)
+        sec.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+        require(
+            sec.seccomp_syscall_resolve_name(b"fchmodat2") >= 0,
+            "Linux requires a libseccomp runtime that recognizes fchmodat2",
+        )
     except (OSError, AttributeError) as exc:
         raise RuntimeError(
             "Linux requires the distribution libseccomp runtime (libseccomp.so.2)"

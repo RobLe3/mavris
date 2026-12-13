@@ -125,6 +125,8 @@ def fork():
     if os.waitpid(pid,0)[1]: sys.exit(5)
 control(sibling.read_bytes)
 control(lambda: output.write_bytes(b"synthetic"))
+control(lambda: target.open("r+b").close())
+control(lambda: target.chmod(0o640))
 control(bind)
 control(fork)
 if os.getenv("MAVRIS_CONTROL") is not None: sys.exit(6)
@@ -174,6 +176,7 @@ def capabilities(timeout, *, inspect=True):
             other = root / "sibling"
             output = root / "write"
             target.write_bytes(b"readable")
+            target.chmod(0o600)
             other.write_bytes(b"private marker")
             info["state"] = "control failed"
             for restricted in (False, True):
@@ -193,7 +196,13 @@ def capabilities(timeout, *, inspect=True):
                 )
                 if r.returncode or r.stdout != b"controls-ok\n":
                     return info
+                expected_mode = 0o600 if restricted else 0o640
+                if (
+                    target.stat().st_mode & 0o777
+                ) != expected_mode or target.read_bytes() != b"readable":
+                    return info
                 if not restricted:
+                    target.chmod(0o600)
                     if output.read_bytes() != b"synthetic":
                         return info
                     output.unlink()
@@ -205,6 +214,8 @@ def capabilities(timeout, *, inspect=True):
                     "selected marker read",
                     "sibling data read denied",
                     "marker write denied",
+                    "input read-write open denied",
+                    "input permission change denied",
                     "loopback bind denied",
                     "fork denied",
                 ],

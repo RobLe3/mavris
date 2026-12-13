@@ -99,6 +99,10 @@ class SetupTests(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, "libseccomp"):
                 setup.linux_requirements()
             lib.side_effect = None
+            lib.return_value.seccomp_syscall_resolve_name.return_value = -1
+            with self.assertRaisesRegex(RuntimeError, "fchmodat2"):
+                setup.linux_requirements()
+            lib.return_value.seccomp_syscall_resolve_name.return_value = 452
             lib.return_value.syscall.return_value = 2
             with self.assertRaisesRegex(RuntimeError, "Landlock"):
                 setup.linux_requirements()

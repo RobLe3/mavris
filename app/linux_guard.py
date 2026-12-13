@@ -63,7 +63,7 @@ def filter_syscalls(sec):
         socket socketpair bind connect listen accept accept4 sendto sendmsg sendmmsg
         clone clone3 execve execveat unshare setns ptrace process_vm_writev
         process_vm_readv pidfd_getfd mount umount2 io_uring_setup io_uring_enter
-        io_uring_register open_by_handle_at fchmod fchmodat fchown fchownat
+        io_uring_register open_by_handle_at fchmod fchmodat fchmodat2 fchown fchownat
         setxattr lsetxattr fsetxattr removexattr lremovexattr fremovexattr
         utimensat kill tkill tgkill
     """.split()

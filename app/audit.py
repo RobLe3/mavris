@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev4"
+APP = "1.1.0.dev5"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -163,6 +163,7 @@ def worker(a, c):
             else c["header_mib"]
         ),
         Path(a["path"]).suffix.lower(),
+        json.dumps(a["identity"][:5]),
     ]
     with host.supervised_output(
         cmd, env, BASE, c.get("_packing"), c["timeout"], status
@@ -172,7 +173,7 @@ def worker(a, c):
             checks = d["checks"]
             missing = []
             prefix = checks.get("YARA_prefix_bytes")
-            if type(prefix) != int or prefix != min(d["bytes"], int(cmd[-2]) << 20):
+            if type(prefix) != int or prefix != min(d["bytes"], int(cmd[-3]) << 20):
                 missing.append("YARA prefix coverage")
             if a["format"] in ("gguf", "safetensors", "numpy"):
                 if not checks.get("structure"):

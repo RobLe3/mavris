@@ -19,7 +19,7 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev4 experimental source**. The installed
+The checkout now contains **1.1.0.dev5 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
@@ -297,9 +297,18 @@ Before a full or incremental run launches workers, MAVRIS tests a disposable
 marker outside and inside the profile. Both must read the selected marker.
 Only the unrestricted control may read the sibling marker, write a marker,
 bind an ephemeral loopback socket or fork. No outbound connection is made.
+In dev5 the unrestricted control must also be able to open the existing
+marker for update and change its mode. The restricted worker must fail
+both operations. Linux requires libseccomp to recognize fchmodat2.
 A loopback test does not verify every network operation. Reports distinguish
 tested restrictions from broader profile requests and record worker outcomes
 and sampled RSS.
+
+In dev5 each full or targeted worker checks the open descriptor and pathname
+against the dispatched device, inode, size and nanosecond modification and
+change times before and after inspection. A mismatch invalidates the result.
+These snapshots cannot exclude a transient replacement between checks,
+especially in third-party readers that reopen a file by name.
 
 The doctor and audit compare the release lock's SHA-256 with the pinned value
 and check all locked package versions, including transitive dependencies.

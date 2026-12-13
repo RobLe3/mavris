@@ -1094,6 +1094,19 @@ def run(f, fmt, cap):
     scanners(fmt)
 
 
+def verify_input(stream, expected):
+    # Bind this worker's descriptor and the current pathname (some upstream
+    # readers reopen it) to the same snapshot used for dispatch.
+    try:
+        snapshots = os.fstat(stream.fileno()), path.lstat()
+    except OSError:
+        raise SystemExit(2)
+    for st in snapshots:
+        actual = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+        if not stat.S_ISREG(st.st_mode) or actual != expected:
+            raise SystemExit(2)
+
+
 if __name__ == "__main__":
     path = Path(sys.argv[1])
     fmt = sys.argv[2]
@@ -1109,7 +1122,12 @@ if __name__ == "__main__":
         with os.fdopen(
             os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
         ) as f:
-            run(f, fmt, int(sys.argv[4]) << 20)
+            expected = json.loads(sys.argv[6])
+            verify_input(f, expected)
+            try:
+                run(f, fmt, int(sys.argv[4]) << 20)
+            finally:
+                verify_input(f, expected)
     except (Invalid, json.JSONDecodeError) as e:
         issue("STR-001", str(e), "header or package", "BLOCK")
         gap("validation stopped")

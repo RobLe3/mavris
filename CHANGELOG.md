@@ -4,6 +4,15 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev5 · experimental
+
+* Check the open descriptor and pathname against the dispatch snapshot at
+  worker entry and exit. Reject changed or unavailable identities.
+* Require positive and restricted controls for opening an existing input
+  for update and changing its permissions. Linux workers now also deny
+  fchmodat2. Setup rejects Linux libseccomp builds missing that syscall
+  definition. No scanner pin, registry schema or active indicator changes.
+
 ## 1.1.0.dev4 · experimental
 
 * Retain likely custom-loader packages without weights and include adjacent
