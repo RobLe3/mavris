@@ -355,3 +355,31 @@ succeeded; sibling read, write, loopback bind and fork succeeded outside but
 were denied inside. Both installed commands produced identical doctor, help,
 history and findings output from outside the checkout. Before the new
 assessment the legacy state snapshot still matched exactly.
+
+## MAVRIS 1.0.0-rc12 · 92a3579
+
+macOS 27.2.1 arm64, Python 3.12.8; doctor reported GGUF Radar 0.2.0,
+ModelAudit 0.3.0, Safetensors 0.8.0, gguf 0.19.0, NumPy 2.5.5, ONNX
+1.23.2 and yara-python 4.5.4. No dependency change.
+
+T126–127 reproduced a run-level coverage defect on rc11. A missing relative
+root or explicitly excluded root could leave status zero when another
+package passed. rc12 tracks normalized required locations separately from
+optional defaults and reports failed directory metadata reads as errors.
+The positive control restores the missing directory and expects zero.
+
+[127/127 shared cases](acceptance-rc12.txt), including the original 30, and
+9/9 reporting and installation-binding tests passed without skips. Disposable
+rules CLI and macOS sandbox-exec controls passed: selected reads succeeded,
+sibling reads, writes, loopback bind and fork succeeded only outside, and
+the synthetic environment marker did not propagate. Both installed commands
+agreed on doctor, help, history and findings from outside the checkout.
+
+A fresh inventory took 192.6 seconds. SQLite results and summary matched JSON.
+There were 148 groups: 128 candidates, six partial downloads and 14 unresolved.
+All seven LM Studio entries mapped. All 422 distinct artifact paths from
+rc7 matched by filesystem identity and metadata; this is not digest
+reverification. Five inaccessible directories in the home sweep outside
+application stores were recorded as coverage errors. Inventory returned 30,
+with zero model assessments and no new approval. No permission changes,
+inference, external provenance requests or new workstation-wide weight scan.

@@ -88,3 +88,9 @@ is a software release failure on its own.
 The [rc11 assessment](STATUS.md) closes A09 for supported representations.
 T124–125 cover an IMPLEMENTATION_DEFECT in affine descriptor selection.
 MXFP4 decoding, architecture equivalence and external trust remain outside that evidence.
+
+rc12 corrected an IMPLEMENTATION_DEFECT in run coverage for explicit roots
+and unreadable directory entries (T126–127). Five inaccessible directories
+observed on the host are an ENVIRONMENT_LIMITATION. Their contents remain
+unknown. Inventory completeness and assessment of discovered packages are
+separate questions.
