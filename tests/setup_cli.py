@@ -8,6 +8,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 
 repo = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser(description=__doc__)
@@ -119,6 +120,42 @@ with tempfile.TemporaryDirectory() as tmp:
     config.write_bytes(custom)
     assert run(["mavris", "--history"]) == before
     print("Active lock and failed activation preserved earlier release", flush=True)
+    # Cancel only this disposable installer, after its staged venv exists
+    # but before activation. A signal-only exit is not graceful recovery.
+    existing = set(current.parent.glob("release-*"))
+    with subprocess.Popen(
+        [*setup, "--upgrade"],
+        cwd=home,
+        env=env,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.PIPE,
+    ) as candidate:
+        try:
+            end = time.monotonic() + 120
+            while candidate.poll() is None and time.monotonic() < end:
+                staged = set(current.parent.glob("release-*")) - existing
+                if any((path / "pyvenv.cfg").is_file() for path in staged):
+                    candidate.terminate()
+                    break
+                time.sleep(0.02)
+            else:
+                raise AssertionError("did not observe a staged upgrade")
+            _, errors = candidate.communicate(timeout=20)
+            assert candidate.returncode == 40 and b"KeyboardInterrupt" in errors, (
+                errors[-250:]
+            )
+        finally:
+            if candidate.poll() is None:
+                candidate.kill()
+    assert set(current.parent.glob("release-*")) == existing
+    assert current.readlink() == original and run(["mavris", "--doctor"]) == startup
+    assert run(["model-audit", "--history"]) == before
+    assert config.read_bytes() == custom and report.read_bytes() == saved
+    print(
+        "Interrupted staged upgrade restored prior state and removed staging",
+        flush=True,
+    )
     run([*setup, "--upgrade"])
     assert current.readlink() != original and (current.parent / original).is_dir()
     assert run(["mavris", "--history"]) == before

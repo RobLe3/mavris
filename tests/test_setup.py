@@ -14,6 +14,94 @@ import setup
 
 
 class SetupTests(unittest.TestCase):
+    def test_setup_command_cancellation(self):
+        # Send a real termination request only to the disposable test interpreter.
+        control = """import os, signal, sys, threading
+sys.path.insert(0,sys.argv[1])
+import setup
+from pathlib import Path
+def cancel():
+    os.kill(os.getpid(),signal.SIGTERM)
+old = signal.getsignal(signal.SIGTERM)
+timer = threading.Timer(1, cancel)
+timer.start()
+try:
+    setup.execute([sys.executable,'-IB','-c',
+        'from pathlib import Path; import time; Path("started").touch(); time.sleep(6)'],
+        Path.cwd(),Path.cwd(),timeout=4)
+except KeyboardInterrupt:
+    assert Path('started').exists()
+    assert signal.getsignal(signal.SIGTERM)==old
+else:
+    raise AssertionError('termination ignored')
+finally:
+    timer.cancel()
+    timer.join()
+"""
+        with tempfile.TemporaryDirectory() as d:
+            subprocess.run(
+                [sys.executable, "-IB", "-c", control, str(setup.ROOT / "scripts")],
+                cwd=d,
+                check=True,
+                timeout=8,
+            )
+
+    def test_setup_command_timeout_terminates_helpers(self):
+        import fcntl
+        import os
+        import time
+
+        # A live helper holds a file lock independently of the direct child.
+        # It exits on its own after a short interval even if the test fails.
+        helper = """import fcntl, os, time
+from pathlib import Path
+with open("guard","r+") as f:
+    fcntl.flock(f, fcntl.LOCK_EX)
+    Path("ready").write_text(str(os.getpgrp()))
+    time.sleep(8)
+"""
+        parent = """import subprocess, sys
+subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
+"""
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            guard = root / "guard"
+            guard.touch()
+            marker = root / "ready"
+            cmd = [sys.executable, "-IB", "-c", parent, helper]
+            with guard.open("r+") as check:
+                # Positive control: the same lock must actually detect the helper.
+                with subprocess.Popen(
+                    [sys.executable, "-IB", "-c", helper], cwd=root
+                ) as direct:
+                    try:
+                        deadline = time.monotonic() + 3
+                        while not marker.exists() and time.monotonic() < deadline:
+                            time.sleep(0.01)
+                        self.assertTrue(marker.exists())
+                        with self.assertRaises(BlockingIOError):
+                            fcntl.flock(check, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    finally:
+                        direct.kill()
+                marker.unlink()
+                with self.assertRaises(subprocess.TimeoutExpired):
+                    setup.execute(cmd, root, root, timeout=1.5)
+                self.assertNotEqual(int(marker.read_text()), os.getpgrp())
+                deadline = time.monotonic() + 1
+                while True:
+                    try:
+                        fcntl.flock(check, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= deadline:
+                            self.fail("helper survived setup timeout")
+                        time.sleep(0.01)
+            with self.assertRaises(subprocess.CalledProcessError) as failed:
+                setup.execute(
+                    [sys.executable, "-IB", "-c", "raise SystemExit(7)"], root, root
+                )
+            self.assertEqual(failed.exception.returncode, 7)
+
     def test_missing_python_and_cpu(self):
         for version, cpu in [((3, 11), "arm64"), ((3, 12), "unrecognized")]:
             with (

@@ -9,6 +9,7 @@ import os
 from pathlib import Path
 import platform
 import re
+import signal
 import shutil
 import subprocess
 import sys
@@ -114,7 +115,28 @@ def collect(profile, args, folder):
         require(digest(dest) == checksum, "Integrity failure: " + name)
 
 
-def execute(cmd, cwd, home, **extra):
+@contextlib.contextmanager
+def cancellation():
+    # Do not raise between spawning the leader and acquiring its Popen handle.
+    # The installer CLI is single threaded. Restore the caller's signal policy.
+    pending = []
+    previous = {}
+    try:
+        for sig in (signal.SIGINT, signal.SIGTERM):
+            previous[sig] = signal.signal(
+                sig, lambda number, frame: pending.append(number)
+            )
+        yield pending
+    finally:
+        for sig, handler in previous.items():
+            signal.signal(sig, handler)
+    if pending:
+        raise KeyboardInterrupt
+
+
+def execute(cmd, cwd, home, *, timeout=600, **extra):
+    import time
+
     env = dict(
         HOME=str(home),
         PATH="/usr/bin:/bin",
@@ -123,9 +145,36 @@ def execute(cmd, cwd, home, **extra):
         PYTHONNOUSERSITE="1",
         **extra,
     )
-    subprocess.run(
-        cmd, cwd=cwd, env=env, check=True, timeout=600, stdin=subprocess.DEVNULL
-    )
+    # Keep build helpers out of the caller's process group. On a timeout or
+    # cancellation, stop the group before the staging directory is removed.
+    # Do not signal a reaped leader's potentially recycled process group ID.
+    with (
+        cancellation() as pending,
+        subprocess.Popen(
+            cmd, cwd=cwd, env=env, stdin=subprocess.DEVNULL, start_new_session=True
+        ) as child,
+    ):
+        try:
+            deadline = time.monotonic() + timeout
+            while True:
+                if pending:
+                    raise KeyboardInterrupt
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    raise subprocess.TimeoutExpired(cmd, timeout)
+                try:
+                    status = child.wait(timeout=min(0.25, left))
+                    break
+                except subprocess.TimeoutExpired:
+                    continue
+        except BaseException:
+            if child.returncode is None:
+                with contextlib.suppress(ProcessLookupError):
+                    os.killpg(child.pid, signal.SIGKILL)
+                child.wait()
+            raise
+        if status:
+            raise subprocess.CalledProcessError(status, cmd)
 
 
 def build_step(cmd, scratch):
