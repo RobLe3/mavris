@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#dev12-installer-correction)
+The two [reviewed ARM64 archives](licensing.md#native-openssl-notice-bindings)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -534,7 +534,7 @@ These checks do not authorize migration of an existing rc15 deployment.
 
 The original installer checked only table names. It rejected the six
 additional signed-pack tables after publisher enrollment and could miss
-an unexpected view. The [corrected installers](licensing.md#dev12-installer-correction)
+an unexpected view. The [corrected installers](licensing.md#native-openssl-notice-bindings)
 check the ordered table, index and view definitions against two reviewed
 catalog digests. A future schema change needs explicit review. A matching
 catalog is not proof of database contents or ownership: the existing

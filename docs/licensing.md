@@ -675,3 +675,45 @@ CycloneDX XML files validated. No release authorization or signature.
     macOS ARM64 archive   e82b509648724fed537133139151ecb46d90d3d25f0fec50a4d4b437a89991e4
     Linux ARM64 archive   a6ed7fc9110cabcb008c049cea40f9dd0c13ddc0c64957f81b048629c5fa5cbc
     SHA256SUMS            794dd77273750ca0b5fcdf795291241225086e06507a5cb6c215890115a1f90d
+
+## Native OpenSSL notice bindings
+
+At 36b2a6f the private release generator binds a source notice to a
+specific YARA wheel digest, library path, member SHA-256 and exact version
+marker. It rejects a new wheel or changed library until reviewed. The
+binding lives on the **nested file** in both CycloneDX serializations,
+not in the license declaration of the parent Python project. The
+corresponding inventory entry is `yara-python.native_notices`. The
+archive carries the unchanged source notice as `LICENSES/<notice_sha256>.txt`.
+Only the target's applicable supplemental notice is added. Neither the
+MAVRIS wheel nor the scanned third-party wheels were changed.
+
+| Observed marker | Where observed | Reference source and unchanged local copy |
+|---|---|---|
+| 1.1.1w | Linux ARM64 and candidate x86-64 libcrypto members | [Upstream](https://github.com/openssl/openssl/blob/e04bd3433fd84e1861bf258ea37928d9845e6a86/LICENSE) · [OpenSSL and original SSLeay terms](../LICENSES/OpenSSL-1.1.1w.txt) |
+| 3.5.0 | macOS ARM64 libcrypto member | [Upstream](https://github.com/openssl/openssl/blob/636dfadc70ce26f2473870570bfd9ec352806b1d/LICENSE.txt) · [Apache-2.0 text](../LICENSES/OpenSSL-3.5.0.txt) |
+
+The Git blobs matched both upstream revisions. Retain the complete notices,
+including the legacy attributions and acknowledgment conditions. See the
+[project's licensing policy](https://openssl-library.org/source/license/).
+No separate libcrypto member was found in the candidate Windows YARA wheel.
+This is not evidence about static linkage. These mappings do not cover the
+separate cryptography extension. A version string does not prove a source
+revision, build options, patches, reachability or redistribution rights.
+C13 and C14 remain open. No signing or distribution approval.
+
+The 16 release tests passed, including altered marker, member, wheel and
+notice controls. Six XML documents validated and all 201 release manifest
+entries matched. Both ARM64 offline rehearsals checked 215 entries and
+90 dependency wheels each, verified the nested notice against archive
+bytes and exercised setup, both doctors, inert audits and default removal.
+The Debian ARM64 observer reported no covered outbound attempts and saw
+its controls. Mac whole-tree observation remains incomplete.
+
+These private dev12 archive hashes supersede the installer correction
+hashes for this rehearsal. Application, installer and dependency pins are
+unchanged. Select by digest, not by filename.
+
+    macOS ARM64 archive   9e7a2201b31c3a518373adba66dbd1f7729c9c43328906625341b70abef5c74a
+    Linux ARM64 archive   624d8663f7b52cf93d74de41d03da7cc42a059a31fab54d87e1d1eaca887aaa6
+    SHA256SUMS            dac2b323a8468fe72e3bef4c97ad59c4990b731b3dd96557fc3d8fc29dd88ca0
