@@ -11,11 +11,15 @@ import tarfile
 import tempfile
 
 
-def linux_egress_control():
+def linux_egress_control(rehearsal=None):
     """Test-only inherited restriction. Leave doctor's local bind control intact."""
     import ctypes as c
+    import select
     import signal
     import socket
+    import time
+
+    observe = rehearsal is not None
 
     if sys.platform != "linux":
         raise RuntimeError("Linux only")
@@ -27,6 +31,7 @@ def linux_egress_control():
     sec.seccomp_load.argtypes = [c.c_void_p]
     sec.seccomp_release.argtypes = [c.c_void_p]
     sec.seccomp_release.restype = None
+    sec.seccomp_notify_fd.argtypes = [c.c_void_p]
     ctx = sec.seccomp_init(0x7FFF0000)  # SCMP_ACT_ALLOW
     assert ctx
     with socket.socket() as listener:
@@ -43,6 +48,9 @@ def linux_egress_control():
         listener.settimeout(3)
         listener.accept()[0].close()
         try:
+            # NOTIFY stalls a caller before the operation. Only this test
+            # process retains the listener. Never authorize a notification.
+            action = 0x7FC00000 if observe else 0x80000000
             for name in (
                 b"connect",
                 b"sendto",
@@ -51,11 +59,69 @@ def linux_egress_control():
                 b"io_uring_setup",
             ):
                 nr = sec.seccomp_syscall_resolve_name(name)
-                # SCMP_ACT_KILL_PROCESS: an ordinary connection failure cannot pass the control.
-                assert nr >= 0 and sec.seccomp_rule_add(ctx, 0x80000000, nr, 0) == 0
+                assert nr >= 0 and sec.seccomp_rule_add(ctx, action, nr, 0) == 0
             assert sec.seccomp_load(ctx) == 0
+            if observe:
+                fd = sec.seccomp_notify_fd(ctx)
+                assert fd >= 0
+                monitor = select.poll()
+                monitor.register(fd, select.POLLIN)
         finally:
             sec.seccomp_release(ctx)
+        if observe:
+
+            def control():
+                # Exercise a grandchild, not just the immediate subprocess.
+                nested = [
+                    sys.executable,
+                    "-IB",
+                    "-c",
+                    "import subprocess,sys\n"
+                    "try: subprocess.run(sys.argv[1:],timeout=2)\n"
+                    "except subprocess.TimeoutExpired: sys.exit(0)\n"
+                    "sys.exit(1)",
+                    *cmd,
+                ]
+                with subprocess.Popen(nested, start_new_session=True) as child:
+                    try:
+                        assert monitor.poll(5000) == [(fd, select.POLLIN)]
+                        assert child.poll() is None
+                        assert child.wait(timeout=5) == 0
+                    finally:
+                        if child.poll() is None:
+                            os.killpg(child.pid, signal.SIGKILL)
+                assert not monitor.poll(100)
+
+            control()
+            print(
+                "Allowed loopback before filter; blocked grandchild observed",
+                flush=True,
+            )
+            with subprocess.Popen(
+                [
+                    sys.executable,
+                    "-IB",
+                    str(Path(__file__).resolve()),
+                    *rehearsal,
+                ],
+                start_new_session=True,
+            ) as child:
+                end = time.monotonic() + 600
+                try:
+                    while child.poll() is None:
+                        if monitor.poll(100):
+                            raise AssertionError("Offline descendant attempted egress")
+                        if time.monotonic() > end:
+                            raise TimeoutError("Offline rehearsal timed out")
+                    assert child.returncode == 0 and not monitor.poll(100)
+                finally:
+                    if child.poll() is None:
+                        os.killpg(child.pid, signal.SIGKILL)
+            control()
+            print(
+                "No covered egress notifications; post-install grandchild control observed"
+            )
+            return
         assert subprocess.run(cmd, timeout=5).returncode == -signal.SIGSYS
     print(
         "Loopback connect succeeded before filtering and was terminated after; inherited egress filter active",
@@ -234,13 +300,20 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("archive", type=Path)
     parser.add_argument("sha256")
-    parser.add_argument("--linux-egress-control", action="store_true")
+    controls = parser.add_mutually_exclusive_group()
+    controls.add_argument("--linux-egress-control", action="store_true")
+    controls.add_argument("--linux-egress-observe", action="store_true")
     parser.add_argument(
         "--test-removal",
         action="store_true",
         help="Exercise confirmed deletion inside the disposable test HOME only",
     )
     args = parser.parse_args()
+    if args.linux_egress_observe:
+        if args.test_removal:
+            parser.error("observation is limited to the default lifecycle")
+        linux_egress_control([str(args.archive), args.sha256])
+        sys.exit(0)
     if args.linux_egress_control:
         linux_egress_control()
     with tempfile.TemporaryDirectory() as tmp:

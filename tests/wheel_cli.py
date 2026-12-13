@@ -2,7 +2,6 @@
 
 import hashlib
 import json
-import os
 from pathlib import Path
 import sqlite3
 import struct
@@ -95,8 +94,60 @@ with tempfile.TemporaryDirectory() as work:
     assert any(x["id"] == "LMSCA-INT-001" for x in report(5)["models"][0]["findings"])
     assert model.read_bytes() == raw[:-4] + struct.pack("<f", 2)
     model.write_bytes(raw)
+    # No weights: a loader reference and source deserve inspection, not
+    # approval or attribution. Add a binary marker, then a synthetic exact
+    # whole-file indicator. Never read or install any candidate pack.
+    side = home / "loader fixture"
+    side.mkdir()
+    (side / "config.json").write_bytes(
+        b'{"auto_map":{"AutoModel":"modeling_demo.Demo"}}'
+    )
+    (side / "modeling_demo.py").write_bytes(b"# inert")
+    cli(0, 30, "--full", "--model", str(side))
+    loader = report(6)["models"][0]
+    assert loader["decision"] == "INCOMPLETE"
+    assert {"LMSCA-COD-001", "LMSCA-COD-003"} <= {x["id"] for x in loader["findings"]}
+    helper = side / "helper"
+    marker = b"\x7fELF inert"
+    helper.write_bytes(marker)
+    cli(1, 30, "--full", "--model", str(side))
+    assert report(7)["models"][0]["decision"] == "INCOMPLETE"
+    pack = home / "synthetic.json"
+    pack.write_text(
+        json.dumps(
+            {
+                "version": 1,
+                "indicators": [
+                    {
+                        "id": "fixture-marker",
+                        "type": "artifact_sha256",
+                        "value": hashlib.sha256(marker).hexdigest(),
+                        "source": "https://example.invalid/research",
+                        "date": None,
+                        "confidence": "HIGH",
+                        "format": "any",
+                        "applies": "synthetic control only",
+                    }
+                ],
+            }
+        )
+    )
+    cli(
+        2,
+        0,
+        "--update-rules",
+        "--rules-file",
+        str(pack),
+        "--rules-sha256",
+        hashlib.sha256(pack.read_bytes()).hexdigest(),
+    )
+    cli(0, 20, "--new", "--model", str(side))
+    matched = report(8)["models"][0]
+    assert matched["decision"] == "BLOCK" and matched["incomplete"]
+    assert any(x["id"] == "LMSCA-IOC-003" for x in matched["findings"])
+    assert helper.read_bytes() == marker
     # Compare only synthetic security properties, never host paths or times.
-    for n in (1, 2, 3, 4, 5):
+    for n in range(1, 9):
         r = report(n)
         m = r["models"][0]
         findings = sorted(
@@ -135,10 +186,10 @@ with tempfile.TemporaryDirectory() as work:
         cli(0, 0, "--inventory")
         assert any(
             a["path"] == str(cached)
-            for m in report(6)["models"]
+            for m in report(9)["models"]
             for a in m["artifacts"]
         )
-        assert report(6)["summary"]["PASS"] == 0
+        assert report(9)["summary"]["PASS"] == 0
         assert cached.read_bytes() == raw
         registry = state
     else:
@@ -155,7 +206,7 @@ with tempfile.TemporaryDirectory() as work:
         (registry / "registry.sqlite3").as_uri() + "?mode=ro", uri=True
     )
     assert db.execute("select count(*) from runs").fetchone() == (
-        6 if sys.platform == "linux" else 5,
+        9 if sys.platform == "linux" else 8,
     )
     db.close()
     print(
