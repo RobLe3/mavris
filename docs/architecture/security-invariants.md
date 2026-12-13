@@ -11,7 +11,7 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | INV-005 | Scanner failure is not negative threat evidence. | VERIFIED T25–26,101 and X T120–121 including simultaneous BLOCK and zero checks. |
 | INV-006 | Absence of detections is not proof of safety. | VERIFIED counterexample T47 and unverified origin T15. |
 | INV-007 | QUICK cannot confer fresh full PASS. | VERIFIED T45–48,55. |
-| INV-008 | TARGETED cannot renew stale or uninspected properties. | PLANNED B13; T60 is invalidation, not TARGETED. |
+| INV-008 | TARGETED cannot renew stale or uninspected properties. | VERIFIED 0afd7f3 T138–142 and disposable CLI, macOS development source only. |
 | INV-009 | Local hashes never replace independent references. | VERIFIED T14–15,34,56. |
 | INV-010 | Severity and confidence are independent. | VERIFIED T76 and X T123: changing the disposition does not increase evidence confidence. |
 | INV-011 | Instructions do not establish execution. | VERIFIED T28–29,78. |

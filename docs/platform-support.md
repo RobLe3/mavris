@@ -51,3 +51,16 @@ test is not native execution.
 No change to the installed rc15 executable is needed to run development
 tests in the prepared environment. Do not deploy the experimental branch
 over the qualified copy.
+
+## Development evidence · 0afd7f3
+
+On macOS 27.2.1 arm64, CPython 3.12.8 with the unchanged rc15 pins,
+142 shared tests and 11 host, binding and reporting tests passed without
+skips. Independent sandbox controls, disposable rule and lock drift tests
+and CLI tests passed. T137 forces a host-version change and verifies a fresh
+inspection. T138–142 exercise modified templates, no prior result, failed
+isolation, a weight-only package with a previous block and invalid CLI scope.
+The disposable CLI used an inert GGUF, a Unicode directory and a template.
+It hashed only the changed sidecar during TARGETED; the prior block remained
+visible and --new ran fresh checks. These are inspection-scope controls,
+not a performance comparison. No changes were deployed to rc15.

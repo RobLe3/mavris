@@ -34,11 +34,11 @@ Require stable file identity, complete SHA-256, streaming signature checks, boun
 
 FULL numerical coverage examines all applicable values; SAMPLED records bounded selection and extent, not full coverage. NOT_PERFORMED and UNSUPPORTED cannot satisfy applicable requirements. Non-applicable checks need a format reason. Failed checks are not negative evidence. Optional online comparison requires explicit opt-in and an approved independent reference; optional investigation requires authorized evidence. Neither substitutes for inspection.
 
-Default and --full request fresh checks. --new may reuse matching metadata under compatible policy and unchanged package scope; label reuse, preserve gaps, retry transient failures and invalidate on material changes or pending probes. QUICK prioritizes urgent signals (NOW), outstanding verification (BEFORE_USE) or no new signal (NO_NEW_SIGNAL). Escalate urgent signals immediately and outstanding verification before use. No quick approval. TARGETED is PLANNED: retain current, stale and unverified properties separately.
+Default and --full request fresh checks. --new may reuse matching metadata under compatible policy and unchanged package scope; label reuse, preserve gaps, retry transient failures and invalidate on material changes or pending probes. QUICK prioritizes urgent signals (NOW), outstanding verification (BEFORE_USE) or no new signal (NO_NEW_SIGNAL). Escalate urgent signals immediately and outstanding verification before use. No quick approval. TARGETED (1.1 development) separates current, stale and unverified properties. It checks sidecars, not weight content, and cannot grant approval.
 
 ## Reconciliation against rc9
 
-- Documentation correction: a targeted engineering recheck is not a shipped TARGETED mode.
+- Documentation correction: rc15 engineering rechecks preceded the experimental 1.1 TARGETED command.
 - Acceptable implementation difference: contexts share dictionaries and functions. Workers suggest dispositions; reports and SQLite receive the same assessment rather than requiring a database reread.
 - Implementation defects corrected in rc10: blocking findings could mask missing checks, empty scanner results could appear successful, and review truncation lacked a gap. Confidence now follows evidence rather than disposition (A10–11, T120–123).
 - Planned improvement: move remaining host assumptions behind small adapters and include verified platform capabilities in reuse decisions. No alternative host policy.

@@ -50,7 +50,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
 | B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |
-| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | M isolation.py | IN_PROGRESS | Only partial macOS boundary |
+| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | b8056d8 host.py, T137 | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | P §4 | NOT_STARTED | No qualified package |
 | B04 | Reproduce resolution with approved target and build locks | M requirements.lock | IN_PROGRESS | One runtime lock, no build locks |
 | B05 | Verify hashes, sources, ABI and wheel availability per claimed target | M sources.tsv | IN_PROGRESS | Missing cross-target evidence |
@@ -60,8 +60,8 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B09 | Compare normalized equivalent evidence on shared fixtures | P cases 19–20 | NOT_STARTED | Multiple native runs required |
 | B10 | Independently exercise every target's isolation properties | M controls; P cases 13–17 | IN_PROGRESS | macOS controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
-| B12 | Publish tested, untested and unsupported target states | M P platform states | SATISFIED | Update with every claim |
-| B13 | Verify TARGETED freshness and stale/unverified property labels | M CLI; ADR-006 | NOT_STARTED | No TARGETED mode |
+| B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
+| B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Development source on macOS only; repeat on each target |
 | B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
 | C01 | Validate prerequisites and diagnose failures without escalation | P setup 2,3,17 | IN_PROGRESS | Source checks only |
 | C02 | Install per-user from pinned artifacts automatically | M deploy.sh | IN_PROGRESS | Requires prepared venv |

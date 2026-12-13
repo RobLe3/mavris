@@ -51,6 +51,27 @@ The HTML report puts NOW first and shows the reason next to each package. A chan
 
 Use `mavris --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
 
+### Targeted sidecar inspection (1.1 development only)
+
+    mavris --targeted --model "/path/to/package"
+
+Use a directory after a template or configuration change. This offline mode
+hashes and inspects recognized text, source, index and manifest files using
+the same static workers. Discovery can read signatures and file metadata.
+No weight is handed to a scanner for full hashing or numerical inspection.
+Embedded GGUF templates, cross-file consistency and effective runtime selection
+need full inspection. The installed rc15 command does not offer this mode.
+
+CURRENT means evidence obtained for that property in this run, not a clean
+verdict. STALE means changes undermine previous evidence. UNVERIFIED means
+no current assurance. The report lists the prior assessment and restrictions,
+escalation reasons, and the next step. A focused check cannot approve a package.
+Expect 30 for partial coverage or 20 for new blocking evidence. An earlier
+BLOCK still applies even when this narrower check returns 30. Targeted results
+have their own history and cannot replace full assessments. A pending signal
+prevents --new from silently reusing the old approval until a new assessment.
+Use --full --model on the same directory to reassess the entire package.
+
 ## Run
 
     mavris --doctor
