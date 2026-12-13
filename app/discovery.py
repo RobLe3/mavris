@@ -438,7 +438,7 @@ def discover(args, config, base):
                         or "snapshots" in d.parts
                         or "cache" in d.parts
                         or args.model
-                        or str(d) in args.root
+                        or any(d.is_relative_to(r) for r in required)
                     )
                 )
                 and p != only
@@ -465,16 +465,34 @@ def discover(args, config, base):
                         fmt = "unknown"
                     add(p, p, q, fmt)
                     return
-        if not files:
+        # An index can own only nested shards, or an unfinished download
+        # can contain no weights yet. Keep its configuration and templates.
+        indexed = not only and any(
+            n.endswith((".safetensors.index.json", ".bin.index.json")) for n in indices
+        )
+        if not files and not indexed:
             return
         td = d / "additional_chat_templates"
-        if not td.is_symlink() and td.is_dir():
-            extras.extend(
-                (x, "text")
-                for x in td.iterdir()
-                if x.suffix in (".jinja", ".jinja2", ".json")
-            )
-        keys = set()
+        inaccessible_templates = False
+        try:
+            st = td.lstat()
+            if (
+                not stat.S_ISDIR(st.st_mode)
+                or st.st_dev != d.stat().st_dev
+                or getattr(st, "st_flags", 0) & 0x40000000
+            ):
+                inaccessible_templates = True
+            else:
+                extras.extend(
+                    (x, "text")
+                    for x in td.iterdir()
+                    if x.suffix in (".jinja", ".jinja2", ".json")
+                )
+        except FileNotFoundError:
+            pass
+        except OSError:
+            inaccessible_templates = True
+        keys = {d} if indexed else set()
         for p, q, fmt in files:
             # Partial downloads are standalone evidence, not installed shards.
             if p.suffix.lower() in (".partial", ".download", ".incomplete"):
@@ -505,6 +523,8 @@ def discover(args, config, base):
             keys.add(key)
             add(key, p, q, fmt)
         for key in keys:
+            if inaccessible_templates:
+                add(key, td, td, "unknown")
             for p, fmt in extras:
                 try:
                     q = target(p)
@@ -612,6 +632,7 @@ def discover(args, config, base):
                 directory(d, names)
         except Exception as e:
             errors.append(str(root) + " " + type(e).__name__)
+    owned = {}
     # Associate only already discovered descendants. An index cannot request arbitrary reads.
     for key, items in list(groups.items()):
         if not any(a["format"] == "index" for a in items.values()):
@@ -635,8 +656,18 @@ def discover(args, config, base):
                     batch = groups.get(str(sub.parent), {})
                     if str(sub) in batch:
                         items[str(sub)] = batch[str(sub)].copy()
+                        owned.setdefault(str(sub.parent), set()).add(key)
             except Exception:
                 continue
+    # Suppress only bare shard groups wholly represented by one parent.
+    # Preserve independent packages and every physical location in the parent.
+    for child, parents in owned.items():
+        batch = groups[child]
+        if all(a["format"] == "safetensors" for a in batch.values()) and any(
+            parent != child and batch.keys() <= groups[parent].keys()
+            for parent in parents
+        ):
+            del groups[child]
     index_rows = []
     if inventory:
         try:

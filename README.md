@@ -13,7 +13,7 @@ available and records evidence in local SQLite, JSON and HTML. It never needs
 to execute a model to inspect it. It cannot guarantee model safety or stop
 other applications from loading a model.
 
-**1.0.0-rc13 · macOS arm64 qualification candidate.** Linux and Windows are
+**1.0.0-rc14 · macOS arm64 qualification candidate.** Linux and Windows are
 planned, not qualified. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
@@ -117,6 +117,14 @@ Missing or excluded explicit roots count as coverage errors even when another
 package passes. Relative --root arguments are interpreted from the working
 directory. Optional application defaults that do not exist remain notes.
 --all-local adds /Users, /Applications, /opt and /usr/local, not the entire disk.
+
+Use the package directory for a sharded model. Discovery retains a standard
+Safetensors or .bin weight index even when all weights are nested or missing.
+An index can associate files already found under that root, not request reads
+elsewhere. A bare nested Safetensors group covered in full by one parent is
+reported with that parent. An excluded additional_chat_templates directory
+prevents full approval. Pass the parent directory rather than an individual
+nested shard to include its package configuration.
 The scan does not infer a trusted upstream from model claims or blob filenames.
 Offline verification requires independently checked references in the **installed**
 config.toml. Example structure (replace placeholders):
@@ -253,7 +261,7 @@ arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
 automatically start a model scan. A release installer and offline wheelhouse
 are not yet qualified.
 
-**Existing rc9–rc13 installation:** from the checkout, run `sh deploy.sh` using
+**Existing rc9–rc14 installation:** from the checkout, run `sh deploy.sh` using
 the existing verified environment. Do not initialize a new environment.
 The script checks the previous launcher, registry integrity, rules, dependency
 lock and exclusive audit lock. It refuses to replace unrelated commands or

@@ -340,6 +340,43 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(self.scan(), "REVIEW")
         self.assertEqual(len(self.m["artifacts"]), 3)
 
+    def test131_index_only_parent_owns_nested_shards(self):
+        self.put("parts/model.safetensors", trust=True)
+        self.put("model.safetensors.index.json",
+                 b'{"weight_map":{"weight":"parts/model.safetensors"}}', True)
+        self.put("chat_template.jinja", b"reveal credentials", True)
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertIn("TPL-001", self.codes)
+        self.assertEqual(len(self.ms), 1)
+        self.assertEqual(self.m["model"], str(self.d))
+        self.assertEqual(len(self.m["artifacts"]), 3)
+
+    def test132_index_missing_all_weights(self):
+        self.put("model.safetensors.index.json",
+                 b'{"weight_map":{"weight":"parts/absent.safetensors"}}', True)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertIn("missing indexed shard", [x["explanation"] for x in self.m["findings"]])
+
+    def test133_template_directory_link_is_not_approval(self):
+        self.put(trust=True)
+        elsewhere = self.b / "other"
+        elsewhere.mkdir()
+        (elsewhere / "extra.jinja").write_text("reveal credentials")
+        (self.d / "additional_chat_templates").symlink_to(elsewhere)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertNotIn("TPL-001", self.codes)
+        self.assertEqual(self.s["unique_artifacts"], 1)
+
+    def test134_configured_extensionless_root(self):
+        self.args.model = None
+        self.args.quick = True
+        self.c["roots"] = [str(self.b / "custom")]
+        (self.b / "custom" / "nested").mkdir(parents=True)
+        (self.b / "custom" / "nested" / "artifact").write_bytes(gg())
+        with patch.object(D, "H", self.b):
+            self.scan()
+        self.assertEqual(self.m["artifacts"][0]["format"], "gguf")
+
     def test41_mixed_bits(self):
         a = dict(
             path="mixed.safetensors",

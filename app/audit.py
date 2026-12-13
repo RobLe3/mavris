@@ -31,7 +31,7 @@ def state_dir(code):
 
 
 BASE = state_dir(CODE)
-APP = "1.0.0-rc13"
+APP = "1.0.0-rc14"
 WORKER = CODE / "app" / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
