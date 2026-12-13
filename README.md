@@ -1,5 +1,7 @@
 # MAVRIS
 
+[Architecture](docs/architecture/README.md) · [Definition of Done](docs/qualification/definition-of-done.md)
+
 Model Artifact Verification, Risk and Integrity Scanner
 
 **Verify before you infer.**

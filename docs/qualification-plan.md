@@ -1,5 +1,7 @@
 # MAVRIS qualification sequence
 
+[Architecture](architecture/README.md) · [Definition of Done](qualification/definition-of-done.md)
+
 This is a work plan, not a release or support claim. The original v1 requirements
 and Goals A and B are cumulative. Preserve the private repository, one Python
 implementation, static-only scanner allowlist and existing registry. Never put

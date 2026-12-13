@@ -1,0 +1,15 @@
+# Ownership boundaries
+
+The CLI (audit.cli/run) validates requests and sequences one package at a time. These contexts describe responsibilities in the existing Python application, not deployment units.
+
+| Context and source | Inputs → owned output | Boundary |
+|---|---|---|
+| BC-01 Inventory and Discovery · discovery.discover, resolve_lms | Authorized roots, runtime inventories and policy → logical packages, partials, shared artifacts and discovery gaps | Does not infer authenticity, execute model code or decide risk. |
+| BC-02 Security Inspection · worker.run, scanners, audit.worker | Artifacts, rules, scope and isolation → structural, template, numerical, serialization and payload observations, failures and metrics | Reviewed adapters and parse_result normalize external data. Retain origin; CLEAN is not PASS. |
+| BC-03 Integrity and Provenance · worker.fingerprint, audit.provenance, upstream_templates | Bytes, manifests, prior digests and independent references → exact comparisons, template differences and trust gaps | No trust from filenames; no claim about training. |
+| BC-04 Incident Correlation · incidents.correlate | Explicit investigation, finding identity and approved local records → historical confidence, references, potential versus observed behavior and limits | No automatic host sweep or attribution by timestamp alone. |
+| BC-05 Risk and Assurance · audit.record, package, decide, triage.screen | Policy and evidence from 01–04 → reconciled findings, severity, confidence, gaps, priorities, actions and one scoped decision where applicable | Sole package decision owner. Preserve overlapping concerns. |
+| BC-06 Audit Registry and Reporting · audit.dbopen, can_reuse, reports | Versioned results → lifecycle records, reuse eligibility, historical views and escaped reports | Preserve history through migrations. Never upgrade decisions. Only sanitized summaries leave the workstation. |
+| BC-07 Platform and Distribution · isolation, audit.state_dir, scripts/deploy.py | Host, filesystem and dependency capabilities → paths, restrictions, resource supervision and deployment status | No policy downgrade. Cross-platform setup, repair and removal remain planned. |
+
+See the [context map](context-map.md) for exchanges and the [policy](README.md) for decisions.

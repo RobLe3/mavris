@@ -1,0 +1,28 @@
+# Security invariants
+
+These are obligations, not universal proofs. VERIFIED below means only the cited controls on the [ledger's M revision](../qualification/definition-of-done.md). T refers to numbered shared cases, R to report tests. IMPLEMENTED denotes a control with remaining verification work. Keep open issues attached to existing gates.
+
+| ID | Invariant | Evidence and limits |
+|---|---|---|
+| INV-001 | Never execute untrusted model artifacts, code, templates or pickle objects. | VERIFIED on inert paths T08–11,96,111 and controls.py; preserve reviewed allowlist. |
+| INV-002 | Digest identifies the exact inspected bytes. | VERIFIED T14,20,104–105 and F comparison; no atomic snapshot claim. |
+| INV-003 | Many-to-many package associations survive physical deduplication. | VERIFIED T16–17,65,118. |
+| INV-004 | Missing or denied required files cannot establish completeness. | VERIFIED T12–13,19,40. |
+| INV-005 | Scanner failure is not negative threat evidence. | IMPLEMENTED T25–26,101; check simultaneous BLOCK under A10. |
+| INV-006 | Absence of detections is not proof of safety. | VERIFIED counterexample T47 and unverified origin T15. |
+| INV-007 | QUICK cannot confer fresh full PASS. | VERIFIED T45–48,55. |
+| INV-008 | TARGETED cannot renew stale or uninspected properties. | PLANNED B13; T60 is invalidation, not TARGETED. |
+| INV-009 | Local hashes never replace independent references. | VERIFIED T14–15,34,56. |
+| INV-010 | Severity and confidence are independent. | IMPLEMENTED separate fields; T76 covers weak indicators only. A11 open. |
+| INV-011 | Instructions do not establish execution. | VERIFIED T28–29,78. |
+| INV-012 | Execution alone does not establish intent, causality or compromise. | VERIFIED attribution limits T79–85,88; no intent inference. |
+| INV-013 | Unsupported mandatory checks remain visible. | IMPLEMENTED T52,59,107; incomplete contracts under A10. |
+| INV-014 | Preserve completed historical evidence. | VERIFIED M migration comparison, R and T21; future upgrades require recheck. |
+| INV-015 | Material changes invalidate affected reuse. | VERIFIED T23–24,57–60,69,89,114 on macOS only; cross-host binding pending. |
+| INV-016 | Changes during inspection invalidate affected results. | VERIFIED T20. |
+| INV-017 | Mandatory isolation failure prevents unrestricted scanning. | VERIFIED controls.py and T114–115 on tested host only. |
+| INV-018 | Reports cannot grant stronger assurance than recorded evidence. | VERIFIED R, T27,90,106 for tested paths. Reconcile each release. |
+| INV-019 | Publication must not expose private workstation or incident data. | BLOCKED pending E06–07 release and full-history review; T77,87 are local controls only. |
+| INV-020 | Software qualification is independent of model approval. | VERIFIED by comparing F assessments and M test results; A18 remains open. |
+
+Classify gaps using [coverage evidence](../../results/COVERAGE.md). An external trust dependency, upstream limitation, unsupported format, incomplete package, environmental restriction or intrinsic detection limit does not excuse a defect in how MAVRIS records or reports it.
