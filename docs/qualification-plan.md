@@ -11,12 +11,12 @@ Require secret checks and artifact content review before release.
 
 ## Order and evidence
 
-1. **Active: macOS baseline.** Close the gaps in [coverage](../results/COVERAGE.md),
+1. **Qualified: rc15 macOS arm64 baseline.** See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),
    preserve the original 30 cases and extensions, check installation and sandbox
    positive and negative controls, reconcile full inventory and real read-only
    reassessment, and record the precise revision and limitations. No changes
    to deployed code during a run. Do not tag an unresolved candidate.
-2. **Next: 1.1 portability and setup together.** Inventory OS assumptions before
+2. **Active: 1.1 portability and setup together.** Inventory OS assumptions before
    adapting the smallest interfaces needed for paths, model locations, filesystem
    identity, process supervision, isolation, resource monitoring and local evidence.
    Keep the shared audit engine, SQLite history, reports and scanner APIs.
@@ -64,7 +64,7 @@ Require secret checks and artifact content review before release.
 
 ## Platform states before portability work
 
-macOS arm64 is EXPERIMENTAL pending baseline qualification. macOS x86_64,
+macOS arm64 is QUALIFIED for the rc15 source deployment on macOS 27.2.1 with Python 3.12.8 only. New portable builds remain EXPERIMENTAL until requalified. macOS x86_64,
 Linux x86_64 and aarch64, Windows x86_64 and conditional Windows arm64 are
 NOT_TESTED. Do not infer native Windows from WSL, musl from glibc, or one
 Linux distribution from another. Use UNSUPPORTED for unmet prerequisites and

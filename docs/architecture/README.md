@@ -4,7 +4,7 @@
 
 Read the [domain model](domain-model.md), [ownership boundaries](bounded-contexts.md), [contracts](context-map.md), [invariants and tests](security-invariants.md) and [decisions](adr/README.md). The [Definition of Done](../qualification/definition-of-done.md) tracks acceptance; the [qualification sequence](../qualification-plan.md) governs execution.
 
-IMPLEMENTED means present in source. VERIFIED means observed under named conditions. QUALIFIED requires the applicable milestone and target evidence. PLANNED has no operating claim. BLOCKED names a prerequisite. NOT_APPLICABLE needs a scope reason. See [measurements](../../results/STATUS.md) and [limitations](../../results/COVERAGE.md). No platform is declared qualified here.
+IMPLEMENTED means present in source. VERIFIED means observed under named conditions. QUALIFIED requires the applicable milestone and target evidence. PLANNED has no operating claim. BLOCKED names a prerequisite. NOT_APPLICABLE needs a scope reason. See [measurements](../../results/STATUS.md) and [limitations](../../results/COVERAGE.md). Only the rc15 macOS arm64 baseline described in the A18 review is qualified.
 
 ## Decision policy
 

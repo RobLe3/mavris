@@ -13,7 +13,9 @@ available and records evidence in local SQLite, JSON and HTML. It never needs
 to execute a model to inspect it. It cannot guarantee model safety or stop
 other applications from loading a model.
 
-**1.0.0-rc15 · macOS arm64 qualification candidate.** Linux and Windows are
+**1.0.0-rc15 · qualified macOS engineering baseline.** Only the existing
+macOS 27.2.1 arm64 deployment with CPython 3.12.8 was qualified. This is
+not a stable release or a qualified installer. Linux and Windows are
 planned, not qualified. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 

@@ -7,7 +7,7 @@ not waived merely because the implementation calls them incomplete.
 | Requirement area | Evidence to date | Not established |
 | --- | --- | --- |
 | Local installation and invocation | Isolated Python, pinned wheels, launcher, doctor and arbitrary-directory invocation. | No independent software supply chain certification. |
-| Discovery and grouping | Inventory, LM Studio aliases, HF snapshots, Ollama blob relations, explicit roots, bounded links, shard checks. | Not a machine-wide census; unrelated artifacts can appear. Runtime overrides, nested packages and custom locations need further reconciliation. |
+| Discovery and grouping | Inventory, LM Studio aliases, HF snapshots, Ollama blob relations, explicit roots, bounded links, shard checks. | Not a machine-wide census; unrelated artifacts can appear. Runtime overrides outside observed inputs and unconfigured storage remain unknown. |
 | GGUF | Radar and ModelAudit, layout checks, ten quantized decoders, sampled and full numerical records. | Other quantization families, complete distribution baselines, hidden backdoors. |
 | MLX / Safetensors | Official parser and independent spans, mixed-bit overrides, nested path validation, same-shard affine triplet sampling. | Architecture-specific consistency, unsupported packing, cross-shard factors, discrepancies between parsers. |
 | Source and instructions | Static AST, imperative patterns, source and custom loading review, template digests, bounded YARA and full streaming binary signatures. | Complete runtime template selection and rarely activated, encoded or split instructions. |
@@ -15,9 +15,9 @@ not waived merely because the implementation calls them incomplete.
 | Provenance | Offline reference comparison, manifest relationships, explicit immutable online lookup with mock controls, upstream text comparison. | No online claim for installed artifacts. File identity is not provenance of training or quantization. |
 | Indicators | Pinned seed and Radar YARA data, local SHA-256-approved updates with rollback protection, scoped identity, digest and declared runtime matches. | The quality of future supplements and the completeness of runtime declarations are not established. |
 | Incidents | Scoped native log leads and per-finding trace linkage with denial, session, source and ordering controls. | No historical investigation on this workstation. Some native stores need explicit exports. Authorization, causality and past permissions remain unresolved. |
-| Security, resource limits and evidence | Lock, interrupted run reuse, sandbox controls, SQLite history, terminal/JSON/HTML reports, metadata-only reuse marked. | A child process is not a complete isolation boundary. Scanner read scope, memory enforcement, discovery cost and unusual metadata still need review. |
+| Security, resource limits and evidence | Lock, interrupted run reuse, sandbox controls, SQLite history, terminal/JSON/HTML reports, metadata-only reuse marked. | A child process is not a complete isolation boundary. See A18 below for tested controls and residual limits. |
 | Thorough versus quick | Separate modes, escalation, cache invalidation and blind-spot tests. | No rapid scan can establish full integrity. |
-| Final acceptance | All original scenarios executed; rc7 full reassessment and evidence reconciliation completed. | Mandatory implementation gaps remain. Later source changes require separate verification. |
+| Final acceptance | All original scenarios executed; rc7 full reassessment and evidence reconciliation completed. | See A18 below. Later source changes require separate verification. |
 
 The initial full run used an earlier release. Read corrections and later targeted
 rechecks in chronological order. A clean retest of one format cannot be applied
@@ -110,3 +110,65 @@ rc15: missing explicit new-versus-reused finding labels and remaining-work
 counts were reporting IMPLEMENTATION_DEFECTs (T135–136). The installed
 rechecks in STATUS.md compare full and incremental reports. A finding
 absent from a later result is not necessarily resolved.
+
+## A18 · macOS engineering qualification, 13 December 2026
+
+**QUALIFIED for the existing per-user deployment only:** MAVRIS 1.0.0-rc15,
+[15e8509](https://github.com/RobLe3/mavris/commit/15e8509), macOS 27.2.1
+arm64, CPython 3.12.8 and the 89 release pins. This decision covers the
+read-only assessment workflow under the tested policy. It does not qualify
+an installer, a later source revision, other hosts or the models themselves.
+No stable tag, public release, license grant or repository visibility change.
+
+The [ledger](../docs/qualification/definition-of-done.md) remains authoritative.
+The following review explains the disposition of the original v1 requirements,
+not a new set of acceptance criteria.
+
+* **§§1–4, 17–18: deployment and discovery.** A01–06, A15–16. Compared all
+  seven deployed modules, launcher, lock and both rule files with the checkout.
+  Both entry points resolve to one file. The two most recent inventories had
+  identical groups and metadata, not necessarily identical bytes. T131–134
+  cover nested, missing and excluded inputs. Five inaccessible directories
+  are environment limitations, not negative scan results.
+* **§5 A–C, F: exact identity, layout and numerics.** A06, A08–10, A13.
+  T01–07, T20, T41, T50–54, T61–66, T92–103, T107–112 and T124–125,
+  plus the 69-shard descriptor comparison and installed rechecks, establish
+  the documented supported representations. Incomplete downloads are package
+  limitations. Unknown packing, architecture equivalence and unsupported
+  numerical representations do not acquire coverage. No distribution or
+  backdoor inference follows from a sample.
+* **§5 D–E, H and §16: static inspection.** A06–07, A10–11, A17.
+  Reviewed the pinned scanner call sites against the worker allowlist.
+  The ONNX metadata extraction method is not the selected file-backed scan
+  path (T100); nested ZIP handling may request temporary storage, which
+  remains write-denied. No dispatcher or permissive fallback. T08–11,
+  T49, T66, T70–76, T111–113 and T119 cover indicators, source, templates
+  and disagreements. See the reconciliation of the 57 inconclusive cases
+  above. Distinct templates without a proven runtime choice remain a gap.
+  Unknown instructions and payloads are intrinsic detection limitations.
+* **§5 G and §6: trust and incident evidence.** A12, A14. T14–15,
+  T28–29, T34–38, T56–57 and T77–88 test explicit trust, endpoint restrictions
+  and synthetic event chains. No publisher reference is manufactured. Missing
+  references are external dependencies. Native sources requiring scoped
+  exports remain unavailable until supplied. No assertion about past host
+  compromise or actual online verification of private artifacts.
+* **§§7–13: decisions, registry and presentation.** A02–04, A10–13, A15–16.
+  Reconciled the broad rc7 report and 11 subsequent full reports (34–40,
+  42, 44, 47, 49) against SQLite and HTML with tests/evidence_check.py.
+  Separate incremental and quick controls are in [STATUS](STATUS.md).
+  T120–123 and T135–136 cover overlapping gaps, confidence and change labels.
+  The registry passed its integrity check. Neither administrative success
+  nor a previous cached decision creates a new approval.
+* **§§14–15: resources and auditor safety.** A07, A13, A15. T21, T25–27,
+  T114–115, T128–130 and the positive/negative controls exercise recovery,
+  handling failures, restricted access and version drift. Checked user-only
+  modes on state, configuration, database, report directory and all JSON/HTML
+  reports. RSS sampling is not a hard cap; the parent retains inventory and
+  report data. The profile does not guarantee complete metadata or IPC
+  isolation. Keep these operational limits visible.
+* **§§19–21: disposition.** The original 30 cases and 106 extensions passed,
+  along with nine reporting/binding tests and independent controls. No known
+  unresolved release-blocking implementation defect remains in this tested
+  scope. Preserve the broad scan and subsequent targeted comparisons as
+  distinct evidence. The [release record](STATUS.md) and [operating guide](../README.md)
+  describe the limits. Reopen affected rows if contradictory evidence emerges.

@@ -48,7 +48,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A15 | Preserve existing configuration, registry, findings and reports | M, X, RC13, RC15 snapshot comparisons, R | SATISFIED | — |
 | A16 | Record final build-specific qualification and required targeted rechecks | F through [RC15 results](../../results/STATUS.md) | SATISFIED | RC15 only; reopen for material candidate changes |
 | A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
-| A18 | Review all mandatory v1 requirements and close release-blocking defects | M [invariants](../architecture/security-invariants.md) | IN_PROGRESS | Final review of mandatory v1 requirements against RC15 outstanding |
+| A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
 | B01 | Run one OS-neutral security core without host commands in policy | M audit.py | IN_PROGRESS | Host-specific orchestration remains |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | M isolation.py | IN_PROGRESS | Only partial macOS boundary |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | P §4 | NOT_STARTED | No qualified package |
