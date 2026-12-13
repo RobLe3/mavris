@@ -197,3 +197,54 @@ tests and 6 verifier tests. The CLI coexistence scenario passed on both
 hosts. The two added registry tests cover alias removal, unaffected matches,
 correction, withdrawal rollback, restart, replay and publisher separation.
 No actual publisher key or production database participated.
+
+## Selective historical reassessment
+
+In the checkout library, call `reassess(db, before, after, configs=())`
+from signatures/reassess.py with a **read-only** audit connection and
+two trusted snapshots from PackRegistry. Never accept a feed as a snapshot.
+Use the effective set in force for the previous comparison as the baseline,
+or empty releases and gaps for a first comparison. Pin the new snapshot
+after review. Keep the streamed results local: model keys and template
+locations may include private or untrusted strings.
+
+The comparison uses publisher, pack and rule ID. A changed definition
+withdraws the previous observation and evaluates its replacement. A
+withdrawal calls for review of earlier findings, not an automatic downgrade.
+Unchanged definitions generate no work. When only a template indicator
+changes, this comparison does not request new numerical or structural
+assurance. It reads stored audit rows, not paths in them. It does **not**
+modify application caches, renew a verdict, schedule work or scan files.
+
+Only finished full and incremental assessments are eligible. Metadata
+reuse is skipped so a prior result isn't assigned a later timestamp. Each
+record identifies the run, time, model, artifact index, affected property,
+rule and signed release. Historical matches require current verification.
+No match describes only the retained evidence. Missing usable evidence
+calls for the indicated follow-up. Gaps in the pack snapshot remain visible.
+
+* Use recorded SHA-256, not an expected digest. Compare the recorded byte
+  count with file identity before using file, extracted template or tail
+  digests. A tail must end at the recorded file size. This assumes the
+  original worker's digest semantics; no inference about other regions.
+* Keep repository and revision from the same observation. A cache claim
+  remains untrusted. A different repository cannot fill a revision gap.
+* Optional config bytes (up to 32 inputs of 1 MiB each) supply only the
+  declared runtime versions for runs whose recorded config SHA-256 matches
+  those exact bytes. This is neither runtime discovery nor evidence of use.
+  Only exact version indicators are supported here, not advisory ranges.
+* Recheck eligible sidecars with TARGETED. Embedded templates and payloads
+  may require FULL on the affected artifact. Identity and runtime gaps call
+  for provenance review and runtime confirmation respectively.
+
+The output is a change list, not a coverage summary. An empty stream is
+not an approval. If SQLite or parsing fails, discard the partial comparison.
+The installed application's cache policy remains unchanged; connecting
+the change list to its cache and reports is still outstanding.
+
+At 529dc07 both ARM64 test environments passed 5/5 tests in
+`tests/test_reassess.py`, 6 verifier and 13 registry tests. The
+`tests/rules_cli.py --coexist` scenario reproduced the two original hash
+matches in the first four synthetic runs while both model paths were
+unavailable. It excluded both cached repeats. The unit tests also denied
+Python file opens during comparisons. No production pack was activated.
