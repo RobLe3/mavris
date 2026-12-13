@@ -72,11 +72,11 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
 | C05 | Install complete verified bundle without network attempts | 088a2e3 offline wheelhouse | IN_PROGRESS | Self-contained bundle and network attempt tests outstanding |
-| C06 | Upgrade preserving state and refusing active audits | 088a2e3 setup_cli.py | IN_PROGRESS | Active lock and same-version replacement verified; previous-version upgrade pending |
+| C06 | Upgrade preserving state and refusing active audits | b123e01 [dev1 to dev2](../experimental-setup.md#dev2-upgrade) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
 | C07 | Repair damaged components without changing evidence | 088a2e3 setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
 | C08 | Demonstrate rollback after failed upgrade | 088a2e3 setup_cli.py | SATISFIED | Injected staging failure retained prior commands on both arm64 test targets; not database rollback |
 | C09 | Verify uninstall retaining data and separate confirmed removal | 088a2e3 setup_cli.py, test_setup.py | IN_PROGRESS | Default retention verified; explicit purge not implemented |
-| C10 | Run doctor including permissions, integrity and advertised formats after setup | M doctor | IN_PROGRESS | Not all installer checks covered |
+| C10 | Run doctor including permissions, integrity and advertised formats after setup | b123e01 [doctor controls](../experimental-setup.md#dev2-upgrade) | SATISFIED | RECORD checks detect drift, not independent authenticity |
 | C11 | Execute all 20 applicable setup scenarios per target | 088a2e3 [setup evidence](../experimental-setup.md) | IN_PROGRESS | Limited to tested arm64 cases |
 | C12 | Verify rights and secure authorization for original license | M NOTICE | BLOCKED | Owner approval and rights review outstanding |
 | C13 | Verify third-party obligations and include texts | b829d51 [source notices](../../THIRD_PARTY_NOTICES.md) | IN_PROGRESS | Remaining native linkage and rights review |

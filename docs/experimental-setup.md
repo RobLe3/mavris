@@ -65,7 +65,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev1-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev2-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -109,10 +109,10 @@ purge in this experimental implementation.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev1-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev2-py3-none-any.whl /path/to/wheels
 
-The test creates its own home, prefix and synthetic inputs. It does not
-exercise a previous-version migration. It needs room for three environments
+The test creates its own home, prefix and synthetic inputs. Without --previous it
+exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
 and temporary staging. Use only a reviewed candidate and approved wheel set.
 
 ## Test record · 088a2e3
@@ -188,3 +188,55 @@ the same reviewed build13 application wheel. It verified startup, quick
 screening, active-lock refusals, recovery from failed activation, same-version
 replacement, repair and retention after removal. This is not a previous-version
 upgrade or qualification of another architecture. No user state was migrated.
+
+## Dev2 upgrade
+
+The source installation at rc15 is still protected. This exercise covers
+managed **wheel to wheel** upgrade only, not conversion of a source
+installation. Start with a trusted export of cd5ddc0 as the previous
+checkout, its reviewed build13 wheel and b123e01 as the current checkout.
+The [private hashes](licensing.md) distinguish the approved builds.
+The test executes the previous install.sh, so never use an untrusted
+checkout. It supplies both installers a new temporary home and prefix.
+
+    python3.12 -IB tests/setup_cli.py --previous /path/to/previous-checkout \
+        /path/to/mavris-1.1.0.dev1-py3-none-any.whl \
+        /path/to/mavris-1.1.0.dev2-py3-none-any.whl /path/to/wheels
+
+Verified on macOS 27.2.1 ARM64 with CPython 3.12.8 and the offline
+Debian 13 ARM64 container with CPython 3.12.13. In both tests:
+
+* The first doctor reported dev1. A synthetic QUICK run established
+  history before replacement. The audit lock prevented both replacement
+  and removal. Invalid configuration stopped a staged upgrade. Restoring
+  the test configuration allowed the previous command to read its history.
+* Successful upgrade switched the managed release pointer and retained
+  the previous release. Both commands reported the same dev2 diagnostics.
+  The original history output, customized configuration bytes and report
+  bytes matched. This checks preservation of the fixture, not arbitrary
+  database migrations. There was no schema change.
+* Doctor reported format scope, package drift checks, private state
+  permissions and SQLite quick_check. It returned 40 for an extra package
+  file, a same-length change to NOTICE.md, a group/world-readable
+  configuration or an extra registry hard link. The test restored only
+  synthetic files. Missing launchers were repaired and removal preserved
+  the fixture and its audit data.
+
+On a drift failure, stop using that environment and repair from a reviewed
+checkout and verified wheel. For state failures, check ownership, links and
+permissions and verify the original registry before trying again. Do not
+discard history, blindly change permissions or treat a matching local
+RECORD as independent proof that the installed code is authentic.
+
+Separate fresh dev2 offline installs on both hosts used scripted affirmative
+responses to the install and removal prompts. In between, tests/wheel_cli.py
+checked the primary command, legacy launcher and python -m mavris from an
+unrelated directory. All five normalized fixture outcomes matched between
+hosts, including INCOMPLETE for QUICK and TARGETED and BLOCK for the
+digest change. This does not qualify network denial during setup.
+
+On macOS, the source regression suite passed 143/143, evidence checks
+14/14, installer controls 9/9 and release controls 4/4. The isolated rule
+CLI checks passed. In the Debian container the nine installer controls
+also passed. Two local builds produced byte-identical wheels and source
+archives; this observation does not establish reproducibility elsewhere.

@@ -193,3 +193,26 @@ verified locally. The app archives were unchanged. Unsigned SHA-256:
 * SHA256SUMS: `b62fc1a5f0abf53e7c7f8ae3561ba42c6c813ecfc9778259620dc63bf1932695`
 
 This refresh does not resolve outstanding rights or native linkage questions.
+
+### Private dev2 candidate · b123e01
+
+Build and review locally using the same interpreter, approved build lock
+and runtime environments described above. For this revision replace
+build13 with build15 and review13 with review15 in the commands. Use
+`python3.12 -IB -m build --no-isolation --outdir evidence/build15`
+in the hash-locked build environment before running the allowlist tests.
+The previous hashes are historical evidence and will not satisfy dev2 pins.
+
+The archive allowlists and exact source/resource checks passed. Compared
+with the reviewed dev1 wheel, the only changed members after normalizing
+the versioned metadata directory were audit.py, host.py, METADATA and
+RECORD. All four release controls passed. All three XML inventories
+validated and all 145 manifest entries verified locally. Runtime inventory
+counts remained 92 components per host; the build inventory had 8.
+These are private, unsigned SHA-256 values:
+
+* Wheel: `363e85579917c0fd0ae5215c18a241db078ecac551464c33044ea68a116b8068`
+* Source: `1cb390ddcb46d5249dc4677df5475a5ab5acbeac4bbb9cb843dc9b67d0d94405`
+* SHA256SUMS: `701ba2f4779279e6d7b7ddf0fec16a29983988f3157c7ff7699c6d48ee801ceb`
+
+No new upstream scanner release or redistribution approval is implied.
