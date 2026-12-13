@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev9 experimental source**. The installed
+The checkout now contains **1.1.0.dev10 experimental source**. The installed
 baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev9
+## Private installation · 1.1.0.dev10
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev9-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev10-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev9-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev10-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev9-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev10-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -286,17 +286,25 @@ not reads by separate parsers, discovery or the OS.
 
 Set roots to an array of absolute local paths. Home discovery is best effort;
 see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.
-The dev9 wheel includes an offline JSON pack verifier. Run
+The dev10 wheel includes an offline JSON pack verifier. Run
 `python -IB -m mavris.verify --help` with the locked environment’s Python.
 Verification does not import content, grant trust or change audit decisions.
-In dev9, if a test registry already contains explicitly approved, active
+In dev10, if a test registry already contains explicitly approved, active
 packs, the auditor verifies them before use. QUICK checks signed whole-file
 digests only when it reads the entire file. FULL and TARGETED check applicable
 JSON indicators and restricted YARA rules on complete sidecars in scope.
 No candidate pack, trust key or signed-pack activation command is bundled.
+
+After an applicable signed JSON update, `--new` can compare new predicates
+against existing evidence. A complete non-match can retain an earlier
+decision without reading the weights. This is metadata-based reuse, not
+fresh verification. A match or missing evidence triggers inspection of
+the affected package. An isolated YARA update can recheck just the
+applicable sidecars when no previous YARA hit needs review. Use
+`--full` to rehash.
 Keep development registries separate from installed state.
 
-Development dev9 checks macOS ARM64 mount flags before accepting roots and
+Development dev10 checks macOS ARM64 mount flags before accepting roots and
 rejects indirect cache links. This snapshot cannot prevent a mount change
 during discovery or guarantee that filesystem metadata never triggers I/O.
 Missing or excluded explicit roots count as coverage errors even when another

@@ -99,6 +99,60 @@ class ImpactTests(unittest.TestCase):
         finally:
             self.db.execute("PRAGMA query_only=OFF")
 
+    def test_incremental_replay(self):
+        old = dict(artifacts=[self.item], findings=[])
+        replay = review.incremental
+        unrelated = [
+            dict(
+                rule,
+                value=(
+                    "c" * 64
+                    if rule["type"].endswith("_sha256")
+                    else {
+                        "publisher": "other",
+                        "repository": "other/repo",
+                        "revision": "lab/repo@" + "b" * 40,
+                        "runtime": "runner@2.0",
+                    }[rule["type"]]
+                ),
+            )
+            for rule in self.rules
+        ]
+        current = self.activate(
+            unrelated, 2, self.current["releases"][0]["manifest_sha256"]
+        )
+        runtime = {"runner": "1.2.0"}
+        with (
+            patch("builtins.open", side_effect=AssertionError),
+            patch("os.open", side_effect=AssertionError),
+            patch("io.open", side_effect=AssertionError),
+        ):
+            clean = replay(old, current, runtime)
+            self.assertEqual(clean["status"], "NO_MATCH_IN_RECORDED_EVIDENCE")
+            self.assertEqual(
+                clean["comparisons"], dict.fromkeys(R.V.indicators.TYPES, 1)
+            )
+            self.assertEqual(
+                replay(old, self.current, runtime)["status"], "HISTORICAL_MATCH"
+            )
+            self.assertEqual(
+                replay(old, current, {})["status"], "INSUFFICIENT_EVIDENCE"
+            )
+            for missing in ("templates", "sha256", "checks", "provenance"):
+                partial = dict(self.item)
+                del partial[missing]
+                self.assertEqual(
+                    replay(dict(old, artifacts=[partial]), current, runtime)["status"],
+                    "INSUFFICIENT_EVIDENCE",
+                )
+            self.assertEqual(
+                replay(old, dict(current, gaps=[{}]), runtime)["status"], "COVERAGE_GAP"
+            )
+            self.assertEqual(
+                replay(old, dict(current, yara=[{}]), runtime)["status"],
+                "MEMBER_CHECK_REQUIRED",
+            )
+
     def test_signed_current_dispositions(self):
         from types import SimpleNamespace
 

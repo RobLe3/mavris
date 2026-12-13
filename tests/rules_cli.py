@@ -86,7 +86,7 @@ with tempfile.TemporaryDirectory() as td:
         db = sqlite3.connect(root / "registry.sqlite3")
         before = R.V.indicators.current(db)
         assert before["digest"] == pin
-        store = R.PackRegistry(db, "1.1.0.dev9", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev10", lambda: control.now)
         store.pin(*scope, control.key)
         release = store.stage(*scope, control.pack())
         for state in ("VALIDATED", "APPROVED", "ACTIVE"):
@@ -117,7 +117,7 @@ with tempfile.TemporaryDirectory() as td:
         assert hits[1]["observation"] == "new"
         assert json.loads((root / "reports/3.json").read_text()) == report
         db = sqlite3.connect(root / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev9", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev10", lambda: control.now)
         assert store.history_report(*scope, 1) == historical
         assert R.V.indicators.current(db) == before
         db.close()
@@ -199,7 +199,14 @@ with tempfile.TemporaryDirectory() as td:
             )
 
         db = sqlite3.connect(root / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev9", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev10", lambda: control.now)
+        model = root / "held-package"
+        (model / "chat_template.jinja").write_bytes(YES)
+        inspect = ["--model", str(model)]
+        cli(20, "--full", *inspect)
+        assert not any(
+            x["id"] == "MAVRIS-IOC-201" for x in latest()["models"][0]["findings"]
+        )
         new_scope = ("lab", "sidecar")
         store.pin(*new_scope, control.key)
         path = root / "review"
@@ -236,9 +243,17 @@ with tempfile.TemporaryDirectory() as td:
         cli(20, *scan)
         assert latest()["summary"]["unchanged"] == 1
         assert not latest()["models"][0]["signed_packs"]["yara"]
-        model = root / "held-package"
-        (model / "chat_template.jinja").write_bytes(YES)
-        inspect = ["--model", str(model)]
+        cli(20, "--new", *inspect)
+        fresh = latest()
+        assert fresh["summary"]["hashed_bytes"] == 0
+        assert fresh["summary"]["signed_member_bytes"] == len(YES)
+        assert fresh["summary"]["new_findings"] == 1
+        mixed = fresh["models"][0]
+        assert mixed["signed_scope"] == "signed sidecars only"
+        assert all(
+            x["observation"] == ("new" if x["id"] == "MAVRIS-IOC-201" else "reused")
+            for x in mixed["findings"]
+        )
         cli(30, "--targeted", *inspect)
         current = latest()["models"][0]
         (hit,) = [x for x in current["findings"] if x["id"] == "MAVRIS-IOC-201"]

@@ -262,3 +262,45 @@ def reassess(db, before, after, configs=()):
                     )
     if not seen:
         yield dict(status="INSUFFICIENT_EVIDENCE", gap="no historical artifacts")
+
+
+def incremental(old, selected, runtimes):
+    """Check new JSON predicates against retained evidence, not current bytes.
+
+    Caller must independently check policy, file identities and cache eligibility.
+    Only a complete non-match can preserve (never improve) the previous verdict.
+    """
+    prior = old.get("signed_packs", {})
+    if prior.get("gaps") or selected["gaps"]:
+        return dict(status="COVERAGE_GAP")
+    if prior.get("yara", []) != selected.get("yara", []):
+        return dict(status="MEMBER_CHECK_REQUIRED")
+    before = {r["manifest_sha256"] for r in prior.get("releases", [])}
+    after = {r["manifest_sha256"] for r in selected["releases"]}
+    if any(
+        f.get("signature", {}).get("manifest_sha256") in before - after
+        for f in old["findings"]
+    ):
+        return dict(status="PRIOR_FINDING_REQUIRES_VERIFICATION")
+    counts = {}
+    changed = []
+    for release in selected["releases"]:
+        digest = release["manifest_sha256"]
+        if digest in before:
+            continue
+        changed.append(digest)
+        rules = release["supplement"]["indicators"]
+        for artifact in old["artifacts"]:
+            for row in compare(artifact, rules, runtimes):
+                if row["status"] != "NO_MATCH_IN_RECORDED_EVIDENCE":
+                    return dict(row, manifest=digest, artifact=artifact["path"])
+                kind = row["property"]
+                counts[kind] = counts.get(kind, 0) + 1
+    if not counts:
+        return dict(status="NO_COMPARABLE_PREDICATES")
+    return dict(
+        status="NO_MATCH_IN_RECORDED_EVIDENCE",
+        comparisons=counts,
+        manifests=changed,
+        retired=sorted(before - after),
+    )

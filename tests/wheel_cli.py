@@ -183,9 +183,9 @@ with tempfile.TemporaryDirectory() as work:
 
         fixture = fixtures.PackTests()
         fixture.setUp()
-        fixture.rule.update(value=digest, confidence="HIGH", format="gguf")
+        fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev9")
+        store = R.PackRegistry(db, "1.1.0.dev10")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1
@@ -197,17 +197,69 @@ with tempfile.TemporaryDirectory() as work:
         assert report(10)["summary"]["PASS"] == 0
         for step in ("VALIDATED", "APPROVED", "ACTIVE"):
             store.transition(*scope, 1, manifest, step, "synthetic control")
+        cli(2, 0, *scan)
+        assert report(11)["summary"]["hashed_bytes"] == len(raw)
+
+        def activate(version, previous, value):
+            fixture.rule.update(value=value)
+            receipt = store.stage(
+                *scope, fixture.pack(version=version, previous=previous)
+            )
+            pin = receipt["manifest_sha256"]
+            for step in ("VALIDATED", "APPROVED", "ACTIVE"):
+                store.transition(*scope, version, pin, step, "synthetic control")
+            return pin
+
+        # A broad hash-list update cannot by itself require a weight reread.
+        second = activate(2, manifest, "1" * 64)
+        cli(1, 0, *scan)
+        replayed = report(12)
+        assert replayed["summary"]["signed_replays"] == 1
+        assert (
+            replayed["summary"]["hashed_bytes"] == replayed["summary"]["inspected"] == 0
+        )
+        model_row = replayed["models"][0]
+        assert (
+            model_row["original_run"] == 11 and "not reverified" in model_row["reuse"]
+        )
+        evidence = model_row["changes"]["signed_reassessment"]
+        assert evidence["status"] == "NO_MATCH_IN_RECORDED_EVIDENCE"
+        assert evidence["comparisons"] == {"artifact_sha256": 1}
+        assert evidence["manifests"] == [second]
+        assert model_row["changes"]["policy_changed"]
+        cli(0, 0, *scan)
+        assert "signed_reassessment" not in report(13)["models"][0]["changes"]
+
+        # An independent policy edit forbids the shortcut despite the same bytes.
+        third = activate(3, second, "2" * 64)
+        with (state / "config.toml").open("a") as f:
+            f.write("\n# policy change\n")
+        cli(0, 0, *scan)
+        assert report(14)["summary"]["hashed_bytes"] == len(raw)
+        assert "signed_reassessment" not in report(14)["models"][0]["changes"]
+
+        fourth = activate(4, third, digest)
         cli(2, 20, *scan)
-        (hit,) = report(11)["models"][0]["findings"]
-        assert hit["signature"]["manifest_sha256"] == manifest
-        assert manifest in (state / "reports/11.html").read_text()
+        assert report(15)["summary"]["hashed_bytes"] == len(raw)
+        row = report(15)["models"][0]
+        assert row["changes"]["signed_reassessment"]["status"] == "HISTORICAL_MATCH"
+        (hit,) = row["findings"]
+        assert hit["signature"]["manifest_sha256"] == fourth
+        assert fourth in (state / "reports/15.html").read_text()
         cli(0, 20, *scan)
-        assert report(12)["summary"]["unchanged"] == 1
-        store.revoke_indicator(*scope, 1, manifest, "fixture", "withdraw control")
+        assert report(16)["summary"]["unchanged"] == 1
+        fifth = activate(5, fourth, "3" * 64)
+        cli(1, 0, *scan)
+        assert report(17)["summary"]["hashed_bytes"] == len(raw)
+        assert (
+            report(17)["models"][0]["changes"]["signed_reassessment"]["status"]
+            == "PRIOR_FINDING_REQUIRES_VERIFICATION"
+        )
+        store.revoke_indicator(*scope, 5, fifth, "fixture", "withdraw control")
         cli(1, 30, *scan)
-        assert report(13)["models"][0]["decision"] == "INCOMPLETE"
-        assert report(13)["summary"]["unchanged"] == 0
-        assert report(11)["models"][0]["decision"] == "BLOCK"
+        assert report(18)["models"][0]["decision"] == "INCOMPLETE"
+        assert report(18)["summary"]["unchanged"] == 0
+        assert report(15)["models"][0]["decision"] == "BLOCK"
         assert model.read_bytes() == raw
         db.close()
         print("Signed wheel PASS, pending gap, BLOCK, reuse and withdrawal verified.")

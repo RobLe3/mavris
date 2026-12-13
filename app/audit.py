@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev9"
+APP = "1.1.0.dev10"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -443,7 +443,7 @@ def signed_store(db, dependencies):
     return registry, registry.PackRegistry(db, APP)
 
 
-def signed_yara(m, a, store, releases, region):
+def signed_yara(m, a, store, releases, region, counts=None):
     selected = [r for r in releases if r["region"] == region]
     if not selected:
         return
@@ -452,6 +452,10 @@ def signed_yara(m, a, store, releases, region):
     if 0 < a["bytes"] <= 512 << 10:
         with host.read_file(a["physical"]) as stream:
             data = stream.read(a["bytes"] + 1)
+        if counts is not None:
+            counts["signed_member_bytes"] = counts.get("signed_member_bytes", 0) + len(
+                data
+            )
         if len(data) != a["bytes"] or sha(data) != a["sha256"]:
             a["invalid"] = True
             raise OSError("changed sidecar")
@@ -1007,6 +1011,61 @@ STABLE_GAPS = frozenset(
 )
 
 
+def scoped_policy(base, receipts):
+    if not any(receipts.values()):
+        return base
+    return sha((base + json.dumps(receipts, sort_keys=True)).encode())
+
+
+def replay_signed(old, selected, runtimes):
+    if __package__:
+        from . import reassess
+    else:
+        import reassess
+    return reassess.incremental(old, selected, runtimes)
+
+
+def recheck_members(old, selected, c, counts):
+    """Refresh restricted text rules only. Never upgrade a prior decision."""
+    # The evidence and findings are decoded from SQLite for this one run.
+    # Work on separate copies so a partial attempt cannot mutate the baseline.
+    model = dict(
+        old,
+        artifacts=[dict(a) for a in old["artifacts"]],
+        findings=[dict(f, observation="reused") for f in old["findings"]],
+    )
+    for a in model["artifacts"]:
+        region = c["_adapter"].region(a["format"])
+        if not region:
+            continue
+        a.pop("signed_yara", None)
+        if not any(r["region"] == region for r in selected["yara"]):
+            continue
+        try:
+            if identity(a) != a["identity"]:
+                raise OSError()
+            signed_yara(model, a, c["_store"], selected["yara"], region, counts)
+        except Exception as exc:
+            gap(model, a, "signed YARA: recheck failed: " + type(exc).__name__)
+    for a in model["artifacts"]:
+        try:
+            if identity(a) == a["identity"]:
+                continue
+        except OSError:
+            pass
+        a["invalid"] = True
+        gap(model, a, "changed or inaccessible; result invalid")
+    new = model["findings"][len(old["findings"]) :]
+    for f in new:
+        f["observation"] = "new"
+        f["history"] = "not investigated"
+        f["impact"] = incidents.impact(f, c.get("runtime_permissions", {}))
+    model["finding_delta"] = dict(
+        new=len(new), not_reobserved=None, comparison="signed members only"
+    )
+    return decide(model)
+
+
 def can_reuse(old, files, c, args):
     if args.investigate or not old:
         return False
@@ -1265,17 +1324,11 @@ def run(base, args, c, versions, rules, db):
         if store:
             selected = adapter.applicable(snapshot, {a["format"] for a in files})
             c["_signed"] = selected
-            if any(selected.values()):
-                policy = sha(
-                    (
-                        base_policy
-                        + json.dumps(adapter.receipts(selected), sort_keys=True)
-                    ).encode()
-                )
+            policy = scoped_policy(base_policy, adapter.receipts(selected))
         unchanged_metadata = bool(old and meta(files) == meta(old["artifacts"]))
         same = unchanged_metadata and row[0] == policy
         prior = None
-        if quick or (args.new and same):
+        if quick or (args.new and unchanged_metadata):
             qrow = db.execute(
                 "SELECT result FROM audits WHERE model=? AND run>? AND run IN (SELECT id FROM runs WHERE mode='quick') ORDER BY run DESC LIMIT 1",
                 (key, row[2] if row else 0),
@@ -1289,6 +1342,50 @@ def run(base, args, c, versions, rules, db):
             (key, row[2] if row else 0),
         ).fetchone():
             prior = {**(prior or {}), "pending_probe": True}
+        replay = None
+        members_only = False
+        eligible = (
+            args.new
+            and scanning
+            and not focused
+            and unchanged_metadata
+            and provider["state"] == "ready"
+            and dependencies["state"] == "matched"
+            and not (prior or {}).get("pending_probe")
+            and can_reuse(old, files, c, args)
+        )
+        reuse = eligible and same
+        if (
+            eligible
+            and not same
+            and store
+            and scoped_policy(base_policy, old.get("signed_packs", {})) == row[0]
+        ):
+            original = old.get("original_run", row[2])
+            if db.execute(
+                "SELECT 1 FROM runs WHERE id=? AND status='finished' AND mode IN ('full','incremental')",
+                (original,),
+            ).fetchone():
+                replay = replay_signed(old, selected, c.get("runtime_versions", {}))
+                replay["evidence_run"] = original
+                no_match = replay["status"] == "NO_MATCH_IN_RECORDED_EVIDENCE"
+                reuse = no_match and can_reuse(old, files, c, args)
+                members_only = (
+                    replay["status"] == "MEMBER_CHECK_REQUIRED"
+                    and old.get("signed_packs", {}).get("releases", [])
+                    == adapter.receipts(selected)["releases"]
+                    and bool(selected.get("yara"))
+                    and not any(f["id"] == "MAVRIS-IOC-201" for f in old["findings"])
+                )
+                say(
+                    "  signed evidence:",
+                    replay["status"],
+                    "retain prior decision"
+                    if reuse
+                    else "verify sidecars"
+                    if members_only
+                    else "verify package",
+                )
         if focused:
             m = assess(key, files, args, c, rules, cache, counts)
             counts["inspected"] += 1
@@ -1345,22 +1442,31 @@ def run(base, args, c, versions, rules, db):
                 findings=[],
                 incomplete=False,
             )
-        elif (
-            args.new
-            and provider["state"] == "ready"
-            and dependencies["state"] == "matched"
-            and same
-            and not (prior or {}).get("pending_probe")
-            and can_reuse(old, files, c, args)
-        ):
+        elif members_only:
+            m = recheck_members(old, selected, c, counts)
+            m["reuse"] = "signed sidecars reassessed; other evidence metadata only"
+            m["changes"] = dict(
+                previous=row[2],
+                policy_changed=True,
+                metadata_changed=False,
+                content="signed sidecars only",
+            )
+            m.setdefault("original_run", row[2])
+            counts["inspected"] += 1
+        elif reuse:
             m = old
             m["reuse"] = "metadata only; not reverified"
             m["changes"] = dict(
                 previous=row[2],
-                policy_changed=False,
+                policy_changed=not same,
                 metadata_changed=False,
                 content="not reverified",
             )
+            if replay:
+                m["reuse"] = (
+                    "metadata plus signed historical comparison; not reverified"
+                )
+                counts["signed_replays"] = counts.get("signed_replays", 0) + 1
             if m["incomplete"]:
                 counts["cached_incomplete"] = counts.get("cached_incomplete", 0) + 1
             m.setdefault("original_run", row[2])
@@ -1380,6 +1486,8 @@ def run(base, args, c, versions, rules, db):
                     previous_decision=old["decision"],
                 )
             )
+        if replay:
+            m["changes"]["signed_reassessment"] = replay
         if store:
             # Never commit a result if review, withdrawal or expiry changed in flight.
             current = store.clock()
@@ -1393,6 +1501,10 @@ def run(base, args, c, versions, rules, db):
             m["signed_scope"] = (
                 "complete-file hash leads only"
                 if quick
+                else "signed sidecars only"
+                if members_only
+                else "historical predicates only"
+                if replay and reuse
                 else "metadata reuse only"
                 if m is old
                 else "targeted sidecars only"
@@ -1413,7 +1525,11 @@ def run(base, args, c, versions, rules, db):
                 len(delta["fingerprint_lost"]),
             )
         if scanning and not focused:
-            counts["new_findings"] += label_findings(m, old, m is old)
+            counts["new_findings"] += (
+                m["finding_delta"]["new"]
+                if members_only
+                else label_findings(m, old, m is old)
+            )
         for x in m["findings"]:
             tag = "[" + x["observation"] + "]" if scanning and not focused else " "
             say(
