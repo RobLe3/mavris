@@ -464,3 +464,60 @@ Together with the other three suites this is 31 distinct pack tests.
 The restricted YARA cases include a missing suffix, a binary member,
 invalid UTF-8, unavailable isolation, failed controls and a timed-out
 worker. These are bounded contract tests, not detection-rate estimates.
+
+## Selective refresh in dev10
+
+Source 84e6bb5 supersedes dev9's package-wide fallback for two cases.
+It changes --new, not --full. Activating a pack does not start an audit.
+All results below used disposable registries. No key or rule was approved
+for use on the workstation.
+
+1. Check the existing cache conditions first. Require unchanged package
+   metadata, a compatible stored policy, matching dependencies, ready
+   isolation, no pending probe and a completed original assessment.
+   Reconstruct the prior policy with its recorded pack receipts and
+   today's base policy. A mismatch rules out selective refresh.
+2. For a JSON change, compare effective predicates from changed releases
+   against retained evidence. An earlier finding under a superseded
+   manifest requires a fresh check. So do insufficient evidence, a match,
+   a gap and an empty comparison. Only a complete non-match can reuse an
+   earlier decision. This can retain a historical PASS, never create one.
+   See changes.signed_reassessment for the evidence run, comparison counts
+   by property and changed manifest digests, or the first escalation.
+   Later metadata-only reuse does not count as another replay.
+3. For an isolated restricted YARA change, require unchanged JSON
+   receipts and no old signed YARA hit. Reread relevant sidecars only,
+   compare their SHA-256 to the recorded values, and apply the active
+   member rules. Carry over earlier findings as reused, mark new results
+   separately and reconcile the joint decision. Incomplete checks stay
+   visible even with an earlier BLOCK. A changed package, combined update,
+   previously matched member or other disqualifier can require full
+   inspection. A broad pack with missing evidence across many packages
+   can still be expensive.
+4. Check summary.signed_replays for successful historical comparisons
+   and signed_member_bytes for bounded sidecar rereads on the selective
+   path. hashed_bytes is the ordinary fingerprint counter, not total
+   process I/O. Use --full for current byte verification.
+
+### Controls and limits
+
+Both local ARM64 hosts ran 32 distinct pack cases from source and again
+from the wheel. tests/test_reassess.py denied Python file opens during
+the seven-property non-match control. It also checked missing evidence,
+a historical match, unavailable coverage and a changed YARA requirement.
+
+In tests/wheel_cli.py --signed, the 68-byte GGUF control reported zero
+fingerprint bytes after a broad non-matching SHA-256 update. Changing
+the base configuration, introducing a match or replacing a matched rule
+each caused a fresh 68-byte fingerprint read. The match blocked only
+after current verification. Withdrawal left a gap, not approval.
+
+In tests/rules_cli.py --coexist a new configuration rule found the
+inert marker after 33 sidecar bytes and zero ordinary fingerprint bytes.
+The pre-existing BLOCK was retained. These byte counters demonstrate
+work avoided on these fixtures, not a measured workstation speedup.
+At 608df5c, tests/evidence_check.py reconciled the two subsequent full
+reports against SQLite and HTML on both hosts. tests/test_evidence.py
+passed 22 checks including refusal of a hidden pack gap, absent member
+receipt and wrong member extent. This checks internal consistency,
+not publisher authenticity or the truth of an upstream claim.

@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#signed-assessment-build--f298f9c)
+The two [reviewed ARM64 archives](licensing.md#selective-refresh-build--84e6bb5)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev9-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev9-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev10-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev10-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -108,7 +108,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev9-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev10-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -189,7 +189,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev9-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev10-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -506,3 +506,11 @@ dev8 to dev9 at f298f9c, including failed activation, repair, retained
 history and uninstall. This tested ordinary state, not migration of
 experimental publisher approvals. The installed rc15 auditor was not
 upgraded. See [dev9 archive results](licensing.md#signed-assessment-build--f298f9c).
+
+### dev10 rehearsal
+
+The macOS ARM64 disposable dev9 to dev10 upgrade at 84e6bb5 passed
+the failed-activation and active-lock controls, staged upgrade, integrity
+negatives, repair, retained history and default uninstall checks. No change
+to the installed rc15 auditor or live registry. See the [dev10 archive
+results](licensing.md#selective-refresh-build--84e6bb5).

@@ -1,16 +1,18 @@
-# MAVRIS 1.1.0.dev9 · private engineering build
+# MAVRIS 1.1.0.dev10 · private engineering build
 
 **Unsigned. Not a stable release. Do not redistribute.** Application
-source: [f298f9c](https://github.com/RobLe3/mavris/commit/f298f9c).
+source: [84e6bb5](https://github.com/RobLe3/mavris/commit/84e6bb5).
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
 
 The [offline review tools](signatures/README.md#installed-review-controls)
 now ship inside the wheel. The verifier accepts a caller-supplied public
 key and checks one signed JSON pack. It does not activate signatures.
-In dev9, audits also consult previously approved signed content when
+In dev10, audits also consult previously approved signed content when
 present in a test registry. [Scope and limitations](signatures/README.md#signed-assessment-controls)
-include package-level cache invalidation and restricted sidecar YARA.
+include restricted sidecar YARA. With [selective refresh](signatures/README.md#selective-refresh-in-dev10),
+--new can compare changed signed predicates to historical evidence without
+rereading weights. A historical non-match is not a new verification.
 No publisher keys or candidate intelligence ship with this build.
 
 Retained from dev7: macOS ARM64 discovery now checks kernel mount flags instead of relying
@@ -33,11 +35,11 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Offline setup passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#signed-assessment-build--f298f9c).
+and [archive checksums](docs/licensing.md#selective-refresh-build--84e6bb5).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 
-No scanner versions or production indicators changed from dev8. The candidate intelligence register is **not active**. The private
+No scanner versions or production indicators changed from dev9. The candidate intelligence register is **not active**. The private
 [license review](docs/licensing.md) still has open rights and native
 dependency questions. No package publication or automatic upgrade.
 See [changes](CHANGELOG.md) and [security reporting](SECURITY.md).

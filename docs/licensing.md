@@ -634,3 +634,19 @@ or third-party rule. Redistribution is still blocked.
     macOS ARM64 archive   b560982c9bd59061fecbfafe05848283eb255f3c4e738caa31d5e6a388a61020
     Linux ARM64 archive   7f9a67b8829d22dd835114ddb1914188f91809db6e8b81803c99ca24b84f971f
     SHA256SUMS            e0410eb46dc6878f81bcdf3b377bfb38566b22979d44bbaf569e5d56b1f03c72
+
+## Selective refresh build · 84e6bb5
+
+Private, unsigned dev10 artifacts. Not cleared for redistribution.
+All 199 manifest entries verified and six CycloneDX XML files validated.
+Both ARM64 offline rehearsals verified 214 archive entries each, refused
+missing, modified and external wheels and passed doctor, CLI scope and
+inert audit controls. The Linux observer saw both controls and no covered
+network attempts. Mac process-tree observation remains incomplete. No
+dependency pin, upstream license or redistribution approval changed.
+
+    source    609e637ba4322a9b8eac430fe03b433d8f74870c47f76798b6ce5739d079d863
+    wheel     e5d81950ff0458c95c746cf8e7e5694db9c7ca97829c908145bdf88b6fc5517a
+    macOS ARM64 archive   b0505d334bb39caac7e1b821f8233e241d387d447945cde6bc85f86ec146e93f
+    Linux ARM64 archive   7b140b30bce029404276d37d027c66b18de975cd2b6f1984beeb6493aaed2067
+    SHA256SUMS            08aed6d381bf1084cbd5b99ebb966b9ef4df8d1a367cb1fe00be64b703dc2ca9

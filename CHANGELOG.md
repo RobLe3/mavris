@@ -4,6 +4,15 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev10 · experimental
+
+--new can retain previous evidence when a changed signed JSON pack does
+not match and all relevant fields are available. An isolated YARA update
+can refresh only the applicable sidecars. Reports distinguish historical
+comparisons from newly checked bytes. The offline full-report checker now
+also reconciles signed scopes, member extents and gaps. No trust defaults,
+dependencies or deployment changed.
+
 ## 1.1.0.dev9 · experimental
 
 Audits now check active, reviewed signed content in disposable registries.

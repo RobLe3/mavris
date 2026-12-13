@@ -504,3 +504,15 @@ See [signed assessment controls](../signatures/README.md#signed-assessment-contr
 and [archive checksums](licensing.md#signed-assessment-build--f298f9c).
 Neither environment establishes native Intel, Windows or other Linux
 distribution support. No change to the installed macOS rc15 baseline.
+
+### dev10 selective refresh
+
+84e6bb5 passed 149 shared cases on macOS ARM64 (CPython 3.12.8,
+103.475 s) and the network-disabled Debian 13 ARM64 container (CPython
+3.12.13, 154.539 s). Eight normalized synthetic CLI outcomes matched.
+Both targets also passed the 32 pack tests from source and wheel,
+the installed signed-update scenario, and the 22 evidence checks and
+full-report reconciliation at 608df5c. See [byte counters and escalation
+cases](../signatures/README.md#selective-refresh-in-dev10) and the
+[offline record](licensing.md#selective-refresh-build--84e6bb5). Suite
+times are not scanner benchmarks. No new platform is qualified.
