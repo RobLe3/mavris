@@ -248,3 +248,67 @@ At 529dc07 both ARM64 test environments passed 5/5 tests in
 matches in the first four synthetic runs while both model paths were
 unavailable. It excluded both cached repeats. The unit tests also denied
 Python file opens during comparisons. No production pack was activated.
+
+## Restricted YARA review
+
+Experimental schema 2 is **review only**. It cannot be installed by the
+schema 1 JSON registry, the legacy CLI or the offline verifier command.
+This is not a general YARA loader. No third-party rules or keys ship with
+this experiment. Use the existing locked reviewer environment and run:
+
+    python3.12 -IB tests/test_yara_review.py -v
+
+`yara_review.review_directory` requires a local directory with exactly
+manifest.json, manifest.sig and rule.yar. Use the schema 1 signature,
+identity, dates and predecessor rules with schema set to 2. The only
+contents entry is rule.yar (size and SHA-256). Additional required fields:
+
+* region: source or configuration, matching the caller's classification.
+* author: printable ASCII attribution. modified: boolean.
+* source: HTTPS citation only. revision: lowercase 40- or 64-digit hex ID.
+
+Supply the publisher key, expected scope, clock, history checkpoint and
+reviewed manifest SHA-256 independently. A signed citation or declared
+license does not prove authorship, rights or detection quality. The caller
+must verify the original asset, source revision, modifications, notices and
+rights out of band. The receipt always remains PENDING_REVIEW.
+The lower-level `review` function exercises inert development fixtures;
+its digest check is not publisher verification.
+
+Only one ASCII rule up to 8 KiB in the exact layout in the test is
+accepted. Use 2–16 distinct 8–128 character literal strings, sequential
+$s1 through $sN, ASCII only and the fixed condition "all of them".
+No imports, includes, comments, regexes, external variables or other rules.
+This excludes the more complex Radar and experimental credential rules;
+neither was converted or approved.
+
+The caller supplies independent positive and negative controls and a
+complete UTF-8 member with its independently established byte size.
+No paths from the candidate are opened. The supervisor passes these bytes
+through a bounded temporary input in a private directory. The worker must
+pass the existing isolation controls before compilation. It compiles
+with includes disabled and warnings treated as errors, then checks both
+controls before matching the member. A hit is REVIEW only. FULL_MEMBER
+covers that input only, never the surrounding package or an entire model.
+Partial, binary, empty or over-512-KiB input receives INCOMPLETE. The
+worker uses a two-second match timeout and a supervised wall deadline
+(default 10 seconds); no unrestricted retry. Reject invalid manifests
+and unsupported profiles before launching a worker.
+
+At a42553a the two ARM64 environments above each passed 5/5 YARA tests,
+6/6 envelope tests, 13/13 registry tests and 5/5 reassessment tests, plus
+the legacy coexistence exercise. An inert sleeping worker was terminated
+at the one-second test deadline. This exercised external supervision, not
+a pathological YARA expression. Invalid receipts, disallowed dependencies,
+unavailable isolation, malformed worker output and failed negative controls
+did not produce approval. One synthetic 524,288-byte positive per host,
+YARA 4.5.4, excluding startup, transport and isolation probes:
+
+| Host | Compile ms | Member match ms | Peak worker KiB |
+|---|---:|---:|---:|
+| macOS ARM64 | 0.808 | 0.397 | 26,208 |
+| Debian ARM64 container | 1.445 | 0.433 | 27,132 |
+
+These timings are not throughput estimates. The test did not establish
+real-world accuracy, third-party redistribution rights, persistent YARA
+trust, approval, activation or production coverage.
