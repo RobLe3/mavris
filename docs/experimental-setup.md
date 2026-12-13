@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#scope-build--c1e2b42)
+The two [reviewed ARM64 archives](licensing.md#offline-installer-refresh--b362db0)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -432,3 +432,30 @@ diagnostic. An initial partial Linux test checkout omitted the build lock
 and source list, so two setup tests stopped at the lock check instead of
 their intended assertions. Repeated all nine with the complete requirements
 directory and unchanged code. Use the complete reviewed checkout.
+
+### Offline mode binding · b362db0
+
+The old script selected archive mode by its filename. A renamed script
+could enter the source installer path. That did not demonstrate a download.
+The new archive sets BUNDLE_ONLY at build time. Manifest checks, missing
+wheel handling and the download function enforce it independently of the
+filename. A source installer refuses a directory with the archive TARGET
+marker. Use complete options; abbreviations are rejected. This protects
+against accidental mode changes, not malicious replacement of installer
+code. Always verify the outer archive before starting the installer.
+
+On macOS 27.2.1 ARM64 (CPython 3.12.8) and the network-disabled Debian 13
+ARM64 container (CPython 3.12.13), tests/test_setup.py passed 11/11
+per environment. Mocked HTTPS exercised a successful source download,
+redirect refusal and archive-mode refusal before connection creation.
+Mac release tests passed 11/11. Both [refreshed archives](licensing.md#offline-installer-refresh--b362db0)
+rejected renaming offline_setup.py to setup.py (40), abbreviated uninstall
+(2), altered and absent wheels, and external wheel directories.
+
+After restoring each disposable archive, install, doctor under both names,
+explicit synthetic QUICK, inventory, FULL, incremental reuse, history and
+default uninstall passed. The Linux container also rebuilt and installed
+offline from source. The [Linux observer](#dev4-offline-connection-checks)
+reported no covered calls during the archive test and detected the
+grandchild controls on both sides. Mac outbound attempts were not traced.
+No claim of OS-level network containment follows from build-mode checks.

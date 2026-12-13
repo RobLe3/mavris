@@ -478,3 +478,24 @@ Ordinary object headers do not reveal all statically linked components.
 The COFF comparison covers short import records, not the contents of
 ordinary objects or runtime behavior. Supplier provenance, redistribution
 rights, patch state and target execution still require separate evidence.
+
+### Offline installer refresh · b362db0
+
+This private review22 record supersedes the [initial dev6 archive
+checksums](#scope-build--c1e2b42) for setup. The archive filenames are
+unchanged. Use the exact hashes below, obtained independently of the files.
+The application wheel and sdist remain the c1e2b42 build. Unsigned;
+no redistribution clearance.
+
+| File | SHA-256 |
+|---|---|
+| SHA256SUMS | `e5dd57216a3628bd827a1fd80417055f21f15a168b0bf864ff3761d317aad5f0` |
+| scripts/setup.py (checkout) | `79ec167c75d1708c99da454209ea4441e8c6b1f63414a80c8f31ad4f42c5cbd1` |
+| mavris-1.1.0.dev6-macos-arm64-experimental.tar.gz | `8df68156839ac5a12b7ce1dc30b92e7268c4ee5cce4fc4118c70383acf2b4973` |
+| mavris-1.1.0.dev6-linux-arm64-experimental.tar.gz | `4b0c507039034d370c78f65335186306bcbc2bffbe36e714f317b2c7d86b3338` |
+
+Verified 149/149 outer entries, 214/214 inner entries per target, and
+three CycloneDX XML files. Only the installer, SBOM JSON and inner manifest
+changed within each archive. The archived installer differs from the
+reviewed checkout script only in its build flag. See the [rehearsal
+results](experimental-setup.md#offline-mode-binding--b362db0).
