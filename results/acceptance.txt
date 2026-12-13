@@ -74,6 +74,9 @@ test73_template_hash_and_format (__main__.TestAudit.test73_template_hash_and_for
 test74_trailer_hash_excludes_only_legal_padding (__main__.TestAudit.test74_trailer_hash_excludes_only_legal_padding) ... ok
 test75_supplement_symlink_and_corruption (__main__.TestAudit.test75_supplement_symlink_and_corruption) ... ok
 test76_low_confidence_digest_is_review_only (__main__.TestAudit.test76_low_confidence_digest_is_review_only) ... ok
+test89_quick_alert_invalidates_metadata_cache (__main__.TestAudit.test89_quick_alert_invalidates_metadata_cache) ... ok
+test90_quick_html_reason (__main__.TestAudit.test90_quick_html_reason) ... ok
+test91_transient_probe_failure_with_unchanged_files (__main__.TestAudit.test91_transient_probe_failure_with_unchanged_files) ... ok
 test77_distinct_actions_and_private_ids (__main__.TraceTests.test77_distinct_actions_and_private_ids) ... ok
 test78_denied_and_unsuccessful (__main__.TraceTests.test78_denied_and_unsuccessful) ... ok
 test79_session_and_source_boundaries (__main__.TraceTests.test79_session_and_source_boundaries) ... ok
@@ -88,6 +91,6 @@ test87_unrelated_evidence_excluded (__main__.TraceTests.test87_unrelated_evidenc
 test88_permissions_not_execution (__main__.TraceTests.test88_permissions_not_execution) ... ok
 
 ----------------------------------------------------------------------
-Ran 88 tests in 38.112s
+Ran 91 tests in 40.312s
 
 OK

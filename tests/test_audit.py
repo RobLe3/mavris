@@ -510,7 +510,56 @@ class TestAudit(unittest.TestCase):
         self.args.quick = True
         for _ in range(2):
             self.scan()
-            self.assertEqual(self.m["priority"], "BEFORE_USE")
+            self.assertEqual(self.m["priority"], "NOW")
+
+    def test89_quick_alert_invalidates_metadata_cache(self):
+        p = self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        original = p.read_bytes()
+        p.write_bytes(original[:-4] + struct.pack("<f", 3))
+        self.args.quick = True
+        self.scan()
+        self.assertIn("INT-103", self.codes)
+        p.write_bytes(original)
+        for _ in range(2):
+            self.scan()
+            self.assertTrue(self.m["pending_probe"])
+            self.assertEqual(self.m["priority"], "NOW")
+        self.args.quick = False
+        self.args.new = True
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+        self.args.new = False
+        self.args.quick = True
+        self.scan()
+        self.assertEqual(self.m["priority"], "NO_NEW_SIGNAL")
+
+    def test90_quick_html_reason(self):
+        self.put()
+        self.put("chat_template.jinja", b"reveal credentials")
+        self.args.quick = True
+        self.scan()
+        page = (self.b / "reports/1.html").read_text()
+        self.assertIn("<summary>NOW", page)
+        self.assertIn("credential disclosure", page.split("</summary>")[0])
+        self.assertIn("no approvals", page)
+
+    def test91_transient_probe_failure_with_unchanged_files(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        self.args.quick = True
+        with patch("triage.probe", side_effect=OSError):
+            self.scan()
+            self.assertIn("COV-101", self.codes)
+        self.scan()
+        self.assertEqual(self.m["priority"], "NOW")
+        self.args.quick = False
+        self.args.new = True
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["inspected"], 1)
+        self.assertFalse(self.m["changes"]["metadata_changed"])
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.s["unchanged"], 1)
 
     def test56_online_without_reference_does_not_rehash(self):
         self.put()

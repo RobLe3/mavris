@@ -7,7 +7,7 @@ from discovery import discover, regular, H
 import indicators, incidents
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc5"
+APP = "1.0.0-rc6"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -59,10 +59,18 @@ def reports(base, r):
         + html.escape(json.dumps(r["summary"], indent=2))
         + "</pre>"
     )
-    for m in r["models"]:
+    models = r["models"]
+    if r.get("mode") == "quick":
+        body += "<h2>Triage only · no approvals</h2><p>NOW: inspect first. BEFORE_USE: inspect before use. NO_NEW_SIGNAL: keep previous restrictions. Use <code>model-audit --full --model PATH</code> for a fresh assessment.</p>"
+        order = {"NOW": 0, "BEFORE_USE": 1, "NO_NEW_SIGNAL": 2}
+        models = sorted(models, key=lambda m: order[m["priority"]])
+    for m in models:
+        headline = m.get("priority", m["decision"]) + " · " + m["model"]
+        if "reasons" in m:
+            headline += " — " + "; ".join(m["reasons"])
         body += (
             "<details><summary>"
-            + html.escape(clean(m["decision"] + " · " + m["model"]))
+            + html.escape(clean(headline))
             + "</summary><pre>"
             + html.escape(json.dumps(m, indent=2))
             + "</pre></details>"
@@ -896,18 +904,22 @@ def run(base, args, c, versions, rules, db):
 
         unchanged_metadata = bool(old and meta(files) == meta(old["artifacts"]))
         same = unchanged_metadata and row[0] == policy
+        prior = None
+        if quick or (args.new and same):
+            qrow = db.execute(
+                "SELECT result FROM audits WHERE model=? AND run>? AND run IN (SELECT id FROM runs WHERE mode='quick') ORDER BY run DESC LIMIT 1",
+                (key, row[2] if row else 0),
+            ).fetchone()
+            if qrow:
+                prior = json.loads(qrow[0])
         if quick:
             from triage import screen
 
-            qrow = db.execute(
-                "SELECT result FROM audits WHERE model=? AND run IN (SELECT id FROM runs WHERE mode='quick') ORDER BY run DESC LIMIT 1",
-                (key,),
-            ).fetchone()
             m = screen(
                 key,
                 files,
                 old,
-                json.loads(qrow[0]) if qrow else None,
+                prior,
                 identity,
                 record,
                 counts,
@@ -919,7 +931,23 @@ def run(base, args, c, versions, rules, db):
                 counts["BEFORE_USE"] = counts.get("BEFORE_USE", 0) + 1
                 m["priority"] = "BEFORE_USE"
                 m["changes"] = "metadata or policy differs from last full assessment"
-            say(m["priority"], "previous full:", m["previous_full_decision"])
+            reasons = list(dict.fromkeys(x["explanation"] for x in m["findings"]))
+            if m["previous_full_decision"] == "BLOCK":
+                reasons.append("previous block")
+            if m.get("pending_probe"):
+                reasons.append("unresolved quick alert since last assessment")
+            if not old:
+                reasons.append("no full assessment")
+            elif not same:
+                reasons.append("package metadata or audit policy changed")
+            m["reasons"] = reasons or ["no new signal; keep previous restrictions"]
+            say(
+                m["priority"],
+                "previous full:",
+                m["previous_full_decision"],
+                "·",
+                "; ".join(m["reasons"]),
+            )
         elif args.inventory:
             m = dict(
                 model=key,
@@ -928,7 +956,12 @@ def run(base, args, c, versions, rules, db):
                 findings=[],
                 incomplete=False,
             )
-        elif args.new and same and can_reuse(old, files, c, args):
+        elif (
+            args.new
+            and same
+            and not (prior or {}).get("pending_probe")
+            and can_reuse(old, files, c, args)
+        ):
             m = old
             m["reuse"] = "metadata only; not reverified"
             m["changes"] = dict(

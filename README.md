@@ -1,4 +1,4 @@
-# model-audit · LMSCA 1.0.0-rc5
+# model-audit · LMSCA 1.0.0-rc6
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
@@ -12,6 +12,8 @@ Start with `model-audit --quick` for triage. It searches known application store
 * **NOW**: prioritize full inspection of a changed window, suspicious pattern, source, unsafe format, inaccessible artifact, or previously blocked package. A lead is not a diagnosis.
 * **BEFORE_USE**: new or changed package without a signature alert. Run a full audit before first use or reuse after changes.
 * **NO_NEW_SIGNAL**: no new quick lead. Prior restrictions remain, including unresolved coverage. Never use this as permission to connect tools.
+
+The HTML report puts NOW first and shows the reason next to each package. A changed window, a small-file digest mismatch or a failed read stays urgent across repeat screens and forces a fresh attempt with `--new`, even if the filesystem metadata still matches. Other leads, such as a source file, may recur after review. Read the previous full decision separately.
 
 Use `model-audit --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
 

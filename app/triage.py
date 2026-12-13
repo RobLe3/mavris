@@ -138,6 +138,10 @@ def screen(key, files, old, prior, identity, record, counts, rules, refs):
                 leads.append(("INT-101", "window digest changed", "sample"))
             if a["sampled_bytes"] == a["identity"][2]:
                 digest = a["sample_sha256"]
+                if previous.get("sha256") not in (None, digest):
+                    leads.append(
+                        ("INT-103", "content differs from last full hash", "file")
+                    )
                 if digest in rules["hashes"] or any(
                     x["type"] == "artifact_sha256"
                     and x["value"] == digest
@@ -157,7 +161,12 @@ def screen(key, files, old, prior, identity, record, counts, rules, refs):
                 m, a, "COV-101", "window unreadable or unstable", "file", "INCOMPLETE"
             )
     m["previous_full_decision"] = (old or {}).get("decision")
-    if m["findings"] or m["previous_full_decision"] == "BLOCK":
+    # Persist transient alerts across repeated screens, until an assessment.
+    m["pending_probe"] = bool(
+        (prior or {}).get("pending_probe")
+        or any(f["id"].startswith(("LMSCA-INT-", "LMSCA-COV-")) for f in m["findings"])
+    )
+    if m["findings"] or m["pending_probe"] or m["previous_full_decision"] == "BLOCK":
         priority = "NOW"
     elif changed or not old:
         priority = "BEFORE_USE"

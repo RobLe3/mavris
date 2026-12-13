@@ -1,6 +1,6 @@
 # Verification · 13 December 2026
 
-**Release candidate, not an approval gate.** The current build passed 49 synthetic
+**Release candidate, not an approval gate.** The current build passed 91 synthetic
 tests including all 30 requested scenarios. See acceptance.txt. Registry responses
 were simulated, not queried with workstation identities. No inference was run.
 The macOS sandbox controls allowed reading an inert marker, denied creating a
@@ -110,3 +110,21 @@ only missing independent provenance. The hash matched the previous local record.
 The incremental run reused REVIEW and hashed zero bytes. Quick screening took
 5.93 seconds for 56 groups and 276 artifacts, returning 16 NOW, 39 BEFORE_USE and
 one NO_NEW_SIGNAL. There was no inventory-wide full reassessment in this step.
+
+## rc6 · speed and escalation
+
+91 tests passed. The added controls cover digest changes, report visibility and
+a simulated read failure followed by clean samples of unchanged files. The alert
+persisted until a fresh inspection; only then did incremental reuse resume.
+
+Same 84,106,624-byte GGUF, sequential quick/full/full/quick, elapsed wall time
+including process startup and reports: 0.089 / 1.492 / 1.482 / 0.087 seconds.
+Both quick runs sampled 131,072 bytes. Both full hashes matched the earlier
+local hash. Both full decisions were REVIEW for missing independent provenance.
+This is one local timing example, not a throughput guarantee or equal coverage.
+
+Separate known-store screen: 1.29 seconds wall time, 56 groups, 276 successful
+artifact probes, 27,873,471 bytes sampled. 16 NOW, 39 BEFORE_USE, one
+NO_NEW_SIGNAL. Overlapping reasons included seven previous blocks, six groups
+with unfinished files and one unreadable or unstable window. No quick executable
+prefix or campaign digest hit. No new whole-inventory full scan.
