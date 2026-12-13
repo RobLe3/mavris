@@ -33,6 +33,9 @@ def sf(shape=None, offsets=None, overlap=False):
 
 class TestAudit(unittest.TestCase):
     def setUp(self):
+        logs = patch.object(A, "runtime_logs", return_value=[])
+        logs.start()
+        self.addCleanup(logs.stop)
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.b = Path(tmp.name).resolve()
@@ -317,6 +320,106 @@ class TestAudit(unittest.TestCase):
         self.put(data=sf()[:-4] + struct.pack("<f", float("nan")))
         self.scan()
         self.assertIn("WGT-001", self.codes)
+
+    def test39_no_exist_marker(self):
+        self.put("models--lab--toy/.no_exist/rev/model.safetensors", b"")
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(len(self.ms), 1)
+
+    def test40_nested_shard(self):
+        self.put("sub/part.safetensors")
+        self.put("other.safetensors", sf().replace(b"weight", b"second"))
+        self.put(
+            "model.safetensors.index.json",
+            b'{"weight_map":{"weight":"sub/part.safetensors","second":"other.safetensors"}}',
+        )
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertEqual(len(self.m["artifacts"]), 3)
+
+    def test41_mixed_bits(self):
+        a = dict(
+            path="mixed.safetensors",
+            format="safetensors",
+            metadata={
+                "quantization": {"bits": 4, "group_size": 64},
+                "layer_overrides": {"layer": {"bits": 8}},
+            },
+            tensors={"layer.weight": ["U32", [8, 16]], "layer.scales": ["F16", [8, 1]]},
+        )
+        m = dict(model="toy", findings=[], artifacts=[a])
+        A.package(m)
+        self.assertEqual(m["metadata"]["affine_pairs_checked"], 1)
+        self.assertFalse(any(f["id"].endswith("WGT-005") for f in m["findings"]))
+
+    def test42_metadata_only(self):
+        self.put("vocab.gguf", struct.pack("<4sIQQ", b"GGUF", 3, 0, 0))
+        self.assertEqual(self.scan(), "INCOMPLETE")
+
+    def test43_cross_scope_link(self):
+        p = self.put("outside.dat", gg())
+        q = self.d / "models--lab--toy/snapshots/rev/model.gguf"
+        q.parent.mkdir(parents=True)
+        q.symlink_to(p)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.s["hashed_bytes"], 0)
+
+    def test44_generic_bin(self):
+        import zipfile
+
+        self.put(trust=True)
+        with zipfile.ZipFile(self.d / "object-000.bin", "w") as z:
+            z.writestr("readme.txt", "fixture")
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(len(self.ms), 1)
+
+
+class RegistryTests(unittest.TestCase):
+    def setUp(self):
+        self.ref = dict(repo="lab/toy", revision="a" * 40, filename="tiny.safetensors")
+
+    def test34_lfs_only(self):
+        for key in ["blobId", "xetHash", "lfs"]:
+            obj = {
+                "id": "lab/toy",
+                "sha": "a" * 40,
+                "siblings": [
+                    {"rfilename": "tiny.safetensors", key: {"sha256": "b" * 64}}
+                ],
+            }
+            with patch.object(A, "registry_get", return_value=json.dumps(obj).encode()):
+                self.assertEqual(A.online(self.ref), "b" * 64 if key == "lfs" else None)
+
+    def test35_refuse_arbitrary_endpoint(self):
+        with patch.object(A, "registry_get") as fetch:
+            for bad in ["https://example.invalid/x", "../invalid", "org/sub/name"]:
+                with self.assertRaises(ValueError):
+                    A.online({**self.ref, "repo": bad})
+            with self.assertRaises(ValueError):
+                A.upstream_templates(self.ref)
+            fetch.assert_not_called()
+
+    def test36_immutable_template(self):
+        with patch.object(
+            A, "registry_get", return_value=b'{"chat_template":"hello"}'
+        ) as fetch:
+            r = A.upstream_templates({**self.ref, "filename": "tokenizer_config.json"})
+            self.assertEqual(r, [A.sha(b"hello")])
+            fetch.assert_called_once_with(
+                "/lab/toy/raw/" + "a" * 40 + "/tokenizer_config.json"
+            )
+
+    def test37_no_redirect(self):
+        with patch.object(A.http.client, "HTTPSConnection") as conn:
+            conn.return_value.getresponse.return_value.status = 302
+            with self.assertRaises(ValueError):
+                A.online(self.ref)
+            self.assertEqual(conn.call_count, 1)
+
+    def test38_malformed_response(self):
+        for raw in [b"{}", b"garbage", b'{"checks":{},"issues":[]}']:
+            with self.assertRaises(ValueError):
+                A.parse_result(raw)
 
 
 if __name__ == "__main__":

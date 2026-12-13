@@ -100,3 +100,22 @@ On macOS arm64 with Python 3.12 and sandbox-exec, from a trusted checkout:
 The deploy script installs this checkout's code and launcher; use only for a fresh
 installation or intentional replacement. It preserves an existing config and registry.
 The synthetic suite uses temporary directories and inert bytes, never downloaded models.
+
+### Optional upstream template comparison
+
+Within an artifact reference add the following inline table on one line:
+
+    upstream = { repo="public-publisher/base", revision="<40 lowercase hex commit>", filename="tokenizer_config.json" }
+
+With --online the auditor requests the named public config from the pinned
+revision (also supports chat_template.jinja and chat_template.json), without
+redirects, using a 2 MiB response limit. Radar extracts the templates. Compare
+exact text digest sets, not just model names. Different text is a review item;
+a matching set does not establish template selection or equivalence of weights.
+
+With --investigate, recent top-level .log files in selected LM Studio, Ollama
+and OpenCode log directories are checked for matching artifact paths or hashes
+near load language. These references can be leads only. Structured execution
+confirmation requires explicitly configured trusted exports. Native shell,
+Git, endpoint security and unified logs need a relevant scoped export; the
+auditor does not collect them wholesale.

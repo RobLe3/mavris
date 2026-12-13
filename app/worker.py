@@ -136,7 +136,18 @@ def inspect_data(v, key="$", depth=0):
                     for a in ("bits", "group_size", "mode")
                     if a in x and isinstance(x[a], (int, str))
                 }
-                out["metadata"]["quantization"] = q
+                if k == "quantization" or "quantization" not in out["metadata"]:
+                    out["metadata"]["quantization"] = q
+                    out["metadata"]["layer_overrides"] = {
+                        name: {
+                            a: v[a]
+                            for a in ("bits", "group_size", "mode")
+                            if a in v and isinstance(v[a], (int, str))
+                        }
+                        for name, v in x.items()
+                        if isinstance(v, dict)
+                        and ("bits" in v or "group_size" in v or "mode" in v)
+                    }
                 if any(
                     type(q[a]) != int or q[a] <= 0
                     for a in ("bits", "group_size")
@@ -257,7 +268,17 @@ def structure(f, fmt, size, cap):
         if align > 1048576:
             raise Limit("alignment budget")
         start = r.data_section_offset
-        require(start <= size and start % align == 0, "bad data start")
+        if not nt:
+            require(r.tensor_dir_end_offset <= size, "metadata exceeds file length")
+            gap("metadata-only GGUF; no weight tensors")
+            start = r.tensor_dir_end_offset
+        else:
+            require(
+                r.tensor_dir_end_offset <= start <= size
+                and start % align == 0
+                and start - r.tensor_dir_end_offset < align,
+                "bad data start",
+            )
         f.seek(r.tensor_dir_end_offset)
         if any(f.read(start - r.tensor_dir_end_offset)):
             issue("PAY-002", "nonzero directory padding", r.tensor_dir_end_offset)
@@ -377,7 +398,12 @@ def scanners(fmt):
     mod = importlib.import_module("modelaudit.scanners." + fmt + "_scanner")
     r = getattr(mod, cls + "Scanner")().scan(str(path))
     if not r.success:
-        gap("ModelAudit scanner failure")
+        failed = [
+            str(getattr(check, "name", "unnamed"))[:80]
+            for check in r.checks
+            if getattr(check, "passed", None) is False
+        ]
+        gap("ModelAudit inconclusive: " + ", ".join(failed[:3]))
     for x in r.issues:
         sev = str(x.severity.value).lower()
         if sev not in ("info", "debug", "informational"):
@@ -531,8 +557,9 @@ def run(f, fmt, cap):
                     and w
                     and all(
                         isinstance(v, str)
-                        and Path(v).name == v
-                        and v not in (".", "..")
+                        and len(v) < 1024
+                        and not any(part in ("", ".", "..") for part in v.split("/"))
+                        and not any(c in v for c in ("\x00", ":", "\\"))
                         for v in w.values()
                     ),
                     "invalid shard index",

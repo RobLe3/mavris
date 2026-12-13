@@ -61,6 +61,15 @@ def identify(p, name, explicit=False):
         if h.startswith(b"\x80") and h[1:2] in (b"\x02", b"\x03", b"\x04", b"\x05"):
             return "pickle"
         if h.startswith(b"PK\x03\x04") and ext:
+            if ext == "bin":
+                size = int.from_bytes(h[26:28], "little")
+                entry = small(p, 30 + min(4096, size))[30:]
+                if (
+                    not entry.endswith((b"/data.pkl", b"/constants.pkl"))
+                    and entry != b"data.pkl"
+                    and not re.search("pytorch|adapter|model|weight", name.name, re.I)
+                ):
+                    return "unknown" if explicit else None
             return "numpy" if ext == "npz" else "pytorch_zip"
     if ext in ("gguf", "safetensors", "onnx"):
         return ext
@@ -453,6 +462,7 @@ def discover(args, config, base):
                         st = p.lstat()
                         skip = (
                             n in SKIP
+                            or (n == ".no_exist" and d.name.startswith("models--"))
                             or p
                             in (
                                 H / ".lmstudio/.internal/prompt-cache",
@@ -473,11 +483,58 @@ def discover(args, config, base):
                 directory(d, names)
         except Exception as e:
             errors.append(str(root) + " " + type(e).__name__)
+    # Associate only already discovered descendants. An index cannot request arbitrary reads.
+    for key, items in list(groups.items()):
+        if not any(a["format"] == "index" for a in items.values()):
+            continue
+        for a in list(items.values()):
+            if a["format"] != "index":
+                continue
+            try:
+                raw = small(Path(a["physical"]), 2 << 20)
+                refs = json.loads(raw)["weight_map"]
+                if not isinstance(refs, dict):
+                    continue
+                for rel in set(refs.values()):
+                    if (
+                        not isinstance(rel, str)
+                        or "/" not in rel
+                        or any(part in ("", ".", "..") for part in rel.split("/"))
+                    ):
+                        continue
+                    sub = Path(a["path"]).parent / rel
+                    batch = groups.get(str(sub.parent), {})
+                    if str(sub) in batch:
+                        items[str(sub)] = batch[str(sub)].copy()
+            except Exception:
+                continue
+    aliases = {}
+    if inventory:
+        try:
+            index = json.loads(
+                small(H / ".lmstudio/.internal/model-index-cache.json", 8 << 20)
+            )
+            for entry in index["models"]:
+                concrete = entry.get("concreteModelDirAbsolutePath")
+                virtual = entry.get("containingDirAbsolutePath")
+                if (
+                    virtual
+                    and concrete in groups
+                    and entry.get("sourceDirectoryType") == "hub"
+                ):
+                    aliases[virtual] = concrete
+        except (OSError, ValueError, TypeError, KeyError):
+            notes.append("LM Studio virtual index not available")
     for row in inventory:
         rel = row.get("path", "")
         if not rel or Path(rel).is_absolute() or ".." in Path(rel).parts:
             continue
-        row["matched"] = any(k.endswith("/" + rel) for k in groups)
+        row["local_packages"] = [k for k in groups if k.endswith("/" + rel)]
+        for virtual, concrete in aliases.items():
+            if virtual.endswith("/" + rel):
+                row["local_packages"].append(concrete)
+                row["virtual"] = virtual
+        row["matched"] = bool(row["local_packages"])
         if not row["matched"]:
             errors.append("LM Studio entry not resolved: " + rel)
     used = {x["physical"] for g in groups.values() for x in g.values()}
@@ -496,7 +553,7 @@ def discover(args, config, base):
             except OSError:
                 errors.append(str(p))
     return {k: list(v.values()) for k, v in groups.items()}, dict(
-        roots=list(map(str, roots)),
+        roots=list(dict.fromkeys(map(str, roots))),
         directories=scanned,
         excluded=notes,
         errors=errors,

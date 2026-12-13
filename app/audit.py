@@ -216,28 +216,84 @@ def worker(a, c):
                 p.kill()
 
 
-def online(ref):
-    repo, rev, name = (ref.get(x, "") for x in ("repo", "revision", "filename"))
-    if (
-        not re.fullmatch(r"[\w-][\w.-]*/[\w-][\w.-]*", repo, re.ASCII)
-        or not re.fullmatch("[a-f0-9]{40}", rev)
-        or not name
+def public_revision(ref):
+    repo, rev = (ref.get(x, "") for x in ("repo", "revision"))
+    if not (
+        re.fullmatch(r"[\w-][\w.-]*/[\w-][\w.-]*", repo, re.ASCII)
+        and re.fullmatch("[a-f0-9]{40}", rev)
     ):
-        return None
+        raise ValueError("public repository and immutable commit required")
+    return repo, rev
+
+
+def registry_get(route):
     conn = http.client.HTTPSConnection("huggingface.co", timeout=10)
     try:
-        conn.request("GET", f"/api/models/{repo}/revision/{rev}?blobs=true")
+        conn.request("GET", route)
         r = conn.getresponse()
         if r.status != 200:
-            return None
-        data = json.loads(r.read(2 << 20))
-        if data["sha"] != rev or data["id"] != repo:
-            return None
-        for x in data["siblings"]:
-            if x["rfilename"] == name:
-                return x.get("lfs", {}).get("sha256")
+            raise ValueError("registry unavailable")
+        data = r.read((2 << 20) + 1)
+        if len(data) > 2 << 20:
+            raise ValueError("registry response size")
+        return data
     finally:
         conn.close()
+
+
+def online(ref):
+    repo, rev = public_revision(ref)
+    name = ref.get("filename")
+    if not name:
+        return None
+    data = json.loads(registry_get(f"/api/models/{repo}/revision/{rev}?blobs=true"))
+    if data["sha"] != rev or data["id"] != repo:
+        return None
+    for x in data["siblings"]:
+        if x["rfilename"] == name:
+            digest = x.get("lfs", {}).get("sha256")
+            return (
+                digest
+                if isinstance(digest, str) and re.fullmatch("[a-f0-9]{64}", digest)
+                else None
+            )
+
+
+def upstream_templates(ref):
+    from gguf_radar.compare_template import templates_from_config_text
+
+    repo, rev = public_revision(ref)
+    name = ref["filename"]
+    if name not in (
+        "chat_template.jinja",
+        "chat_template.json",
+        "tokenizer_config.json",
+    ):
+        raise ValueError("unapproved upstream file")
+    raw = registry_get(f"/{repo}/raw/{rev}/{name}")
+    templates = templates_from_config_text(name, raw.decode("utf8"))
+    if not templates:
+        raise ValueError("no upstream templates")
+    return sorted(sha(x.encode()) for x in templates.values())
+
+
+def runtime_logs():
+    # Only ordinary top-level inference log files. Never read conversation stores.
+    roots = [
+        H / ".ollama/logs",
+        H / ".lmstudio/server-logs",
+        H / "Library/Logs/LM Studio",
+        H / ".local/share/opencode/log",
+    ]
+    for root in roots:
+        try:
+            if root.resolve() != root:
+                continue
+            for path in sorted(root.glob("*.log"), reverse=True)[:5]:
+                if not path.is_symlink():
+                    yield str(path)
+        except OSError:
+            continue
 
 
 def investigate(a, files, codes):
@@ -248,11 +304,19 @@ def investigate(a, files, codes):
     executed = set()
     read = 0
     missed = []
-    for name in files:
+    seen_logs = set()
+    for name in [*files, *runtime_logs()]:
+        if name in seen_logs:
+            continue
+        seen_logs.add(name)
         p = Path(name).expanduser()
         try:
+            if p.resolve() != p:
+                raise ValueError()
             regular(p)
-            with p.open("rb") as f:
+            with os.fdopen(
+                os.open(p, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb"
+            ) as f:
                 f.seek(max(0, p.stat().st_size - (8 << 20)))
                 if f.tell():
                     f.readline(65536)
@@ -263,7 +327,29 @@ def investigate(a, files, codes):
                     if len(line) > 65536:
                         raise ValueError()
                     read += 1
-                    if a["sha256"].encode() not in line:
+                    digest_hit = a["sha256"].encode() in line
+                    path_hit = os.fsencode(a["path"]) in line
+                    if not (digest_hit or path_hit):
+                        continue
+                    if (
+                        re.search(
+                            rb"\b(load(?:ed|ing)?|model_load|runner started)\b",
+                            line,
+                            re.I,
+                        )
+                        and len(evidence) < 100
+                    ):
+                        evidence.append(
+                            dict(
+                                source=str(p),
+                                offset=off,
+                                event="possible load reference",
+                                match="digest"
+                                if digest_hit
+                                else "path only; revision unknown",
+                            )
+                        )
+                    if name not in files or not digest_hit:
                         continue
                     try:
                         e = json.loads(line)
@@ -288,8 +374,10 @@ def investigate(a, files, codes):
                         k = (sid, action, call)
                         if event == "request":
                             requests.add(k)
-                        else:
+                        elif k in requests and sid in loads:
                             executed.add(k)
+                        else:
+                            event = "unlinked execution record"
                     else:
                         continue
                     evidence.append(
@@ -299,7 +387,7 @@ def investigate(a, files, codes):
                             time=clean(e.get("time"))[:40],
                             session=sha(sid.encode())[:16],
                             event=event,
-                            finding=action,
+                            finding=action if action in codes else None,
                         )
                     )
         except Exception:
@@ -319,6 +407,7 @@ def investigate(a, files, codes):
         execution_linked=bool(linked),
         evidence=evidence[:100],
         unreadable=missed,
+        checked_logs=len(seen_logs) - len(missed),
         scope="Last 8 MiB per configured trace. Confirmation concerns linked event only; authorization, intent and causality unknown.",
     )
 
@@ -373,6 +462,26 @@ def provenance(m, a, c, args, rules):
     ref = c.get("references", {}).get(a["path"], {})
     expected = ref.get("sha256")
     source = ref.get("source")
+    if args.online and "upstream" in ref:
+        try:
+            expected_templates = upstream_templates(ref["upstream"])
+            matched = expected_templates == sorted(a["templates"].values())
+            a["upstream_templates"] = dict(
+                reference={
+                    k: ref["upstream"][k] for k in ("repo", "revision", "filename")
+                },
+                digests=expected_templates,
+                exact_text_match=matched,
+            )
+            if not matched:
+                record(
+                    m,
+                    a,
+                    "TPL-003",
+                    "upstream template content differs; runtime-specific changes possible",
+                )
+        except Exception:
+            gap(m, a, "immutable upstream template comparison unavailable")
     if args.online and ref.get("repo"):
         try:
             got = online(ref)
@@ -388,6 +497,14 @@ def provenance(m, a, c, args, rules):
             gap(m, a, "registry request failed")
     if expected and not (source and re.fullmatch("[0-9a-f]{64}", expected)):
         expected = None
+    hf = re.search(r"/models--([^/]+)--([^/]+)/snapshots/([a-f0-9]{40})/", a["path"])
+    if hf:
+        a["cache_claim"] = {
+            "publisher": hf[1],
+            "repository": hf[1] + "/" + hf[2],
+            "revision": hf[3],
+            "trusted": False,
+        }
     a["provenance"] = dict(
         expected=expected,
         actual=actual,
@@ -417,14 +534,26 @@ def provenance(m, a, c, args, rules):
 
 def package(m):
     files = m["artifacts"]
-    names = {Path(a["path"]).name for a in files}
+    parent = next(
+        (Path(a["path"]).parent for a in files if a["format"] == "index"), None
+    )
+
+    def relative(a):
+        p = Path(a["path"])
+        return (
+            str(p.relative_to(parent))
+            if parent and p.is_relative_to(parent)
+            else p.name
+        )
+
+    names = {relative(a) for a in files}
     seen = {}
     templates = []
     layout = {}
     validated = set()
     metadata = {}
     for a in files:
-        name = Path(a["path"]).name
+        name = relative(a)
         metadata.update(a.get("metadata", {}))
         templates.extend(a.get("templates", {}))
         match = re.search(r"-(\d{5})-of-(\d{5})", name)
@@ -457,6 +586,8 @@ def package(m):
                 record(m, a, "STR-006", "unindexed tensors")
         a["tensor_count"] = len(a.pop("tensors", {}))
         a.pop("index", None)
+    if any(a["path"].endswith((".incomplete", ".download", ".partial")) for a in files):
+        gap(m, files[0], "unfinished download marker; not an installed release")
     if len(templates) > 1:
         gap(m, files[0], "template override precedence unresolved")
     if "split.count" in metadata:
@@ -481,6 +612,15 @@ def package(m):
                 if not key.endswith(".scales"):
                     continue
                 prefix = key[:-7]
+                local = {**q, **metadata.get("layer_overrides", {}).get(prefix, {})}
+                bits, group = local.get("bits"), local.get("group_size")
+                if (
+                    bits not in (2, 3, 4, 5, 6, 8)
+                    or type(group) != int
+                    or group <= 0
+                    or local.get("mode", "affine") != "affine"
+                ):
+                    continue
                 dtype, packed = layout.get(prefix + ".weight", (None, None))
                 if dtype != "U32" or not shape or not packed:
                     continue
@@ -505,6 +645,9 @@ def package(m):
                     )
         metadata["affine_pairs_checked"] = checked
         gap(m, files[0], "architecture-specific packed layout not verified")
+    metadata.pop("layer_overrides", None)
+    for artifact in files:
+        artifact.get("metadata", {}).pop("layer_overrides", None)
     m["metadata"] = metadata
 
 
@@ -543,6 +686,7 @@ def assess(key, files, args, c, rules, cache, counts):
             else:
                 result = cache[token]
             a.update(result)
+            a["metadata"] = dict(a["metadata"])
             for x in a.pop("issues"):
                 record(m, a, *x)
             provenance(m, a, c, args, rules)
@@ -555,6 +699,9 @@ def assess(key, files, args, c, rules, cache, counts):
             if codes:
                 if args.investigate:
                     a["incident"] = investigate(a, c["log_files"], codes)
+                    for finding in m["findings"]:
+                        if finding["artifact"] == a["path"]:
+                            finding["history"] = a["incident"]["status"]
                     if a["incident"]["evidence"]:
                         record(
                             m,
@@ -673,6 +820,10 @@ def run(base, args, c, versions, rules, db):
     )
     cache = {}
     states = []
+    for row in scope.get("lms", []):
+        for key in row.get("local_packages", []):
+            for artifact in groups[key]:
+                artifact["lm_studio"] = row["path"]
     if not groups or scope["errors"]:
         states.append(30)
     for n, (key, files) in enumerate(sorted(groups.items()), 1):
