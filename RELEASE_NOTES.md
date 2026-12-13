@@ -1,9 +1,14 @@
-# MAVRIS 1.1.0.dev10 · private engineering build
+# MAVRIS 1.1.0.dev12 · private engineering build
 
 **Unsigned. Not a stable release. Do not redistribute.** Application
-source: [84e6bb5](https://github.com/RobLe3/mavris/commit/84e6bb5).
+source: [8177382](https://github.com/RobLe3/mavris/commit/8177382).
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
+
+Package assessments distinguish configured source files, relative import
+markers and other utilities. No matching link is not proof of isolation.
+The [offline commands](signatures/README.md#offline-management) manage
+reviewed signed packs in a fresh test installation, not legacy state.
 
 The [offline review tools](signatures/README.md#installed-review-controls)
 now ship inside the wheel. The verifier accepts a caller-supplied public
@@ -35,7 +40,7 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Offline setup passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#selective-refresh-build--84e6bb5).
+and [archive checksums](docs/licensing.md#package-assessment-build--8177382).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

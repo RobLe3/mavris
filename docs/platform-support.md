@@ -516,3 +516,18 @@ full-report reconciliation at 608df5c. See [byte counters and escalation
 cases](../signatures/README.md#selective-refresh-in-dev10) and the
 [offline record](licensing.md#selective-refresh-build--84e6bb5). Suite
 times are not scanner benchmarks. No new platform is qualified.
+
+### dev12 assessment explanations · 8177382
+
+Experimental macOS ARM64 27.2.1 (CPython 3.12.8) and local Debian 13
+ARM64 container (CPython 3.12.13). Each passed 151 shared tests, 22
+evidence tests and the 32 signed pack cases from both source and wheel.
+The installed [offline operations](../tests/packs_cli.py) and signed
+assessment controls also passed on both. No hosted runners used.
+
+Tests 150 and 151 distinguish mapped files from literal relative imports
+and unlinked utilities, and check unresolved names without following
+model-supplied paths. This is not a loader simulation: optional mappings
+may be ignored and indirect links may be missed. Source markers are not
+evidence of execution. Identical local digests are not publisher evidence.
+No security decision or platform qualification was promoted by these tests.

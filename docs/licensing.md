@@ -650,3 +650,15 @@ dependency pin, upstream license or redistribution approval changed.
     macOS ARM64 archive   b0505d334bb39caac7e1b821f8233e241d387d447945cde6bc85f86ec146e93f
     Linux ARM64 archive   7b140b30bce029404276d37d027c66b18de975cd2b6f1984beeb6493aaed2067
     SHA256SUMS            08aed6d381bf1084cbd5b99ebb966b9ef4df8d1a367cb1fe00be64b703dc2ca9
+
+## Package assessment build · 8177382
+
+Unsigned private dev12. All 199 manifest entries verified; six CycloneDX
+XML validations passed. Both ARM64 archive checks covered 214 entries
+and 90 wheels each. No redistribution clearance or new third-party grant.
+
+    source    7c48b43290ab7fde527d9716359ffb1c08121ef958c5f1a0f252254164b21955
+    wheel     7f795fdae7a08bbf50c8cfddc1c3e1f9b4eb473db716458d61c27eb9d47c2f14
+    macOS ARM64 archive   654e407d63bf204637422d6cb4e3d12a0ba8f18c4f68dd8aafda4f509f23a198
+    Linux ARM64 archive   03da347ded8368551c4c5364a449ebee5a12e95d29b6fe584103d0779a92dddb
+    SHA256SUMS            25b431872cc30625d965ded4d0b20723cd400c012fd7e8683e0d91ceff7aa6cc

@@ -521,3 +521,45 @@ reports against SQLite and HTML on both hosts. tests/test_evidence.py
 passed 22 checks including refusal of a hidden pack gap, absent member
 receipt and wrong member extent. This checks internal consistency,
 not publisher authenticity or the truth of an upstream claim.
+
+## Offline management
+
+Experimental, from a fresh dev11 or dev12 wheel only. Use a disposable
+account. Do not copy or move legacy state to enable these commands.
+Run `mavris --doctor` first. The command checks installation records,
+dependencies, local state binding, the exclusive audit lock and SQLite
+integrity. Protect the registry like a trust store: a local account with
+write access is not an independent reviewer. No command fetches a key,
+feed or model. Keep history and reassessment output private.
+
+1. Inspect `mavris signatures list`. Verify the publisher and scope through
+   an independent channel. Use `mavris signatures pin PUBLISHER PACK KEY`
+   with **only** the 64 lowercase hex characters of the Ed25519 public key.
+   Compare the returned fingerprint independently.
+2. Use `mavris signatures stage PUBLISHER PACK DIRECTORY` for JSON.
+   For restricted YARA use `mavris signatures stage-yara PUBLISHER PACK
+   DIRECTORY DIGEST CONTROLS`. Supply the independently reviewed manifest
+   SHA-256 and a separate local directory containing only `credit.json`
+   (at most 4096 bytes), `positive.txt` and `negative.txt` (at most
+   8192 bytes each). Use the attribution fields and inert control format in
+   [the operator test](../tests/packs_cli.py). Never trust tests supplied
+   by the pack itself. A valid signature does not establish detection quality.
+3. Inspect `mavris signatures history PUBLISHER PACK VERSION`. Verify scope,
+   rights, false positives and exact manifest digest before each transition.
+   Run `mavris signatures ACTION PUBLISHER PACK VERSION DIGEST` separately
+   with ACTION set to `validate`, then `approve`, then `activate`. These
+   record operator decisions; they do not supply independent approval.
+4. Check `list` again, then `mavris signatures reassess` for recorded
+   evidence only. Reinspect affected artifacts when evidence is insufficient.
+   Use `withdraw` with the same version and digest plus an indicator ID
+   for a single veto, or `revoke` without that ID for the entire release.
+   For key replacement use `mavris signatures rotate PUBLISHER PACK
+   NEW_PUBLIC_KEY OLD_KEY_SHA256`. Rotation invalidates outstanding releases.
+
+After an interruption or exit 40, inspect history and active receipts before
+retrying. Correct rejected content upstream and review a higher version;
+do not delete receipts, lower the version or bypass expiry. Check isolation
+if YARA controls fail. Exit 2 indicates syntax errors; 0 confirms an
+administrative operation, never model safety. The installed offline CLI
+tests passed on macOS and local Debian ARM64 with synthetic keys and
+disposable registries. No production trust was granted.

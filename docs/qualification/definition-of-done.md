@@ -103,6 +103,20 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | P | BLOCKED | No authorization; readiness does not execute publication |
 
+### Successor reporting acceptance
+
+For the existing reporting and user guidance requirements, a package
+assessment must explain what the loader configuration names, what static
+links were found, what was not inspected, what has a trusted reference,
+what is known about execution and what to do before granting tool access.
+Do not infer compromise or trust from a variant label. An unlinked file is
+not cleared by absence of a local import. The three renderings must use
+the same evidence and decision. At 8177382 [tests 150–151](../../tests/test_audit.py)
+cover mapping, one-hop imports, process markers and unresolved references.
+This is bounded static evidence, not a complete runtime dependency graph.
+Release verification must still check these explanations on each claimed
+target. The earlier baseline is unchanged.
+
 ## Private release review
 
 **E06 · 5e0afa8, 13 December 2026.** The non-shallow checkout had one
@@ -198,4 +212,4 @@ successor behavior. Use inert fixtures and disposable registries only.
 | S11 | Exercise all indicator kinds, scoped patterns, partial reads and unsupported cases; mandatory gaps prevent PASS | eaaabfb [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Seven JSON kinds, restricted YARA, failed controls, incomplete member and withdrawal; no advisory-range or SHA-1 claim |
 | S12 | Verify disconnected local import, review, activation and use with no external requests | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Disposable offline library and installed audit path; not a production trust grant |
 | S13 | Re-run applicable INV-001–020 checks including non-execution, local privacy and historical integrity | 608df5c [receipt checks](../../signatures/README.md#controls-and-limits) | IN_PROGRESS | ARM64 regression and full-report checks; publication privacy review remains open |
-| S14 | Document schema, key management, adapters, commands, failure recovery and results; reproduce on supported targets | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | IN_PROGRESS | Experimental ARM64 scope only; operational trust management and broader targets remain open |
+| S14 | Document schema, key management, adapters, commands, failure recovery and results; reproduce on supported targets | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | IN_PROGRESS | [Offline management](../../signatures/README.md#offline-management) at a2a4a87; broader target and source adapter evidence still open |

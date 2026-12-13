@@ -4,6 +4,19 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev12 · experimental
+
+Terminal, JSON and HTML explain which sibling modules configuration maps,
+which have one-hop relative import markers, and which remain unlinked.
+Reports separate process markers, reference matches, package gaps and
+execution evidence. These annotations do not change security decisions.
+
+## 1.1.0.dev11 · experimental
+
+Added offline signed-pack administration for fresh wheel installations.
+[Operator instructions](signatures/README.md#offline-management) cover
+key pinning, staging, review, activation, withdrawal and reassessment.
+
 ## 1.1.0.dev10 · experimental
 
 --new can retain previous evidence when a changed signed JSON pack does
