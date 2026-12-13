@@ -90,6 +90,132 @@ def mac_requirements(data):
     )
 
 
+# External names observed in the pinned Windows CPython 3.12 profile.
+# These are obligations for native qualification, not evidence of availability.
+WINDOWS_EXTERNAL = frozenset(
+    """
+advapi32.dll api-ms-win-core-synch-l1-2-0.dll bcrypt.dll bcryptprimitives.dll
+combase.dll crypt32.dll dbghelp.dll iphlpapi.dll kernel32.dll msvcrt.dll
+ntdll.dll oleaut32.dll pdh.dll powrprof.dll psapi.dll python3.dll python312.dll
+shell32.dll user32.dll vcruntime140.dll vcruntime140_1.dll ws2_32.dll
+""".split()
+) | frozenset(
+    f"api-ms-win-crt-{part}-l1-1-0.dll"
+    for part in "conio convert environment filesystem heap locale math private runtime stdio string time utility".split()
+)
+
+
+def windows_requirements(data, deps, wheel, member):
+    """Review PE declarations only. Do not resolve DLLs against the review host."""
+    text = data.decode("ascii").lstrip()
+    setup.require(
+        text.startswith(
+            "File: <stdin>\nFormat: COFF-x86-64\nArch: x86_64\nAddressSize: 64bit\nImageFileHeader {\n"
+        ),
+        "Wrong PE target",
+    )
+    for key, value in (
+        ("Machine", "IMAGE_FILE_MACHINE_AMD64 (0x8664)"),
+        ("DelayImportDescriptorRVA", "0x0"),
+        ("DelayImportDescriptorSize", "0x0"),
+        ("BoundImportRVA", "0x0"),
+        ("BoundImportSize", "0x0"),
+    ):
+        setup.require(
+            re.findall(r"(?m)^[ \t]+" + key + ": (.*)$", text) == [value],
+            "Unexpected PE architecture, bound or delayed imports",
+        )
+    names = re.findall(r"(?m)^Import \{\n  Name: ([A-Za-z0-9._+-]+)$", text)
+    setup.require(
+        names
+        and sorted(names) == sorted(deps)
+        and text.count("\nImport {") == len(names)
+        and "DelayImport {" not in text,
+        "PE import disagreement",
+    )
+    python = [n.lower() for n in names if n.lower().startswith("python")]
+    if member.lower().endswith(".pyd"):
+        expected = "python3.dll" if "-abi3-" in wheel else "python312.dll"
+        setup.require(python == [expected], "Unexpected Python DLL")
+    else:
+        setup.require(
+            member.lower().endswith(".dll") and not python,
+            "Unexpected Windows companion",
+        )
+    symbols = {}
+    for name, block in zip(names, text.split("\nImport {")[1:], strict=True):
+        if name.lower() in WINDOWS_EXTERNAL:
+            continue
+        required = re.findall(r"(?m)^  Symbol: (\S+) \(\d+\)$", block)
+        setup.require(
+            required
+            and len(required) == block.count("  Symbol:")
+            and name.lower() not in symbols,
+            "Unsupported or ambiguous companion imports",
+        )
+        symbols[name.lower()] = required
+    return dict(
+        required_symbols=symbols,
+        python_dll=python[0] if python else None,
+        delay_imports=False,
+        bound_imports=False,
+    )
+
+
+def windows_exports(data):
+    text = data.decode("ascii").lstrip()
+    names = re.findall(r"(?m)^  Name: (\S+)$", text)
+    setup.require(
+        text.startswith(
+            "File: <stdin>\nFormat: COFF-x86-64\nArch: x86_64\nAddressSize: 64bit\n"
+        )
+        and names
+        and len(names) == len(set(names)) == text.count("\nExport {"),
+        "Incomplete companion exports",
+    )
+    return set(names)
+
+
+def bind_windows(rows):
+    """Match DLLs within the importing wheel, not just anywhere in the lock."""
+    bundled = {}
+    seen = {}
+    for row in rows:
+        name = Path(row["member"]).name.lower()
+        if not name.endswith(".dll"):
+            continue
+        key = (row["wheel"], name)
+        setup.require(
+            name not in WINDOWS_EXTERNAL
+            and key not in bundled
+            and seen.setdefault(name, row["sha256"]) == row["sha256"],
+            "Ambiguous Windows DLL",
+        )
+        bundled[key] = row
+    for row in rows:
+        if row["status"] != "DIRECT_IMPORTS":
+            continue
+        local = {}
+        external = []
+        for dep in row["imports"]:
+            name = dep.lower()
+            if name in WINDOWS_EXTERNAL:
+                external.append(name)
+            else:
+                target = bundled.get((row["wheel"], name))
+                setup.require(
+                    target and target["status"] == "DIRECT_IMPORTS",
+                    "Missing or unverified companion DLL",
+                )
+                needed = row["required_symbols"].get(name)
+                setup.require(
+                    needed and set(needed) <= target.get("exports", set()),
+                    "Missing companion exports",
+                )
+                local[name] = target["sha256"]
+        row.update(companion_digests=local, external_names=sorted(external))
+
+
 def archive_headers(listing, headers, fmt, arch):
     """Reconcile archive order, including repeated Windows import names."""
     names = listing.decode("ascii").splitlines()
@@ -320,6 +446,29 @@ def inspect(tool, wheels, target):
                                     fmt,
                                     arch,
                                 )
+                            if target == "windows-x86_64":
+                                row.update(
+                                    windows_requirements(
+                                        invoke(
+                                            tool,
+                                            ["--file-headers", "--coff-imports", "-"],
+                                            data,
+                                            16 << 20,
+                                        ),
+                                        deps,
+                                        name,
+                                        i.filename,
+                                    )
+                                )
+                                if i.filename.lower().endswith(".dll"):
+                                    row["exports"] = windows_exports(
+                                        invoke(
+                                            tool,
+                                            ["--coff-exports", "-"],
+                                            data,
+                                            16 << 20,
+                                        )
+                                    )
                             if fmt.startswith("elf"):
                                 row.update(
                                     elf_requirements(
@@ -340,6 +489,20 @@ def inspect(tool, wheels, target):
                             row.update(status="DIRECT_IMPORTS", imports=deps)
                     rows.append(row)
                     del data
+    if target == "windows-x86_64":
+        try:
+            bind_windows(rows)
+        except RuntimeError as err:
+            for row in rows:
+                if "imports" in row:
+                    row.update(status="UNRESOLVED", binding_error=str(err))
+        for row in rows:
+            if "exports" in row:
+                row["export_count"] = len(row.pop("exports"))
+            if "required_symbols" in row:
+                row["companion_symbol_counts"] = {
+                    k: len(v) for k, v in row.pop("required_symbols").items()
+                }
     return rows
 
 

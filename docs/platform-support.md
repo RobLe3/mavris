@@ -708,3 +708,39 @@ the installed bytes matched the member digest and the minimum printed by
 passed, including ambiguous platform, missing minimum and patch-level
 boundary cases. This verifies declared requirements, not symbol resolution,
 Intel slices or execution on macOS 15.
+
+## Windows candidate DLL requirements
+
+For dev13, the [native link review](../scripts/native_links.py) now
+reconciles the LLVM needed-library list with the PE import descriptors.
+This runs on the review Mac against hash-pinned Windows x86-64 wheels,
+not against an installed Windows runtime. Use the existing [four-profile
+command](licensing.md) with matching LLVM tools. Review exit 30 includes
+unexpected ABI declarations, delayed or bound imports, unexplained DLL
+names, ambiguous companion files and missing named exports.
+
+| Observed declaration | Count |
+|---|---:|
+| CPython extensions naming python312.dll | 146 |
+| abi3 extensions naming python3.dll | 6 |
+| Bundled DLL files (four distinct SHA-256 digests) | 6 |
+| Direct imports paired to DLLs in the importing wheel | 24 |
+| Named import references matched to those DLL export tables | 7,175 |
+| External import entries requiring native verification | 1,413 |
+
+All 158 dynamic members declared AMD64. Bound and delayed import
+directories were empty. The two import views agreed on 1,437 entries.
+Each companion name matched within its own wheel, case-insensitively;
+export names had to match exactly. Three wheels carry identical copies
+of the renamed C++ runtime DLL. The 35 external names include CPython,
+Windows API sets and the Visual C++ runtime. The list records prerequisites,
+not their availability. This review cannot verify actual loader selection,
+dynamic lookups, forwarded exports, calling conventions, isolation,
+redistribution rights or native execution. Windows remains NOT_TESTED.
+
+LLVM 23.1.7 private result SHA-256:
+`387ce330067cc396ef3da7221c763947918f135617d0d7c401f607598805d9ad`.
+Removing only the new Windows fields reproduced the previous four-profile
+result. All 19 release tests passed, including denial controls for wrong
+architecture, malformed tables, ABI mismatch, cross-wheel substitution,
+missing symbols and conflicting same-name DLLs.

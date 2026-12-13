@@ -298,6 +298,90 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 native_links.mac_requirements(bad)
 
+    def test_windows_pe_requirements(self):
+        blob = (
+            b"File: <stdin>\nFormat: COFF-x86-64\nArch: x86_64\nAddressSize: 64bit\n"
+            b"ImageFileHeader {\n  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)\n}\n"
+            b"    DelayImportDescriptorRVA: 0x0\n    DelayImportDescriptorSize: 0x0\n"
+            b"    BoundImportRVA: 0x0\n    BoundImportSize: 0x0\n"
+            b"Import {\n  Name: python312.dll\n}\n"
+        )
+
+        def read(data, abi="cp312", dep="python312.dll", member="a.pyd"):
+            return native_links.windows_requirements(
+                data, [dep], f"a-1-cp312-{abi}-win_amd64.whl", member
+            )
+
+        self.assertEqual(read(blob)["python_dll"], "python312.dll")
+        stable = blob.replace(b"python312.dll", b"python3.dll")
+        self.assertEqual(
+            read(stable, "abi3", "python3.dll")["python_dll"], "python3.dll"
+        )
+        for bad in (
+            blob.replace(b"AMD64", b"ARM64"),
+            blob.replace(b"Size: 0x0", b"Size: 0x1"),
+            blob.replace(b"BoundImportRVA", b"Missing"),
+            blob + b"DelayImport {\n",
+            blob + b"Import {\n  Name: other.dll\n}\n",
+        ):
+            with self.assertRaises(RuntimeError):
+                read(bad)
+        for kw in (dict(abi="abi3"), dict(dep="other.dll"), dict(member="a.dll")):
+            with self.assertRaises(RuntimeError):
+                read(blob, **kw)
+
+    def test_windows_companions(self):
+        def row(wheel, member, digest="b"):
+            return dict(
+                wheel=wheel,
+                member=member,
+                sha256=digest,
+                status="DIRECT_IMPORTS",
+                imports=["Kernel32.dll"],
+            )
+
+        app = row("one", "a.pyd")
+        app["imports"].append("local.dll")
+        app["required_symbols"] = {"local.dll": ["demo"]}
+        local = row("one", "lib/LOCAL.dll")
+        header = (
+            b"File: <stdin>\nFormat: COFF-x86-64\nArch: x86_64\nAddressSize: 64bit\n"
+        )
+        record = b"Export {\n  Name: demo\n}\n"
+        local["exports"] = native_links.windows_exports(header + record)
+        with self.assertRaises(RuntimeError):
+            native_links.windows_exports(header + record + record)
+        sample = (
+            header
+            + b"ImageFileHeader {\n  Machine: IMAGE_FILE_MACHINE_AMD64 (0x8664)\n}\n"
+        )
+        sample += b"    DelayImportDescriptorRVA: 0x0\n    DelayImportDescriptorSize: 0x0\n    BoundImportRVA: 0x0\n    BoundImportSize: 0x0\n"
+        sample += b"Import {\n  Name: local.dll\n  Symbol: demo (123)\n}\n"
+        self.assertEqual(
+            native_links.windows_requirements(sample, ["local.dll"], "one", "a.dll")[
+                "required_symbols"
+            ],
+            app["required_symbols"],
+        )
+        with self.assertRaises(RuntimeError):
+            native_links.windows_requirements(
+                sample.replace(b"demo", b""), ["local.dll"], "one", "a.dll"
+            )
+        other = row("two", "local.dll")
+        native_links.bind_windows([app, local, other])
+        self.assertEqual(app["companion_digests"], {"local.dll": "b"})
+        self.assertEqual(app["external_names"], ["kernel32.dll"])
+        for rows in (
+            [app, other],
+            [app, dict(local, exports={"Demo"})],
+            [app, dict(local, status="UNRESOLVED")],
+            [local, dict(other, sha256="c")],
+            [local, row("one", "local.dll")],
+            [row("one", "python312.DLL")],
+        ):
+            with self.assertRaises(RuntimeError):
+                native_links.bind_windows(rows)
+
     def test_windows_build_requires_colorama(self):
         rows = {"build": dict(requires=['colorama; os_name == "nt"'])}
         self.assertEqual(release.edges(rows, "linux-x86_64"), {"build": set()})
