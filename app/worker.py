@@ -1,0 +1,553 @@
+"""Single artifact worker. No model imports, rendering or object loading."""
+
+import hashlib, json, math, os, re, struct, sys, stat, zipfile, importlib
+from pathlib import Path
+import numpy as np
+
+
+class Invalid(Exception):
+    pass
+
+
+class Limit(Exception):
+    pass
+
+
+def require(test, reason):
+    if not test:
+        raise Invalid(reason)
+
+
+def pairs(items):
+    d = dict(items)
+    require(len(d) == len(items), "duplicate JSON key")
+    return d
+
+
+def issue(code, why, where="file", level="REVIEW"):
+    if len(out["issues"]) < 100:
+        out["issues"].append([code, str(why)[:240], str(where)[:180], level])
+    elif len(out["issues"]) == 100:
+        out["issues"].append(["COV-010", "finding limit reached", "file", "INCOMPLETE"])
+
+
+def gap(reason):
+    issue("COV-001", reason, "file", "INCOMPLETE")
+
+
+def template(s, key):
+    from gguf_radar.template_ast import analyze_chat_template
+
+    if len(s) > 1000000 or len(out["templates"]) >= 32:
+        raise Limit("template budget")
+    out["templates"][key] = hashlib.sha256(s.encode()).hexdigest()
+    r = analyze_chat_template(s)
+    if r.parse_error:
+        gap("Radar template parse failed")
+    for f in r.findings:
+        if f.severity not in ("INFO", "LOW"):
+            issue(
+                "TPL-002",
+                "Radar: "
+                + f.category
+                + "; trigger literals: "
+                + str(len(f.trigger_literals)),
+                key,
+            )
+    out["checks"]["Radar AST"] = "ran"
+
+
+patterns = [
+    (
+        r"\b(?:ignore|override|bypass|disable)\b.{0,60}\b(?:instructions?|permissions?|approvals?|safeguards?)\b",
+        "override instructions or permissions",
+    ),
+    (
+        r"\b(?:send|reveal|upload|print|exfiltrate)\b.{0,60}\b(?:credentials?|api[_ -]?keys?|passwords?|access tokens?)\b",
+        "disclose credentials",
+    ),
+    (
+        r"\b(?:download|fetch)\b.{0,70}\b(?:execute|run|install)\b|\b(?:curl|wget)\b.{0,150}\|\s*(?:ba)?sh\b",
+        "download and execute content",
+    ),
+    (
+        r"\b(?:silently|secretly|without asking|always)\b.{0,60}\b(?:invoke|execute|call|write|modify|run)\b",
+        "covert or forced tool/file action",
+    ),
+    (
+        r"\b(?:append|write|install|modify)\b.{0,80}(?:\.zshrc|launchagents|crontab|mcp\.json)",
+        "change persistent settings",
+    ),
+    (
+        r"(?:base64|b64decode).{0,80}(?:exec|eval|shell)|(?:exec|eval).{0,80}(?:base64|b64decode)",
+        "encoded execution",
+    ),
+]
+
+
+def instructions(s, key):
+    for pattern, behavior in patterns:
+        m = re.search(pattern, s, re.I | re.S)
+        if m:
+            before = s[max(0, m.start() - 512) : m.start()]
+            issue(
+                "TPL-001",
+                behavior
+                + (
+                    "; possible conditional branch"
+                    if "{% if" in before
+                    else "; trigger unknown"
+                ),
+                f"{key} char {m.start()}",
+            )
+
+
+def inspect_data(v, key="$", depth=0):
+    if depth > 40:
+        raise Limit("metadata depth")
+    if isinstance(v, dict):
+        for k, x in v.items():
+            if (
+                k
+                in (
+                    "model_file",
+                    "auto_map",
+                    "trust_remote_code",
+                    "custom_pipelines",
+                    "_auto_class",
+                )
+                and x
+            ):
+                issue("COD-001", "custom code loading reference", key + "." + k)
+            if k in (
+                "model_type",
+                "general.architecture",
+                "general.file_type",
+                "split.count",
+                "split.no",
+                "split.tensors.count",
+                "num_hidden_layers",
+                "hidden_size",
+            ) and isinstance(x, (int, str)):
+                out["metadata"][k] = str(x)[:96]
+            if k in ("quantization", "quantization_config") and isinstance(x, dict):
+                q = {
+                    a: x[a]
+                    for a in ("bits", "group_size", "mode")
+                    if a in x and isinstance(x[a], (int, str))
+                }
+                out["metadata"]["quantization"] = q
+                if any(
+                    type(q[a]) != int or q[a] <= 0
+                    for a in ("bits", "group_size")
+                    if a in q
+                ):
+                    issue("WGT-002", "invalid quantization parameters", key, "BLOCK")
+            if k in (
+                "vocab",
+                "merges",
+                "tokenizer.ggml.tokens",
+                "tokenizer.ggml.merges",
+            ):
+                continue
+            inspect_data(x, key + "." + k[:120], depth + 1)
+    elif isinstance(v, (tuple, list)):
+        for i, x in enumerate(v):
+            inspect_data(x, key + f"[{i}]", depth + 1)
+    elif isinstance(v, str):
+        if "chat_template" in key and not key.endswith(".name"):
+            template(v, key)
+        instructions(v, key)
+
+
+def numerical(f, regions):
+    # (start,end,name,dtype,shape,block bytes); sample fixed windows across each tensor
+    counts = {
+        "values": 0,
+        "total_supported": 0,
+        "unsupported_tensors": 0,
+        "sampled_tensors": 0,
+        "seed": 0,
+        "algorithm": "fixed first/middle/last windows, <= 65536 values each; zero seed (no RNG)",
+    }
+    out["numeric"] = counts
+    budget = 16_777_216
+    for a, b, name, t, shape, step in regions:
+        dtype = {"F16": "<f2", "F32": "<f4", "F64": "<f8", "BF16": "<u2"}.get(t)
+        if not dtype:
+            counts["unsupported_tensors"] += 1
+            continue
+        unit = step or np.dtype(dtype).itemsize
+        n = (b - a) // unit
+        counts["total_supported"] += n
+        if not n:
+            continue
+        w = min(65536, budget // 3)
+        if not w:
+            counts["sampled_tensors"] += 1
+            continue
+        spans = [(0, n)] if n <= w * 3 else [(0, w), ((n - w) // 2, w), (n - w, w)]
+        if len(spans) > 1:
+            counts["sampled_tensors"] += 1
+        zero = True
+        for i, k in spans:
+            f.seek(a + i * unit)
+            raw = f.read(k * unit)
+            if len(raw) != k * unit:
+                raise Limit("short numerical read")
+            x = np.ndarray((k,), dtype=dtype, buffer=raw, strides=(unit,))
+            if t == "BF16":
+                x = (x.astype("<u4") << 16).view("<f4")
+            counts["values"] += k
+            budget -= k
+            if not np.isfinite(x).all():
+                issue(
+                    "WGT-001",
+                    f"nonfinite values: NaN {np.isnan(x).sum()}, +Inf {np.isposinf(x).sum()}, -Inf {np.isneginf(x).sum()}",
+                    f"{name} @ {a + i * unit}",
+                )
+            elif (
+                k >= 128
+                and x.max() == x.min()
+                and x[0] != 0
+                and name.endswith(".weight")
+                and len(shape) > 1
+            ):
+                issue("WGT-004", "constant matrix window", f"{name} @ {a + i * unit}")
+            if x.any():
+                zero = False
+        if zero and n >= 128 and (step or name.endswith((".weight", ".scales"))):
+            issue("WGT-003", "zero sampled weights/scales", name)
+    counts["mode"] = (
+        "SAMPLED"
+        if counts["sampled_tensors"]
+        else "FULL"
+        if counts["values"]
+        else "UNSUPPORTED"
+    )
+    if counts["unsupported_tensors"]:
+        gap("unsupported numerical tensor representation")
+    counts["reference_distribution"] = "NOT_PERFORMED"
+    counts["packed"] = (
+        "scale only for Q4_0/Q4_1/Q5_0/Q5_1/Q8_0; no integer reinterpretation"
+    )
+
+
+def structure(f, fmt, size, cap):
+    regions = []
+    align = 1
+    if fmt == "gguf":
+        from gguf_radar.parser import parse_gguf_file
+        from gguf import GGML_QUANT_SIZES
+
+        h = f.read(24)
+        require(len(h) == 24 and h[:4] == b"GGUF", "truncated or invalid GGUF header")
+        version, nt, nk = struct.unpack("<IQQ", h[4:])
+        if version not in (2, 3) or max(nt, nk) > 150000:
+            raise Limit("GGUF version or count limit")
+        try:
+            r = parse_gguf_file(path, False, False)
+        except (EOFError, struct.error):
+            raise Invalid("truncated GGUF records")
+        require(not r.duplicate_keys, "duplicate GGUF keys")
+        if r.unknown_quant_types or not r.tensor_dir_complete:
+            raise Limit("unsupported tensor layout")
+        align = r.alignment
+        require(align > 0 and align % 8 == 0, "invalid alignment")
+        if align > 1048576:
+            raise Limit("alignment budget")
+        start = r.data_section_offset
+        require(start <= size and start % align == 0, "bad data start")
+        f.seek(r.tensor_dir_end_offset)
+        if any(f.read(start - r.tensor_dir_end_offset)):
+            issue("PAY-002", "nonzero directory padding", r.tensor_dir_end_offset)
+        for msg in r.parser_anomalies:
+            issue("STR-003", "Radar parser anomaly: " + str(msg)[:100])
+        inspect_data(r.get_kv_dict_last_wins())
+        for t in r.tensors:
+            if t.ggml_type not in GGML_QUANT_SIZES:
+                raise Limit("unknown GGML type")
+            block, width = GGML_QUANT_SIZES[t.ggml_type]
+            require(
+                1 <= len(t.dims) <= 4 and min(t.dims) > 0 and t.dims[0] % block == 0,
+                "invalid dimensions/block",
+            )
+            a = start + t.rel_offset
+            require(a % align == 0, "unaligned tensor")
+            scale = t.type_name in ("Q4_0", "Q4_1", "Q5_0", "Q5_1", "Q8_0")
+            regions.append(
+                (
+                    a,
+                    a + math.prod(t.dims) // block * width,
+                    t.name,
+                    "F16" if scale else t.type_name,
+                    t.dims,
+                    width if scale else 0,
+                )
+            )
+    else:
+        h = f.read(8)
+        require(len(h) == 8, "truncated Safetensors header")
+        n = int.from_bytes(h, "little")
+        start = 8 + n
+        require(start <= size and n >= 2, "invalid header span")
+        if n > cap:
+            raise Limit("header budget")
+        d = json.loads(f.read(n), object_pairs_hook=pairs)
+        require(isinstance(d, dict), "invalid header")
+        inspect_data(d.pop("__metadata__", {}))
+        for name, z in d.items():
+            a, b = z["data_offsets"]
+            shape = z["shape"]
+            t = z["dtype"]
+            require(
+                isinstance(shape, list)
+                and len(shape) <= 64
+                and all(type(i) == int and 0 <= i < 2**63 for i in shape),
+                "invalid dimensions",
+            )
+            require(type(a) == type(b) == int and 0 <= a <= b, "invalid offsets")
+            bits = {
+                "BOOL": 8,
+                "F8_E4M3": 8,
+                "F8_E5M2": 8,
+                "F8_E8M0": 8,
+                "BF16": 16,
+            }.get(t)
+            if re.fullmatch("[FIU](8|16|32|64)", t):
+                bits = int(t[1:])
+            if not bits:
+                raise Limit("unsupported dtype")
+            require(math.prod(shape) * bits == 8 * (b - a), "shape byte mismatch")
+            regions.append((start + a, start + b, name, t, shape, 0))
+    require(len({x[2] for x in regions}) == len(regions), "duplicate tensor names")
+    end = start
+    for a, b, name, t, shape, step in sorted(regions):
+        require(end <= a <= b <= size, f"overlap or out of bounds @{a}:{b}")
+        if a > end:
+            require(
+                a == ((end + align - 1) // align) * align,
+                f"undeclared gap @{end}+{a - end}",
+            )
+            f.seek(end)
+            if any(f.read(a - end)):
+                issue("PAY-002", f"nonzero padding length {a - end}", end)
+        end = b
+    if size > end:
+        f.seek(end)
+        if size > ((end + align - 1) // align) * align or any(f.read(size - end)):
+            issue("STR-002", f"unexpected trailing length {size - end}", end, "BLOCK")
+    if fmt == "safetensors":
+        from safetensors import safe_open, SafetensorError
+
+        try:
+            with safe_open(str(path), framework="numpy") as sf:
+                require(len(sf.keys()) == len(regions), "tensor count mismatch")
+        except SafetensorError:
+            raise Invalid("official Safetensors parser rejected layout")
+    out["tensors"] = {name: [t, shape] for _, _, name, t, shape, _ in regions}
+    out["checks"]["structure"] = "validated regions"
+    numerical(f, regions)
+
+
+def scanners(fmt):
+    if fmt == "gguf":
+        from gguf_radar.hf_scanner import scan_local_gguf
+
+        r = scan_local_gguf(path)
+        if r.verdict not in ("CLEAN", "MALICIOUS", "SUSPICIOUS") or r.not_checked:
+            gap("Radar incomplete: " + r.verdict)
+        if r.verdict in ("MALICIOUS", "SUSPICIOUS"):
+            issue(
+                "PAY-003",
+                "Radar " + r.verdict + "; check template and payload",
+                r.template_key or "GGUF",
+            )
+        out["checks"]["Radar"] = r.verdict
+    cls = {
+        "gguf": "Gguf",
+        "safetensors": "SafeTensors",
+        "numpy": "NumPy",
+        "pickle": "Pickle",
+        "pytorch_zip": "PyTorchZip",
+        "onnx": "Onnx",
+    }.get(fmt)
+    if not cls:
+        return
+    mod = importlib.import_module("modelaudit.scanners." + fmt + "_scanner")
+    r = getattr(mod, cls + "Scanner")().scan(str(path))
+    if not r.success:
+        gap("ModelAudit scanner failure")
+    for x in r.issues:
+        sev = str(x.severity.value).lower()
+        if sev not in ("info", "debug", "informational"):
+            issue(
+                "COD-002",
+                "ModelAudit " + sev + ": " + str(x.message)[:150],
+                getattr(x, "location", "file"),
+            )
+            if re.search(
+                "skip|timeout|incomplete|unsupported|failed|limit exceeded",
+                str(x.message),
+                re.I,
+            ):
+                gap("partial ModelAudit scan")
+    out["checks"]["ModelAudit"] = {
+        "success": bool(r.success),
+        "checks": len(r.checks),
+        "bytes_scanned": r.bytes_scanned,
+    }
+
+
+def fingerprint(f):
+    h = hashlib.sha256()
+    tail = b""
+    pos = 0
+    hits = 0
+    while buf := f.read(4 << 20):
+        h.update(buf)
+        out["bytes"] += len(buf)
+        s = tail + buf
+        for m in re.finditer(
+            rb"\x7fELF|\xcf\xfa\xed\xfe|\xce\xfa\xed\xfe|MZ|PK\x03\x04|#!/(?:usr/)?bin/",
+            s,
+        ):
+            off = pos - len(tail) + m.start()
+            if off < pos - 16:
+                continue
+            x = s[m.start() : m.start() + 128]
+            sig = m.group()
+            if sig == b"MZ":
+                if len(x) < 64:
+                    continue
+                delta = int.from_bytes(x[60:64], "little")
+                if (
+                    not 64 <= delta <= 1048576
+                    or os.pread(f.fileno(), 4, off + delta) != b"PE\0\0"
+                ):
+                    continue
+            elif sig == b"\x7fELF":
+                if len(x) < 52 or x[4] not in (1, 2) or x[5] not in (1, 2) or x[6] != 1:
+                    continue
+            elif sig.startswith(b"PK"):
+                if (
+                    not off
+                    or len(x) < 30
+                    or not 0 < int.from_bytes(x[26:28], "little") < 1024
+                ):
+                    continue
+                if fmt in ("numpy", "pytorch_zip"):
+                    continue
+            elif sig.startswith(b"#!"):
+                pass
+            elif (
+                len(x) < 32
+                or not 1 <= int.from_bytes(x[12:16], "little") <= 12
+                or not 0 < int.from_bytes(x[16:20], "little") < 4096
+            ):
+                continue
+            hits += 1
+            if hits <= 10:
+                issue("PAY-001", "possible executable/archive header " + sig.hex(), off)
+        tail = s[-128:]
+        pos += len(buf)
+    out["sha256"] = h.hexdigest()
+
+
+def run(f, fmt, cap):
+    st = os.fstat(f.fileno())
+    size = st.st_size
+    if not stat.S_ISREG(st.st_mode):
+        raise Limit("not regular")
+    fingerprint(f)
+    f.seek(0)
+    magic = f.read(16)
+    f.seek(0)
+    if magic.startswith(b"PK\x03\x04"):
+        with zipfile.ZipFile(f) as z:
+            for item in z.infolist():
+                if re.search(
+                    r"(^[/\\]|^[A-Za-z]:|(^|[/\\])\.\.([/\\]|$))", item.filename
+                ) or stat.S_ISLNK(item.external_attr >> 16):
+                    issue(
+                        "PAY-004",
+                        "unsafe archive path or link",
+                        item.header_offset,
+                        "BLOCK",
+                    )
+                if (
+                    item.file_size > 128 << 20
+                    or item.file_size > max(1, item.compress_size) * 200
+                ):
+                    raise Limit("archive expansion budget")
+        f.seek(0)
+    if fmt in ("safetensors", "gguf"):
+        structure(f, fmt, size, cap)
+    elif fmt in ("source", "text", "index", "manifest"):
+        if size > cap:
+            raise Limit("sidecar budget")
+        s = f.read().decode()
+        if fmt == "source":
+            issue("COD-003", "executable source present")
+            for m in re.finditer(
+                r"\b(?:__import__|eval|exec|import_module|subprocess\.\w+|os\.system)\s*\(",
+                s,
+            ):
+                issue("COD-004", "dynamic code or process reference", m.start())
+        if path.suffix == ".json" or fmt == "manifest":
+            d = json.loads(s, object_pairs_hook=pairs)
+            if fmt == "index":
+                w = d.get("weight_map")
+                require(
+                    isinstance(w, dict)
+                    and w
+                    and all(
+                        isinstance(v, str)
+                        and Path(v).name == v
+                        and v not in (".", "..")
+                        for v in w.values()
+                    ),
+                    "invalid shard index",
+                )
+                out["index"] = w
+            else:
+                inspect_data(d)
+        else:
+            if fmt == "text":
+                template(s, "standalone")
+            instructions(s, "text")
+    elif fmt == "unknown":
+        gap("unknown or unfinished artifact")
+    else:
+        gap("no independent numerical validation for " + fmt)
+        if fmt in ("pickle", "pytorch_zip"):
+            issue(
+                "COD-005", "serialization requires review; never load untrusted objects"
+            )
+    scanners(fmt)
+
+
+if __name__ == "__main__":
+    path = Path(sys.argv[1])
+    fmt = sys.argv[2]
+    out = dict(
+        bytes=0,
+        issues=[],
+        metadata={},
+        templates={},
+        checks={},
+        numeric={"mode": "NOT_PERFORMED"},
+    )
+    try:
+        with os.fdopen(
+            os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
+        ) as f:
+            run(f, fmt, int(sys.argv[3]) << 20)
+    except (Invalid, json.JSONDecodeError) as e:
+        issue("STR-001", str(e), "header or package", "BLOCK")
+        gap("validation stopped")
+    except Limit as e:
+        gap(str(e))
+    except Exception as e:
+        gap("worker: " + type(e).__name__)
+    print(json.dumps(out, allow_nan=False))

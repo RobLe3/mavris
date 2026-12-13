@@ -1,0 +1,11 @@
+roots = []
+timeout = 3600
+header_mib = 16
+log_files = []
+# [references."/absolute/path"]
+# sha256 = "..."
+# source = "independent signed manifest"
+# repo = "publisher/name"
+# revision = "40 hex characters"
+# filename = "model.safetensors"
+# template_sha256 = "..."

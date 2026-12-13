@@ -1,0 +1,420 @@
+import json, os, stat, subprocess, re
+from pathlib import Path
+
+H = Path.home()
+WEIGHTS = set("gguf safetensors pt pth ckpt pkl pickle onnx npy npz bin".split())
+CODE = set("py js cjs mjs sh bash zsh dylib so rb ts lua command exe bat ps1".split())
+SKIP = set(
+    ".git .ssh .gnupg .aws .Trash node_modules .venv venv __pycache__ CloudStorage Mobile Documents".split()
+) - {"Documents", "Mobile"}
+SKIP.update(
+    [
+        "Mobile Documents",
+        "Library",
+        "Photos Library.photoslibrary",
+        "System",
+        "private",
+        "dev",
+        "proc",
+        "Volumes",
+        "Network",
+        ".Spotlight-V100",
+        ".Trashes",
+    ]
+)
+
+
+def regular(p):
+    st = p.lstat()
+    if not stat.S_ISREG(st.st_mode) or getattr(st, "st_flags", 0) & 0x40000000:
+        raise OSError("not local regular file")
+    return st
+
+
+def small(p, n=1048576):
+    regular(p)
+    with os.fdopen(os.open(p, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb") as f:
+        return f.read(n)
+
+
+def identify(p, name, explicit=False):
+    h = small(p, 64)
+    ext = name.suffix[1:].lower()
+    if h.startswith(b"GGUF"):
+        return "gguf"
+    if h[8:9] == b"{" and 1 < int.from_bytes(h[:8], "little") < 100000000:
+        return "safetensors"
+    if h.startswith(b"\x93NUMPY"):
+        return "numpy"
+    if ext in ("bin", "pt", "pth", "ckpt", "pkl", "pickle", "npz") or not ext:
+        if h.startswith(b"\x80") and h[1:2] in (b"\x02", b"\x03", b"\x04", b"\x05"):
+            return "pickle"
+        if h.startswith(b"PK\x03\x04") and ext:
+            return "numpy" if ext == "npz" else "pytorch_zip"
+    if ext in ("gguf", "safetensors", "onnx"):
+        return ext
+    if (
+        ext == "bin"
+        and not explicit
+        and not re.search("pytorch|adapter|model|weight", name.name, re.I)
+    ):
+        return None
+    if ext in WEIGHTS or explicit:
+        return "unknown"
+    return None
+
+
+def runtime():
+    roots = [
+        H / ".lmstudio/models",
+        H / ".cache/lm-studio/models",
+        H / ".cache/huggingface/hub",
+        H / ".cache/llama.cpp",
+        H / ".ollama/models",
+        H / "Library/Application Support/LM Studio/models",
+        Path("/Users/Shared"),
+    ]
+    for k in (
+        "HF_HOME",
+        "HF_HUB_CACHE",
+        "HUGGINGFACE_HUB_CACHE",
+        "TRANSFORMERS_CACHE",
+        "OLLAMA_MODELS",
+        "LLAMA_CACHE",
+        "LM_STUDIO_MODELS_DIR",
+        "MLX_HOME",
+    ):
+        if os.getenv(k):
+            roots.append(Path(os.environ[k]).expanduser())
+    for p in (
+        H / ".lmstudio/settings.json",
+        H / ".lmstudio/.internal/settings.json",
+        H / ".config/opencode/opencode.json",
+        H / ".config/opencode/opencode.jsonc",
+    ):
+        if p.is_file():
+            yield p, False
+            for x in re.findall(
+                rb'"(?:models?Directory|models?Dir|modelPath|models?Folder|model_path|modelsPath)"\s*:\s*"(/[^"\n]+)"',
+                small(p),
+                re.I,
+            ):
+                roots.append(Path(os.fsdecode(x)))
+    for p in roots:
+        yield p, True
+
+
+def discover(args, config, base):
+    groups = {}
+    notes = []
+    errors = []
+    inventory = []
+    context = {}
+    roots = []
+    if args.model:
+        roots = [Path(args.model).expanduser().absolute()]
+    else:
+        import hashlib
+
+        for p, isroot in runtime():
+            if isroot:
+                roots.append(p)
+            else:
+                context[str(p)] = hashlib.sha256(small(p)).hexdigest()
+        roots.extend(
+            Path(p).expanduser().absolute() for p in config["roots"] + args.root
+        )
+        roots.append(H)
+        if args.all_local:
+            roots += list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
+        lms = H / ".lmstudio/bin/lms"
+        if lms.is_file():
+            try:
+                raw = subprocess.check_output(
+                    [lms, "ls", "--json"],
+                    timeout=25,
+                    cwd=base,
+                    stderr=subprocess.DEVNULL,
+                    env={
+                        "HOME": str(H),
+                        "PATH": "/usr/bin:/bin:/opt/homebrew/bin",
+                        "NO_COLOR": "1",
+                    },
+                )
+                rows = json.loads(raw)
+                for x in rows:
+                    inventory.append(
+                        {
+                            k: x[k]
+                            for k in ("modelKey", "type", "format", "sizeBytes", "path")
+                            if k in x
+                        }
+                    )
+                    for k in ("path", "modelPath", "directory"):
+                        if (
+                            isinstance(x.get(k), str)
+                            and x[k].startswith("/")
+                            and Path(x[k]).is_relative_to(H)
+                        ):
+                            roots.append(Path(x[k]))
+            except Exception:
+                errors.append("LM Studio CLI inventory unavailable")
+    visited = set()
+    blobs = set()
+    pending = []
+
+    def add(key, p, real, fmt, expected=None):
+        groups.setdefault(str(key), {})[str(p)] = dict(
+            path=str(p), physical=str(real), format=fmt, manifest_digest=expected
+        )
+
+    def target(p):
+        if not p.is_symlink():
+            return p
+        if "snapshots" not in p.parts:
+            raise OSError("link excluded")
+        boundary = next(d.parent for d in p.parents if d.name == "snapshots") / "blobs"
+        q = p.resolve(strict=True)
+        if q.parent != boundary or not re.fullmatch("[0-9a-f]{40,64}", q.name):
+            raise OSError("link outside cache")
+        return q
+
+    def directory(d, names, only=None):
+        files = []
+        extras = []
+        indices = []
+        for n in names:
+            p = d / n
+            ext = p.suffix[1:].lower()
+            if (
+                "manifests" in d.parts
+                and (
+                    next(x for x in d.parents if x.name == "manifests")
+                    if d.name != "manifests"
+                    else d
+                )
+                .parent.joinpath("blobs")
+                .is_dir()
+            ):
+                add(p, p, p, "manifest")
+                try:
+                    doc = json.loads(small(p))
+                    root = next(x for x in p.parents if x.name == "manifests").parent
+                    for layer in [doc["config"]] + doc["layers"]:
+                        digest = layer["digest"]
+                        if not re.fullmatch(r"sha256:[a-f0-9]{64}", digest):
+                            raise ValueError()
+                        b = root / "blobs" / digest.replace(":", "-")
+                        blobs.add(b)
+                        kind = layer.get("mediaType", "").split(".")[-1]
+                        fmt = (
+                            "text"
+                            if kind
+                            in (
+                                "template",
+                                "system",
+                                "params",
+                                "license",
+                                "json",
+                                "messages",
+                            )
+                            else identify(b, b, True)
+                        )
+                        add(p, b, b, fmt, digest[7:])
+                except Exception:
+                    errors.append(str(p) + " manifest missing/invalid")
+                    add(p, p, p, "unknown")
+                continue
+            if (
+                d.name == "blobs"
+                and not only
+                and (
+                    "hub" in d.parts
+                    or ".ollama" in d.parts
+                    or (d.parent / "manifests").is_dir()
+                )
+            ):
+                pending.append(p)
+                continue
+            if (
+                ext in CODE
+                or ext
+                in (
+                    "json",
+                    "jinja",
+                    "jinja2",
+                    "yaml",
+                    "yml",
+                    "toml",
+                    "model",
+                    "tiktoken",
+                )
+                or n == "Modelfile"
+            ):
+                if not (
+                    "config.json" in names
+                    or "tokenizer_config.json" in names
+                    or "snapshots" in d.parts
+                    or any(x.endswith(".index.json") for x in names)
+                    or re.search(
+                        r"^(?:tokenizer|model|adapter|generation|chat_template|special_tokens|added_tokens|quantization|hf_quant|configuration|modeling|processing|modelfile)",
+                        n,
+                        re.I,
+                    )
+                    or ext in ("jinja", "jinja2")
+                ):
+                    continue
+                if n.endswith(".index.json"):
+                    indices.append(n)
+                extras.append(
+                    (
+                        p,
+                        "source"
+                        if ext in CODE
+                        else "index"
+                        if n.endswith(".index.json")
+                        else "text"
+                        if ext not in ("model", "tiktoken")
+                        else "unknown",
+                    )
+                )
+                continue
+            if (
+                ext not in WEIGHTS
+                and (
+                    ext
+                    or not (
+                        only
+                        or "model" in str(d).lower()
+                        or "snapshots" in d.parts
+                        or "cache" in d.parts
+                        or args.model
+                        or str(d) in args.root
+                    )
+                )
+                and p != only
+            ):
+                if n.endswith((".partial", ".incomplete", ".download")) and (
+                    "model" in str(d).lower() or "hub" in d.parts
+                ):
+                    files.append((p, p, "unknown"))
+                continue
+            try:
+                real = target(p)
+                fmt = identify(real, p, p == only)
+                if fmt:
+                    files.append((p, real, fmt))
+            except (OSError, RuntimeError, StopIteration):
+                if ext in WEIGHTS or p == only:
+                    files.append((p, p, "unknown"))
+                else:
+                    notes.append(str(p) + " unreadable or excluded link")
+        if not files:
+            return
+        td = d / "additional_chat_templates"
+        if not td.is_symlink() and td.is_dir():
+            extras.extend(
+                (x, "text")
+                for x in td.iterdir()
+                if x.suffix in (".jinja", ".jinja2", ".json")
+            )
+        keys = set()
+        for p, q, fmt in files:
+            key = (
+                d
+                if fmt == "safetensors" or (indices and p.suffix == ".bin")
+                else d / re.sub(r"-\d{5}-of-\d{5}", "", p.name)
+            )
+            if (
+                only
+                and p != only
+                and key != d
+                and key.name != re.sub(r"-\d{5}-of-\d{5}", "", only.name)
+            ):
+                continue
+            keys.add(key)
+            add(key, p, q, fmt)
+        for key in keys:
+            for p, fmt in extras:
+                try:
+                    q = target(p)
+                except Exception:
+                    q = p
+                    fmt = "unknown"
+                add(key, p, q, fmt)
+
+    for root in dict.fromkeys(roots):
+        try:
+            if (
+                not root.is_absolute()
+                or root.resolve() != root
+                or any(
+                    x in root.parts
+                    for x in ("CloudStorage", "Mobile Documents", "Network", "System")
+                )
+            ):
+                notes.append(str(root) + " excluded root")
+                continue
+            if not root.exists():
+                (
+                    errors
+                    if args.model or str(root) in config["roots"] + args.root
+                    else notes
+                ).append(str(root) + " missing")
+                continue
+            if hasattr(os, "ST_LOCAL") and not os.statvfs(root).f_flag & os.ST_LOCAL:
+                notes.append(str(root) + " nonlocal")
+                continue
+            if root.is_file():
+                directory(root.parent, os.listdir(root.parent), root)
+                continue
+            dev = root.stat().st_dev
+            for name, dirs, names in os.walk(
+                root, onerror=lambda e: errors.append(str(e.filename) + " inaccessible")
+            ):
+                d = Path(name)
+                if d in visited:
+                    dirs.clear()
+                    continue
+                visited.add(d)
+                for n in dirs.copy():
+                    p = d / n
+                    try:
+                        st = p.lstat()
+                        skip = (
+                            n in SKIP
+                            or p == base
+                            or stat.S_ISLNK(st.st_mode)
+                            or st.st_dev != dev
+                            or getattr(st, "st_flags", 0) & 0x40000000
+                        )
+                    except OSError:
+                        skip = True
+                    if skip:
+                        dirs.remove(n)
+                        notes.append(str(p))
+                directory(d, names)
+        except Exception as e:
+            errors.append(str(root) + " " + type(e).__name__)
+    used = {x["physical"] for g in groups.values() for x in g.values()}
+    for p in pending:
+        if (
+            p not in blobs
+            and str(p) not in used
+            and ("models" in str(p) or "hub" in p.parts)
+        ):
+            try:
+                fmt = identify(p, p)
+                if fmt:
+                    add(p, p, p, fmt)
+                else:
+                    notes.append(str(p) + " unassociated blob")
+            except OSError:
+                errors.append(str(p))
+    return {k: list(v.values()) for k, v in groups.items()}, dict(
+        roots=list(map(str, roots)),
+        excluded=notes,
+        errors=errors,
+        lms=inventory,
+        runtime=context,
+    )

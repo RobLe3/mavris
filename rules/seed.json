@@ -1,0 +1,7 @@
+{"version":1,"source":"https://malspark.com/blog/malicious-gguf-models-hugging-face/#72-indicators-of-compromise","date":"2026-11-27","confidence":"HIGH","applies":"Mir2k / ollie, whole GGUF file SHA-256 only","hashes":[
+"c3d72696afe76e0dedf4adf10ef7ea09634d23416c9601b0462ce528fb4a89ab",
+"a95f9e00a5062b2f55a7d089696833965643765f40b2eae3b962d5952492f221",
+"9d88149b7777a1ca0210e8dc6b2e5a0d9bb7b5971d305025f5b2731cf8a39cf9",
+"fafd6dd22e1375e6613a3038c1a4a8c1b554544c1d423cfc570a81192865c841",
+"5f605529d4dcf7fda106313a54f350a07015678457cd6021b1a8922a60e40b9c",
+"c7170a39c92b3dca10bcb23b81014cfc4a1c1429be83b427ba6b23a4ecdf09a1"]}
