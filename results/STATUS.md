@@ -72,3 +72,22 @@ CLEAN; ModelAudit completed. Review remains necessary: no trusted independent
 digest. The full audit took 1.47 seconds. The following --new reused that REVIEW
 without rehashing; --quick took 0.02 seconds and did not grant approval.
 This was a targeted recheck, not a rescan of the entire inventory.
+
+## rc4 · affine MLX, scanner diagnostics and sidecars
+
+68 tests passed. The targeted 20,681,811,073-byte package scan took 145.90 s.
+All 13 SHA-256 fingerprints matched the prior local records (not independent
+publisher references). Samples covered 244 four-bit and 261 eight-bit affine
+tensors, 25,343,424 reconstructed values and 791,982 scale/bias observations.
+No numeric or payload finding was recorded for this package.
+
+The result remains INCOMPLETE. The official Safetensors parser accepted a null
+metadata value that ModelAudit flagged in its metadata structure check; a
+synthetic null-metadata case reproduced the disagreement. The index referenced
+a missing nested shard, other tensors were unindexed, and architecture-specific
+coverage is not complete. A 19,989,325-byte tokenizer was checked successfully
+under the separate sidecar limit. No file was modified to resolve a discrepancy.
+
+A new quick run found 56 groups/276 artifacts in 6.81 s and matched seven LM Studio
+entries. Priorities: 16 NOW, 39 BEFORE_USE, one NO_NEW_SIGNAL. Policy changes since
+older full runs now trigger escalation. These are not counts of malicious models.

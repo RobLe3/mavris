@@ -1,4 +1,4 @@
-# model-audit · LMSCA 1.0.0-rc3
+# model-audit · LMSCA 1.0.0-rc4
 
 Static, sequential, local recommendations for macOS arm64. This is a release candidate,
 not an authorization mechanism. It does not stop applications from loading models.
@@ -144,6 +144,18 @@ of the remaining budget in physical order, capped at 196,608 values per tensor,
 rounded down to aligned blocks. Long tensors use first, middle and last windows.
 See numeric.by_dtype for counts, numeric.supported_fraction for the fraction of
 supported values checked, and skipped_tensors and unsupported_tensors for gaps.
-Unrecognized packing, including MLX U32 words, is not dequantized by this path.
+For MLX, a declared affine U32 weight needs matching same-shard float scales
+and biases. The sampler uses the [MLX affine packing convention](https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html)
+(least significant bits first, groups of 32/64/128, widths 1/2/3/4/5/6/8).
+It reconstructs only the selected groups. Missing factors, cross-shard triplets,
+incompatible shapes, absent parameters, MXFP and other unrecognized packing
+are not silently decoded as standard affine weights.
 MLX affine shape checks use per-layer overrides. Unsupported references and
 distribution comparisons are not evidence of ordinary or safe behavior.
+
+For a single configuration, template or source file, pass its path to --model.
+The worker checks the selected sidecar only. No weights are assessed, so this
+cannot issue PASS. The separate sidecar_mib limit defaults to 32 MiB; the
+16 MiB default header_mib still applies to Safetensors headers. Both settings
+are bounded at 64 MiB. Scanner output includes failed check names, skip counts
+and bounded outcome identifiers; an inconclusive external scan remains a gap.

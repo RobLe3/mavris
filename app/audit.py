@@ -1,4 +1,4 @@
-import argparse, datetime, fcntl, hashlib, html, http.client, json, os, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib
+import contextlib, argparse, datetime, fcntl, hashlib, html, http.client, json, os, re, resource, sqlite3, subprocess, sys, tempfile, time, tomllib
 from pathlib import Path
 from importlib.metadata import version
 
@@ -6,7 +6,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from discovery import discover, regular, H
 
 BASE = Path(__file__).resolve().parents[1]
-APP = "1.0.0-rc3"
+APP = "1.0.0-rc4"
 WORKER = Path(__file__).with_name("worker.py")
 PROFILE = (
     "(version 1)(allow default)(deny network*)(deny file-write*)(deny process-fork)"
@@ -139,6 +139,19 @@ def parse_result(raw):
     return d
 
 
+@contextlib.contextmanager
+def packing_input(payload):
+    if not payload:
+        yield subprocess.DEVNULL
+        return
+    if len(payload) > 1 << 20:
+        raise ValueError("packing descriptor too large")
+    with tempfile.TemporaryFile(dir=BASE) as data:
+        data.write(payload)
+        data.seek(0)
+        yield data
+
+
 def worker(a, c):
     env = {
         "PATH": "/usr/bin:/bin",
@@ -159,17 +172,25 @@ def worker(a, c):
         str(WORKER),
         a["physical"],
         a["format"],
-        str(c["header_mib"]),
+        str(
+            c.get("sidecar_mib", 32)
+            if a["format"] in ("text", "manifest", "index", "source")
+            else c["header_mib"]
+        ),
         Path(a["path"]).suffix.lower(),
     ]
-    with subprocess.Popen(
-        cmd,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        env=env,
-        cwd=BASE,
-        preexec_fn=limits,
-    ) as p:
+    with (
+        packing_input(c.get("_packing")) as source,
+        subprocess.Popen(
+            cmd,
+            stdin=source,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            env=env,
+            cwd=BASE,
+            preexec_fn=limits,
+        ) as p,
+    ):
         import selectors
 
         buf = bytearray()
@@ -603,7 +624,8 @@ def package(m):
         bits, group = q.get("bits"), q.get("group_size")
         checked = 0
         if (
-            bits in (2, 4, 8)
+            type(bits) == int
+            and bits in (1, 2, 3, 4, 5, 6, 8)
             and type(group) == int
             and group > 0
             and q.get("mode", "affine") == "affine"
@@ -615,7 +637,8 @@ def package(m):
                 local = {**q, **metadata.get("layer_overrides", {}).get(prefix, {})}
                 bits, group = local.get("bits"), local.get("group_size")
                 if (
-                    bits not in (2, 3, 4, 5, 6, 8)
+                    type(bits) != int
+                    or bits not in (1, 2, 3, 4, 5, 6, 8)
                     or type(group) != int
                     or group <= 0
                     or local.get("mode", "affine") != "affine"
@@ -662,7 +685,12 @@ def decide(m):
 
 def assess(key, files, args, c, rules, cache, counts):
     m = dict(model=key, artifacts=files, findings=[])
-    for a in files:
+    if not any(
+        a["format"] not in ("text", "index", "source", "manifest") for a in files
+    ):
+        gap(m, files[0], "sidecar or manifest only; no model weights assessed")
+    packing = None
+    for a in sorted(files, key=lambda x: Path(x["path"]).name != "config.json"):
         say(
             "  SHA256 / structure / static / numerical / provenance",
             a["format"],
@@ -675,8 +703,12 @@ def assess(key, files, args, c, rules, cache, counts):
             token = tuple(before) + (a["format"],)
             if a["format"] == "text":
                 token += (Path(a["path"]).suffix,)
+            params = c
+            if a["format"] == "safetensors" and packing:
+                token += (sha(packing),)
+                params = {**c, "_packing": packing}
             if token not in cache:
-                result = worker(a, c)
+                result = worker(a, params)
                 counts["unique_artifacts"] += 1
                 counts["hashed_bytes"] += result["bytes"]
                 if identity(a) != before:
@@ -687,6 +719,23 @@ def assess(key, files, args, c, rules, cache, counts):
                 result = cache[token]
             a.update(result)
             a["metadata"] = dict(a["metadata"])
+            if (
+                Path(a["path"]).name == "config.json"
+                and "quantization" in a["metadata"]
+                and not any(i[3] in ("BLOCK", "INCOMPLETE") for i in a["issues"])
+            ):
+                packing = json.dumps(
+                    {
+                        k: a["metadata"][k]
+                        for k in ("quantization", "layer_overrides")
+                        if k in a["metadata"]
+                    },
+                    sort_keys=True,
+                ).encode()
+                if len(packing) > 1 << 20:
+                    packing = None
+                    gap(m, a, "quantization descriptor size")
+
             for x in a.pop("issues"):
                 record(m, a, *x)
             provenance(m, a, c, args, rules)
@@ -1028,7 +1077,11 @@ def main():
                 say(key, x["id"], x["explanation"])
         return 0
     c = tomllib.loads((BASE / "config.toml").read_text())
-    if not 1 <= c["timeout"] <= 86400 or not 1 <= c["header_mib"] <= 64:
+    if (
+        not 1 <= c.get("sidecar_mib", 32) <= 64
+        or not 1 <= c["timeout"] <= 86400
+        or not 1 <= c["header_mib"] <= 64
+    ):
         raise ValueError()
     seed = (BASE / "rules/seed.json").read_bytes()
     if sha(seed) != "d507eac6ba8e5c595a923864670704a7625d1dc9b9cd9bf3c926b58f876af736":

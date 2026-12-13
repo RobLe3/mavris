@@ -317,7 +317,8 @@ def discover(args, config, base):
                 or n == "Modelfile"
             ):
                 if not (
-                    package_dir
+                    p == only
+                    or package_dir
                     or re.search(
                         r"^(?:tokenizer|model|adapter|generation|chat_template|special_tokens|added_tokens|quantization|hf_quant|configuration|modeling|processing|modelfile)",
                         n,
@@ -375,6 +376,16 @@ def discover(args, config, base):
                     files.append((p, p, "unknown"))
                 else:
                     notes.append(str(p) + " unreadable or excluded link")
+        if only:
+            for p, fmt in extras:
+                if p == only:
+                    try:
+                        q = target(p)
+                    except (OSError, ValueError, RuntimeError, StopIteration):
+                        q = p
+                        fmt = "unknown"
+                    add(p, p, q, fmt)
+                    return
         if not files:
             return
         td = d / "additional_chat_templates"
@@ -452,7 +463,16 @@ def discover(args, config, base):
                 notes.append(str(root) + " nonlocal")
                 continue
             if root.is_file():
-                directory(root.parent, os.listdir(root.parent), root)
+                directory(
+                    root.parent,
+                    [root.name]
+                    if root.suffix.lower()
+                    in (".json", ".jinja", ".jinja2", ".yaml", ".yml", ".toml")
+                    or root.suffix.lower()[1:] in CODE
+                    or root.name == "Modelfile"
+                    else os.listdir(root.parent),
+                    root,
+                )
                 continue
             dev = root.stat().st_dev
             for name, dirs, names in os.walk(

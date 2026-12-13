@@ -1,6 +1,7 @@
 roots = []
 timeout = 3600
 header_mib = 16
+sidecar_mib = 32
 log_files = []
 # [references."/absolute/path"]
 # sha256 = "..."

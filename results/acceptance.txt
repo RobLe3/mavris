@@ -58,8 +58,16 @@ test57_configured_online_comparison_is_not_cached (__main__.TestAudit.test57_con
 test58_transient_error_retried (__main__.TestAudit.test58_transient_error_retried) ... ok
 test59_deterministic_gap_preserves_incomplete (__main__.TestAudit.test59_deterministic_gap_preserves_incomplete) ... ok
 test60_targeted_runtime_change_forces_fresh_scan (__main__.TestAudit.test60_targeted_runtime_change_forces_fresh_scan) ... ok
+test61_affine_order_all_widths (__main__.TestAudit.test61_affine_order_all_widths) ... ok
+test62_affine_pipeline_with_override (__main__.TestAudit.test62_affine_pipeline_with_override) ... ok
+test63_missing_bias_not_guessed (__main__.TestAudit.test63_missing_bias_not_guessed) ... ok
+test64_nonfinite_scale (__main__.TestAudit.test64_nonfinite_scale) ... ok
+test65_hardlink_different_packing (__main__.TestAudit.test65_hardlink_different_packing) ... ok
+test66_null_metadata_reports_real_check (__main__.TestAudit.test66_null_metadata_reports_real_check) ... ok
+test67_single_template_does_not_assess_siblings (__main__.TestAudit.test67_single_template_does_not_assess_siblings) ... ok
+test68_sidecar_budget_independent (__main__.TestAudit.test68_sidecar_budget_independent) ... ok
 
 ----------------------------------------------------------------------
-Ran 60 tests in 31.770s
+Ran 68 tests in 33.991s
 
 OK

@@ -149,7 +149,9 @@ def inspect_data(v, key="$", depth=0):
                     for a in ("bits", "group_size", "mode")
                     if a in x and isinstance(x[a], (int, str))
                 }
-                if k == "quantization" or "quantization" not in out["metadata"]:
+                if key == "$" and (
+                    k == "quantization" or "quantization" not in out["metadata"]
+                ):
                     out["metadata"]["quantization"] = q
                     out["metadata"]["layer_overrides"] = {
                         name: {
@@ -211,7 +213,80 @@ def windows(n, allowance):
     return [(0, w), ((n - w) // 2, w), (n - w, w)]
 
 
-def numerical(f, regions, budget=16_777_216):
+def affine_triplets(regions, config):
+    """Match only same-artifact, row-aligned MLX affine triplets."""
+    if not config:
+        return {}
+    index = {r[2]: r for r in regions}
+    matched = {}
+    for _, _, name, dtype, shape, _ in regions:
+        if dtype != "U32" or not name.endswith(".weight") or not shape:
+            continue
+        prefix = name[:-7]
+        override = config.get("layer_overrides", {}).get(prefix, {})
+        q = {**config.get("quantization", {}), **override}
+        bits, group = q.get("bits"), q.get("group_size")
+        if (
+            type(bits) != int
+            or bits not in (1, 2, 3, 4, 5, 6, 8)
+            or type(group) != int
+            or group not in (32, 64, 128)
+            or q.get("mode", "affine") != "affine"
+        ):
+            continue
+        scale = index.get(prefix + ".scales")
+        bias = index.get(prefix + ".biases")
+        if not scale or not bias:
+            continue
+        if scale[3] not in ("F16", "F32", "BF16") or scale[3:5] != bias[3:5]:
+            continue
+        groups = scale[4]
+        if (
+            not groups
+            or groups[:-1] != shape[:-1]
+            or shape[-1] * 32 != groups[-1] * group * bits
+        ):
+            continue
+        matched[name] = (bits, group, scale, bias)
+    return matched
+
+
+def affine_decode(raw, bits, scales, biases):
+    """MLX packs codes LSB first. Only the current bounded window is expanded."""
+    octets = np.frombuffer(raw, dtype=np.uint8)
+    digits = np.unpackbits(octets, bitorder="little").reshape(-1, bits)
+    codes = digits @ (1 << np.arange(bits, dtype=np.uint8))
+    groups = codes.reshape(scales.size, -1)
+    with np.errstate(all="ignore"):
+        return (
+            groups * scales.astype(np.float32)[:, None]
+            + biases.astype(np.float32)[:, None]
+        ).reshape(-1)
+
+
+def read_factor(f, region, index, count):
+    unit = np.dtype(FLOAT_TYPES[region[3]]).itemsize
+    offset = region[0] + unit * index
+    if offset + unit * count > region[1]:
+        raise Limit("factor range")
+    f.seek(offset)
+    raw = f.read(unit * count)
+    if len(raw) != unit * count:
+        raise Limit("short factor read")
+    values = np.frombuffer(raw, dtype=FLOAT_TYPES[region[3]])
+    if region[3] == "BF16":
+        values = (values.astype("<u4") << 16).view("<f4")
+    invalid = np.flatnonzero(~np.isfinite(values))
+    if invalid.size:
+        issue(
+            "WGT-007",
+            "nonfinite MLX scale or bias",
+            f"{region[2]} @ {offset + int(invalid[0]) * unit}",
+        )
+    return values
+
+
+def numerical(f, regions, budget=16_777_216, packing=None):
     from gguf import GGMLQuantizationType as Type, GGML_QUANT_SIZES
     from gguf.quants import dequantize
 
@@ -228,15 +303,21 @@ def numerical(f, regions, budget=16_777_216):
         budget=budget,
         by_dtype={},
         reference_distribution="NOT_PERFORMED",
-        packed="gguf.quants whole-block decode; other packed words never interpreted as floats",
+        packed="gguf.quants block decode and same-shard MLX affine triplets; no raw integer-to-float reinterpretation",
     )
+    affine = affine_triplets(regions, packing)
     supported = []
     for a, b, name, t, shape, step in sorted(regions):
+        if name in affine:
+            t = "MLX_AFFINE_" + str(affine[name][0])
         stats = numeric["by_dtype"].setdefault(
             t, dict(tensors=0, values=0, total=0, scale_fields=0)
         )
         stats["tensors"] += 1
-        if step and t in SCALE_FIELDS:
+        if name in affine:
+            bits, block, _, _ = affine[name]
+            unit = bits * block // 8
+        elif step and t in SCALE_FIELDS:
             block, unit = GGML_QUANT_SIZES[Type[t]]
             require(unit == step and (b - a) % unit == 0, "quantization span mismatch")
         elif t in FLOAT_TYPES and not step:
@@ -267,7 +348,16 @@ def numerical(f, regions, budget=16_777_216):
             raw = f.read(k * unit)
             if len(raw) != k * unit:
                 raise Limit("short numerical read")
-            if t in SCALE_FIELDS:
+            if name in affine:
+                bits, group, scale, bias = affine[name]
+                scales = read_factor(f, scale, i, k)
+                biases = read_factor(f, bias, i, k)
+                x = affine_decode(raw, bits, scales, biases)
+                if x.size != k * group:
+                    raise Limit("affine output length")
+                numeric["scale_fields"] += k * 2
+                stats["scale_fields"] += k * 2
+            elif t in SCALE_FIELDS:
                 for pos in SCALE_FIELDS[t]:
                     field = pos % unit
                     factors = np.ndarray(
@@ -345,7 +435,7 @@ def numerical(f, regions, budget=16_777_216):
         gap("no nonempty numerical data")
 
 
-def structure(f, fmt, size, cap):
+def structure(f, fmt, size, cap, packing=None):
     regions = []
     align = 1
     if fmt == "gguf":
@@ -417,6 +507,8 @@ def structure(f, fmt, size, cap):
             raise Limit("header budget")
         d = json.loads(f.read(n), object_pairs_hook=pairs)
         require(isinstance(d, dict), "invalid header")
+        if "__metadata__" in d:
+            out["checks"]["metadata_type"] = type(d["__metadata__"]).__name__
         inspect_data(d.pop("__metadata__", {}))
         for name, z in d.items():
             a, b = z["data_offsets"]
@@ -472,7 +564,7 @@ def structure(f, fmt, size, cap):
     if not regions and fmt == "safetensors":
         gap("metadata-only Safetensors; no weights to inspect")
     try:
-        numerical(f, regions)
+        numerical(f, regions, packing=packing)
     except (NotImplementedError, Limit, ValueError, TypeError, ArithmeticError) as exc:
         gap("numerical assessment stopped: " + type(exc).__name__)
 
@@ -503,13 +595,29 @@ def scanners(fmt):
         return
     mod = importlib.import_module("modelaudit.scanners." + fmt + "_scanner")
     r = getattr(mod, cls + "Scanner")().scan(str(path))
-    if not r.success:
-        failed = [
-            str(getattr(check, "name", "unnamed"))[:80]
-            for check in r.checks
-            if getattr(check, "passed", None) is False
-        ]
-        gap("ModelAudit inconclusive: " + ", ".join(failed[:3]))
+    reasons = r.metadata.get("scan_outcome_reasons", [])
+    reasons = (
+        [
+            x
+            for x in reasons
+            if isinstance(x, str) and re.fullmatch("[a-z0-9_]{1,96}", x)
+        ][:8]
+        if isinstance(reasons, list)
+        else []
+    )
+    failed = []
+    skipped = 0
+    for check in r.checks:
+        status = check.status.value
+        if status == "failed" and len(failed) < 8:
+            failed.append(str(check.name)[:80])
+        if status == "skipped":
+            skipped += 1
+    if not r.success or r.metadata.get("scan_outcome") == "inconclusive":
+        detail = ", ".join(failed[:3] or reasons[:3]) or "no cause reported"
+        gap("ModelAudit inconclusive: " + detail)
+    if skipped:
+        gap("ModelAudit skipped checks: " + str(skipped))
     for x in r.issues:
         sev = str(x.severity.value).lower()
         if sev not in ("info", "debug", "informational"):
@@ -527,6 +635,9 @@ def scanners(fmt):
     out["checks"]["ModelAudit"] = {
         "success": bool(r.success),
         "checks": len(r.checks),
+        "failed_checks": [re.sub(r"[^a-zA-Z0-9 _-]", "?", x) for x in failed],
+        "skipped_checks": skipped,
+        "outcome_reasons": reasons,
         "bytes_scanned": r.bytes_scanned,
     }
 
@@ -642,7 +753,14 @@ def run(f, fmt, cap):
                     raise Limit("archive expansion budget")
         f.seek(0)
     if fmt in ("safetensors", "gguf"):
-        structure(f, fmt, size, cap)
+        packing = None
+        if fmt == "safetensors":
+            data = sys.stdin.buffer.read((1 << 20) + 1)
+            if len(data) > 1 << 20:
+                raise Limit("quantization descriptor size")
+            if data:
+                packing = json.loads(data, object_pairs_hook=pairs)
+        structure(f, fmt, size, cap, packing)
     elif fmt in ("source", "text", "index", "manifest"):
         if size > cap:
             raise Limit("sidecar budget")

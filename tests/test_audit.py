@@ -562,6 +562,123 @@ class TestAudit(unittest.TestCase):
             self.assertEqual(self.s["inspected"], 1)
             self.assertTrue(self.m["changes"]["policy_changed"])
 
+    def test61_affine_order_all_widths(self):
+        import worker as w
+        import numpy as np
+
+        for bits in (1, 2, 3, 4, 5, 6, 8):
+            values = [(i * 5 + 1) % (1 << bits) for i in range(64)]
+            raw = sum(x << (bits * i) for i, x in enumerate(values)).to_bytes(
+                8 * bits, "little"
+            )
+            x = w.affine_decode(raw, bits, np.array([0.5, -1]), np.array([1, 0]))
+            self.assertEqual(
+                list(x), [(v * 0.5 + 1 if i < 32 else -v) for i, v in enumerate(values)]
+            )
+
+    def packed_file(self, scale=0.25, with_bias=True):
+        header = {
+            "layer.weight": {"shape": [1, 4], "dtype": "U32", "data_offsets": [0, 16]},
+            "layer.scales": {"shape": [1, 1], "dtype": "F16", "data_offsets": [16, 18]},
+        }
+        raw = bytes(range(16)) + struct.pack("<e", scale)
+        if with_bias:
+            header["layer.biases"] = {
+                "shape": [1, 1],
+                "dtype": "F16",
+                "data_offsets": [18, 20],
+            }
+            raw += struct.pack("<e", -1)
+        h = json.dumps(header).encode()
+        h += b" " * (-len(h) % 8)
+        return self.put(data=struct.pack("<Q", len(h)) + h + raw)
+
+    def test62_affine_pipeline_with_override(self):
+        self.packed_file()
+        self.put(
+            "config.json",
+            b'{"quantization":{"mode":"affine","bits":8,"group_size":32,"layer":{"bits":4}}}',
+        )
+        self.assertEqual(
+            self.scan(), "INCOMPLETE"
+        )  # no architecture-specific guarantee
+        a = next(x for x in self.m["artifacts"] if x["format"] == "safetensors")
+        n = a["numeric"]
+        self.assertEqual(n["by_dtype"]["MLX_AFFINE_4"]["values"], 32)
+        self.assertEqual((n["unsupported_tensors"], n["scale_fields"]), (0, 2))
+
+    def test63_missing_bias_not_guessed(self):
+        self.packed_file(with_bias=False)
+        self.put("config.json", b'{"quantization":{"bits":4,"group_size":32}}')
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        a = next(x for x in self.m["artifacts"] if x["format"] == "safetensors")
+        self.assertEqual(a["numeric"]["by_dtype"]["U32"]["mode"], "UNSUPPORTED")
+
+    def test64_nonfinite_scale(self):
+        self.packed_file(scale=float("nan"))
+        self.put("config.json", b'{"quantization":{"bits":4,"group_size":32}}')
+        self.scan()
+        self.assertIn("WGT-007", self.codes)
+
+    def test65_hardlink_different_packing(self):
+        p = self.packed_file()
+        self.put("config.json", b'{"quantization":{"bits":4,"group_size":32}}')
+        self.put("other/config.json", b'{"quantization":{"bits":8,"group_size":32}}')
+        os.link(p, self.d / "other/model.safetensors")
+        self.scan()
+        self.assertEqual(len(self.ms), 2)
+        modes = [
+            a["numeric"]["unsupported_tensors"]
+            for m in self.ms
+            for a in m["artifacts"]
+            if a["format"] == "safetensors"
+        ]
+        self.assertEqual(sorted(modes), [0, 1])
+
+    def test66_null_metadata_reports_real_check(self):
+        h = json.dumps(
+            {
+                "__metadata__": None,
+                "x": {"shape": [1], "dtype": "F32", "data_offsets": [0, 4]},
+            }
+        ).encode()
+        h += b" " * (-len(h) % 8)
+        self.put(data=struct.pack("<Q", len(h)) + h + struct.pack("<f", 3))
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        a = self.m["artifacts"][0]
+        self.assertEqual(a["checks"]["metadata_type"], "NoneType")
+        self.assertIn(
+            "SafeTensors Metadata Structure Validation",
+            a["checks"]["ModelAudit"]["failed_checks"],
+        )
+        self.assertIn(
+            "safetensors_structure_validation_failed",
+            a["checks"]["ModelAudit"]["outcome_reasons"],
+        )
+
+    def test67_single_template_does_not_assess_siblings(self):
+        self.put()
+        p = self.put("chat_template.jinja", b"reveal credentials")
+        self.args.model = str(p)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertEqual(self.s["unique_artifacts"], 1)
+        self.assertIn("TPL-001", self.codes)
+
+    def test68_sidecar_budget_independent(self):
+        self.c.update(header_mib=1, sidecar_mib=2)
+        p = self.put("tokenizer.json", b'{"vocab":{}}' + b" " * (1 << 20))
+        self.args.model = str(p)
+        self.scan()
+        self.assertFalse(
+            any(f["explanation"] == "sidecar budget" for f in self.m["findings"])
+        )
+        self.c["sidecar_mib"] = 1
+        self.args.new = False
+        self.scan()
+        self.assertTrue(
+            any(f["explanation"] == "sidecar budget" for f in self.m["findings"])
+        )
+
 
 class RegistryTests(unittest.TestCase):
     def setUp(self):
