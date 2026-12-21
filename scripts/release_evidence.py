@@ -47,7 +47,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "90c5c1da1be117ae63ac79ca1b56a7990fb321b696fc72cf8b3431b1ec3ec84a"
+SDIST_HASH = "2ba47e74c73610bf464058234169e8c14403cad1d4ceebb5b60954cfe4d78568"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (
@@ -700,6 +700,7 @@ def bundle(system, wheels, out):
         for item in (
             "README.md",
             "SECURITY.md",
+            "LICENSE",
             "NOTICE.md",
             "THIRD_PARTY_NOTICES.md",
             *setup.LOCKS[system][::2],
@@ -909,6 +910,7 @@ def generate(args, out):
         "scripts/release_evidence.py",
         "README.md",
         "SECURITY.md",
+        "LICENSE",
         "NOTICE.md",
         "THIRD_PARTY_NOTICES.md",
         "LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",
@@ -919,7 +921,7 @@ def generate(args, out):
         "scripts/crypto_markers.py",
         *(p for profile in profiles.values() for p in profile[::2]),
     ):
-        if name.startswith("LICENSES/"):
+        if name == "LICENSE" or name.startswith("LICENSES/"):
             require(
                 digest(ROOT / name) in app["notices"].values(),
                 "Packaged notice mismatch",

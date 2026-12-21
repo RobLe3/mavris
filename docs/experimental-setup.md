@@ -221,11 +221,11 @@ The test creates its own home, prefix and synthetic inputs. Without --previous i
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
 and temporary staging. Use only a reviewed candidate and approved wheel set.
 
-## Test record · 088a2e3
+## Test record · 992449b
 
-Private 1.1.0.dev1 candidate from 0a9b904. The app wheel SHA-256 was
+Private 1.1.0.dev1 candidate from 939cde6. The app wheel SHA-256 was
 `82ca9ba13ce49bd081cd78d066a4867caa76a1779aea43d4f7d363a38eb9f309`.
-Rebuilding on macOS at 088a2e3 gave identical bytes. The Linux source
+Rebuilding on macOS at 992449b gave identical bytes. The Linux source
 installer independently produced that digest using the same build pins.
 These observations concern this wheel, not future builds, installers or
 the reproducibility of the entire distribution.
@@ -261,7 +261,7 @@ syscalls. Doctor intentionally probes loopback bind; a successful run
 without external connectivity is not evidence that no network calls
 were attempted. No real model or incident data was used.
 
-### Attribution refresh · f392e12
+### Attribution refresh · c4942a2
 
 The [private evidence record](licensing.md) supersedes the earlier wheel
 hash for setup. The only wheel changes were two notice files and RECORD.
@@ -270,15 +270,15 @@ arm64. The Debian arm64 container rebuilt it from source offline to the
 same pinned digest and passed installation, doctor, history and removal
 with the registry retained. No cross-version migration is claimed.
 
-### Source notice refresh · b829d51
+### Source notice refresh · ad0c481
 
-Use the latest [reviewed pins](licensing.md#updated-notices-and-private-artifacts--b829d51).
+Use the latest [reviewed pins](licensing.md#updated-notices-and-private-artifacts--ad0c481).
 The new source build passed offline installation, doctor, history and
 state-preserving removal in the Debian arm64 container. The matching
 wheel passed setup_cli.py on macOS arm64. These tests do not clear the
 native dependency review.
 
-### Prerequisite verification · a306e95
+### Prerequisite verification · 7c33717
 
 On macOS 27.2.1 ARM64 and the unprivileged, network-disabled Debian 13
 ARM64 container, `python3.12 -IB tests/test_setup.py` passed **9/9 on each**.
@@ -299,8 +299,8 @@ upgrade or qualification of another architecture. No user state was migrated.
 
 The source installation at rc15 is still protected. This exercise covers
 managed **wheel to wheel** upgrade only, not conversion of a source
-installation. Start with a trusted export of cd5ddc0 as the previous
-checkout, its reviewed build13 wheel and b123e01 as the current checkout.
+installation. Start with a trusted export of d145d9c as the previous
+checkout, its reviewed build13 wheel and 6b78c14 as the current checkout.
 The [private hashes](licensing.md) distinguish the approved builds.
 The test executes the previous install.sh, so never use an untrusted
 checkout. It supplies both installers a new temporary home and prefix.
@@ -347,7 +347,7 @@ CLI checks passed. In the Debian container the nine installer controls
 also passed. Two local builds produced byte-identical wheels and source
 archives; this observation does not establish reproducibility elsewhere.
 
-## Removal verification · fddff2e
+## Removal verification · 95bf0a1
 
 For each review17 archive the disposable offline test ran twice: once
 with the default uninstall and once with --test-removal. Both passed
@@ -376,7 +376,7 @@ Never use setup to change a model or bypass an isolation failure.
 | Symptom | Action and successful control |
 |---|---|
 | Unsupported interpreter, architecture or native prerequisite | Run `./install.sh --dry-run` and follow [prerequisite diagnostics](#private-checkout). A supported host must pass preflight before installation. Windows and Intel are not tested targets. |
-| Missing wheel or digest mismatch | Stop. Reacquire the approved set through a trusted channel. Check the [release record](licensing.md#discovery-build--36179d0). Retry only with a verified set. Do not edit pins. |
+| Missing wheel or digest mismatch | Stop. Reacquire the approved set through a trusted channel. Check the [release record](licensing.md#discovery-build--77f99f2). Retry only with a verified set. Do not edit pins. |
 | Command conflict or missing command | Check `command -v mavris` and `command -v model-audit`. Do not overwrite another program. Use the absolute managed path printed by setup. For a missing managed launcher run `./install.sh --repair` then `mavris --doctor`. |
 | Active audit or failed upgrade | Let the audit finish. Never remove the lock. After a rejected activation verify the previous command and history. For invalid TOML restore your own last known valid configuration, check `mavris --history`, then retry `./install.sh --upgrade`. Verify doctor and compare prior reports. |
 | Doctor exits 40 | Stop using the installation. For drift, use a separately trusted installer. Check ownership, links and private permissions before restoring known-good state. Do not delete the database. If tampering is suspected preserve evidence before repair. Require matching diagnostics from both commands. |
@@ -387,8 +387,8 @@ Never use setup to change a model or bypass an isolation failure.
 
 ### Recovery controls
 
-For source 36179d0 use the [lifecycle test](#reproduce-the-lifecycle-test)
-with `--previous /path/to/ca91004 /path/to/dev3.whl` before the current wheel
+For source 77f99f2 use the [lifecycle test](#reproduce-the-lifecycle-test)
+with `--previous /path/to/594ebbb /path/to/dev3.whl` before the current wheel
 and wheel directories. Use the actual pinned dev3 wheel filename. The
 test deliberately damages disposable state only. It checks refusal before
 overwrite, failed activation, restored configuration and prior history,
@@ -408,13 +408,13 @@ an extra package file, overly broad config permissions, a linked registry
 and a modified notice. After restoring the test inputs, both preserved the
 earlier history across upgrade and repair. Default uninstall retained the
 configuration, registry, prior report, synthetic model and unmanaged marker.
-See [platform results](platform-support.md#discovery-and-setup--36179d0).
+See [platform results](platform-support.md#discovery-and-setup--77f99f2).
 
 ### Dev4 offline connection checks
 
 Run only in the disposable, unprivileged, network-disabled ARM64 Linux
 container described in [platform support](platform-support.md). Use the
-verified archive and digest from the [dev4 record](licensing.md#discovery-build--36179d0).
+verified archive and digest from the [dev4 record](licensing.md#discovery-build--77f99f2).
 With core dumps disabled, run each control in a fresh container:
 
     python3.12 -IB tests/offline_cli.py --linux-egress-observe ARCHIVE SHA256
@@ -446,8 +446,8 @@ C05 remains open pending independent Mac observation and target coverage.
 
 ### Dev5 upgrade
 
-Source df42d89 and [dev5 wheel](licensing.md#worker-identity-build--df42d89)
-with the previous installer from 703cf52 and the pinned dev4 wheel. On both
+Source dbfa7f3 and [dev5 wheel](licensing.md#worker-identity-build--dbfa7f3)
+with the previous installer from c5b3ec5 and the pinned dev4 wheel. On both
 ARM64 hosts in the [worker test](platform-support.md#worker-identity-controls),
 tests/setup_cli.py --previous passed the staged upgrade, lock refusal,
 failure recovery, doctor tamper checks, repair and removal controls. History,
@@ -459,7 +459,7 @@ and source list, so two setup tests stopped at the lock check instead of
 their intended assertions. Repeated all nine with the complete requirements
 directory and unchanged code. Use the complete reviewed checkout.
 
-### Offline mode binding · b362db0
+### Offline mode binding · c3da17b
 
 The old script selected archive mode by its filename. A renamed script
 could enter the source installer path. That did not demonstrate a download.
@@ -474,7 +474,7 @@ On macOS 27.2.1 ARM64 (CPython 3.12.8) and the network-disabled Debian 13
 ARM64 container (CPython 3.12.13), tests/test_setup.py passed 11/11
 per environment. Mocked HTTPS exercised a successful source download,
 redirect refusal and archive-mode refusal before connection creation.
-Mac release tests passed 11/11. Both [refreshed archives](licensing.md#offline-installer-refresh--b362db0)
+Mac release tests passed 11/11. Both [refreshed archives](licensing.md#offline-installer-refresh--c3da17b)
 rejected renaming offline_setup.py to setup.py (40), abbreviated uninstall
 (2), altered and absent wheels, and external wheel directories.
 
@@ -488,7 +488,7 @@ No claim of OS-level network containment follows from build-mode checks.
 
 ### Mac build-step network restriction
 
-Installer 89ed79e, [private review31 archives](licensing.md#provisioning-rehearsal--89ed79e).
+Installer 1389c06, [private review31 archives](licensing.md#provisioning-rehearsal--1389c06).
 On macOS, setup runs venv (including its child processes), pip install,
 pip check and source builds under a deny-network sandbox. All pip installs
 use verified local wheels. There is no unrestricted retry. Online acquisition
@@ -518,32 +518,32 @@ attempts across all Mac processes. C05 remains open.
 
 ### dev8 rehearsal
 
-The macOS ARM64 disposable dev7 to dev8 upgrade at b6ba941 passed the
+The macOS ARM64 disposable dev7 to dev8 upgrade at 605fd1f passed the
 active-lock and failed-activation checks, staged replacement, integrity
 negatives, repair and history comparison. Uninstall preserved the synthetic
 model, configuration, report, registry and unmanaged marker. This was not
 an upgrade of the installed rc15 auditor. For both ARM64 offline archive
-results see [the build record](licensing.md#offline-review-build--b6ba941).
+results see [the build record](licensing.md#offline-review-build--605fd1f).
 
 ### dev9 rehearsal
 
 The same disposable macOS ARM64 setup_cli.py exercise passed for
-dev8 to dev9 at f298f9c, including failed activation, repair, retained
+dev8 to dev9 at b205db4, including failed activation, repair, retained
 history and uninstall. This tested ordinary state, not migration of
 experimental publisher approvals. The installed rc15 auditor was not
-upgraded. See [dev9 archive results](licensing.md#signed-assessment-build--f298f9c).
+upgraded. See [dev9 archive results](licensing.md#signed-assessment-build--b205db4).
 
 ### dev10 rehearsal
 
-The macOS ARM64 disposable dev9 to dev10 upgrade at 84e6bb5 passed
+The macOS ARM64 disposable dev9 to dev10 upgrade at 50b1268 passed
 the failed-activation and active-lock controls, staged upgrade, integrity
 negatives, repair, retained history and default uninstall checks. No change
 to the installed rc15 auditor or live registry. See the [dev10 archive
-results](licensing.md#selective-refresh-build--84e6bb5).
+results](licensing.md#selective-refresh-build--50b1268).
 
 ### dev12 rehearsal
 
-Both [ARM64 archives](licensing.md#package-assessment-build--8177382)
+Both [ARM64 archives](licensing.md#package-assessment-build--eec2cd7)
 passed offline setup, both doctor checks, inert QUICK, command scope,
 missing/modified/external wheel rejection and removal. Linux observed
 the positive and denied controls and no covered egress attempts during
@@ -598,9 +598,9 @@ reported cancellation and restored its previous handler. The Mac suite
 passed 15/15. Linux passed 14/14 applicable tests; the Mac sandbox
 control was skipped. No production installation or registry was targeted.
 
-For the [lifecycle test](../tests/setup_cli.py) at 725e52c on macOS
+For the [lifecycle test](../tests/setup_cli.py) at eb1c2fb on macOS
 27.2.1 ARM64 and local network-disabled Debian 13 ARM64, use the dev11
-checkout a2a4a87 and its reviewed wheel as the previous pair. Both runs
+checkout 0b4a91c and its reviewed wheel as the previous pair. Both runs
 sent SIGTERM after the new venv configuration appeared. Setup exited 40
 and removed the incomplete stage. The previous pointer, doctor output,
 legacy command history, configuration and saved report matched. Both
@@ -610,7 +610,7 @@ disposable previous-version tests, not an upgrade of installed rc15.
 
 ### dev13 rehearsal
 
-At 46fdfc4, both [ARM64 offline bundles](licensing.md#dev13-discovery-build)
+At 124026d, both [ARM64 offline bundles](licensing.md#dev13-discovery-build)
 passed the 215-entry manifest and 90-wheel checks, damaged dependency
 refusal, doctor, inert QUICK and default removal. The local Debian egress
 observer recorded its positive controls and no covered setup attempt.
@@ -623,7 +623,7 @@ model and unmanaged marker. No change to the installed rc15 baseline.
 
 ### dev14 rehearsal
 
-At 9aeda25, both [ARM64 offline bundles](licensing.md#dev14-path-filter-build)
+At d38e931, both [ARM64 offline bundles](licensing.md#dev14-path-filter-build)
 passed verification of 215 entries, 90 wheels, bad dependency rejection,
 two doctor calls, inert inspection and removal. The local Debian container
 observer saw its controls and no covered egress attempt during installation.
@@ -635,7 +635,7 @@ repair, and preserved history and user files on removal.
 ### dev15 rehearsal
 
 Both [ARM64 offline bundles](licensing.md#dev15-component-evidence) at
-f6dcc64 passed the 215-entry and 90-wheel checks, damaged dependency rejection,
+d7b36d5 passed the 215-entry and 90-wheel checks, damaged dependency rejection,
 two doctor calls, inert inspection and removal. The local Debian container
 observer saw its controls and no covered connection attempt during setup.
 Mac whole-tree observation remains open. On the Mac the disposable dev14
@@ -644,7 +644,7 @@ repair, history preservation and uninstall checks.
 
 ### dev16 rehearsal
 
-Application and installer 913b328. The dev15 → dev16 disposable upgrade
+Application and installer 7864f9d. The dev15 → dev16 disposable upgrade
 exercise passed on macOS and local Debian ARM64. Both launchers and the
 module rejected an alternate home. Linux also refused a changed XDG data
 directory. The alternate directory stayed empty. With the registry moved

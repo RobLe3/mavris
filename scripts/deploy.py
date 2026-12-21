@@ -11,7 +11,7 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-# Exact launcher shipped at c42dfd7; no other existing command can be adopted.
+# Exact launcher shipped at 87b9454; no other existing command can be adopted.
 PRIOR = "2a71fdba5c90e26b45cdcc382580695ae3ebf4fced9360ecf211cd7f158fbe2d"
 
 

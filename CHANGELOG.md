@@ -4,6 +4,13 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev17 · experimental
+
+- Apply Apache-2.0 to original code. Include the license in the source,
+  wheel and offline setup archives. Third-party terms are unchanged.
+- Update active revision references after replacing personal Git email
+  metadata. Historical reports and model state are unchanged.
+
 ## 1.1.0.dev16 · experimental
 
 - Managed wheel installs now check the state directory and database file

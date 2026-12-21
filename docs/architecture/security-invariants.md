@@ -11,7 +11,7 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | INV-005 | Scanner failure is not negative threat evidence. | VERIFIED T25–26,101 and X T120–121 including simultaneous BLOCK and zero checks. |
 | INV-006 | Absence of detections is not proof of safety. | VERIFIED counterexample T47 and unverified origin T15. |
 | INV-007 | QUICK cannot confer fresh full PASS. | VERIFIED T45–48,55. |
-| INV-008 | TARGETED cannot renew stale or uninspected properties. | VERIFIED 0afd7f3 T138–142 and disposable CLI, development controls; see dev9 below. |
+| INV-008 | TARGETED cannot renew stale or uninspected properties. | VERIFIED 7b72793 T138–142 and disposable CLI, development controls; see dev9 below. |
 | INV-009 | Local hashes never replace independent references. | VERIFIED T14–15,34,56. |
 | INV-010 | Severity and confidence are independent. | VERIFIED T76 and X T123: changing the disposition does not increase evidence confidence. |
 | INV-011 | Instructions do not establish execution. | VERIFIED T28–29,78. |
@@ -29,7 +29,7 @@ Classify gaps using [coverage evidence](../../results/COVERAGE.md). An external 
 
 ### dev9 regression scope
 
-At f298f9c both local ARM64 test environments passed T01–149,
+At b205db4 both local ARM64 test environments passed T01–149,
 19 evidence tests and the controls.py positive and denial checks.
 This adds Linux container evidence for INV-008 and INV-015. The
 [signed controls](../../signatures/README.md#signed-assessment-controls)
@@ -39,7 +39,7 @@ or proof that a cross-host cache transfer is valid. INV-019 remains open.
 
 ### dev15 reference and scope controls
 
-At f6dcc64, T155 separates unverified model files from matched configuration,
+At d7b36d5, T155 separates unverified model files from matched configuration,
 then checks historical reuse and a change to the effective reference policy
 (INV-009, INV-015). T156 supplies a simulated LFS digest different from a
 matching configured pin. The result requires review. Targeted provenance

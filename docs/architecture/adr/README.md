@@ -15,7 +15,7 @@ See the [acceptance ledger](../../qualification/definition-of-done.md) for revis
 - [ADR-009 · Local-first privacy](ADR-009.md) — ACCEPTED
 - [ADR-010 · Versioned policy and reuse](ADR-010.md) — ACCEPTED
 - [ADR-011 · Dependency-managed distribution](ADR-011.md) — ACCEPTED
-- [ADR-012 · Licensing and attribution](ADR-012.md) — PROPOSED
+- [ADR-012 · Licensing and attribution](ADR-012.md) — ACCEPTED
 - [ADR-013 · Independent identity](ADR-013.md) — ACCEPTED
 - [ADR-014 · Qualification is not publication](ADR-014.md) — ACCEPTED
 - [ADR-015 · Comparative value qualification](ADR-015.md) — ACCEPTED

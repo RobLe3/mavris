@@ -75,7 +75,7 @@ requirements.
 
 ## Verification evidence
 
-Source 51143a8. Run `python3.12 -IB tests/test_signature_pack.py -v`
+Source dc3a6b9. Run `python3.12 -IB tests/test_signature_pack.py -v`
 with the locked development dependencies. Six tests passed on macOS
 27.2.1 ARM64 with CPython 3.12.8 under a deny-network profile and six
 passed in the network-disabled Debian 13 ARM64 container with CPython
@@ -92,7 +92,7 @@ No production signature, publisher approval or live registry was involved.
 
 ## Registry controls
 
-At fbf48e9, **only the development library** in registry.py manages local
+At 2fbd92a, **only the development library** in registry.py manages local
 trust and activation. Neither verify.py nor the installed MAVRIS CLI uses
 this store. Never point the test harness at production state. Run
 `python3.12 -IB tests/test_pack_registry.py -v` with the same dependencies
@@ -129,7 +129,7 @@ an inert digest, rotating a key, rejecting a foreign signer, forced COMMIT
 failure, expiry, corrupt stored data and overlapping rule IDs. No Windows
 or x86-64 results. A snapshot is not a continuous revocation check. The
 registry trusts its local storage and clock; it cannot detect restoration
-of an entire older database. At fbf48e9 no production trust anchors, remote rule
+of an entire older database. At 2fbd92a no production trust anchors, remote rule
 revocation protocol, automatic cache invalidation, YARA import, report
 integration or network freshness service was provided.
 
@@ -167,7 +167,7 @@ the expected change to `observation=reused`. The current CLI deliberately
 only consumes the legacy supplement. Repeat this gate when integrating
 signed content, checking that neither source overwrites the other.
 
-At 5410f90 both ARM64 environments above passed 6 verifier, 11 registry and
+At 5170620 both ARM64 environments above passed 6 verifier, 11 registry and
 5 legacy tests each, plus the CLI coexistence scenario. This does not
 qualify a packaged signed-pack installer or the production audit path.
 
@@ -198,7 +198,7 @@ requires trusted SQLite storage. It does not change snapshots already in
 memory, withdraw other indicator kinds that could describe the same
 incident, or handle signed remote revocation lists.
 
-At c5eb713 both disconnected ARM64 environments passed all 13 registry
+At af40ade both disconnected ARM64 environments passed all 13 registry
 tests and 6 verifier tests. The CLI coexistence scenario passed on both
 hosts. The two added registry tests cover alias removal, unaffected matches,
 correction, withdrawal rollback, restart, replay and publisher separation.
@@ -245,10 +245,10 @@ calls for the indicated follow-up. Gaps in the pack snapshot remain visible.
 
 The output is a change list, not a coverage summary. An empty stream is
 not an approval. If SQLite or parsing fails, discard the partial comparison.
-At 529dc07 the installed application did not consume these packs.
+At fc2bbb0 the installed application did not consume these packs.
 See [dev9 assessment controls](#signed-assessment-controls) for the later integration.
 
-At 529dc07 both ARM64 test environments passed 5/5 tests in
+At fc2bbb0 both ARM64 test environments passed 5/5 tests in
 `tests/test_reassess.py`, 6 verifier and 13 registry tests. The
 `tests/rules_cli.py --coexist` scenario reproduced the two original hash
 matches in the first four synthetic runs while both model paths were
@@ -302,7 +302,7 @@ worker uses a two-second match timeout and a supervised wall deadline
 (default 10 seconds); no unrestricted retry. Reject invalid manifests
 and unsupported profiles before launching a worker.
 
-At a42553a the two ARM64 environments above each passed 5/5 YARA tests,
+At 848c608 the two ARM64 environments above each passed 5/5 YARA tests,
 6/6 envelope tests, 13/13 registry tests and 5/5 reassessment tests, plus
 the legacy coexistence exercise. An inert sleeping worker was terminated
 at the one-second test deadline. This exercised external supervision, not
@@ -322,7 +322,7 @@ trust, approval, activation or production coverage.
 
 ## Persistent restricted YARA controls
 
-Source 1d52d51. This extends the preceding review experiment in the
+Source 77b66fd. This extends the preceding review experiment in the
 development library only. Nothing here changes the installed command,
 bundled Radar rules, candidates or production database.
 
@@ -371,7 +371,7 @@ reviewed isolated CPython environment. No Windows or x86-64 results.
 
 ## Installed review controls
 
-At b6ba941, tests/package_contents.py checked exact source and wheel
+At 605fd1f, tests/package_contents.py checked exact source and wheel
 allowlists and module bytes. The four packaged modules are verify,
 registry, reassess and yara_review. Research candidates, test keys and
 fixture rules are excluded. The library still requires an explicitly
@@ -400,7 +400,7 @@ This dev8 test did not cover signed-pack effects on application decisions.
 
 ## Signed assessment controls
 
-Experimental dev9 (f298f9c) consumes signed releases in a **disposable
+Experimental dev9 (b205db4) consumes signed releases in a **disposable
 audit registry**. It ships no approved publisher, pack or candidate. Do
 not initialize pack tables in an older deployment: rc15 does not know
 about these controls and cannot enforce them. Neither the review command
@@ -453,7 +453,7 @@ fixture, INCOMPLETE with a pinned but pending pack, BLOCK on activation,
 reuse of that BLOCK, and INCOMPLETE after withdrawal. The original BLOCK
 report remained unchanged. No production trust or model state was used.
 
-At eaaabfb, tests/test_reassess.py added a current-decision control to
+At 3af7358, tests/test_reassess.py added a current-decision control to
 the five historical cases. All six passed in both source and installed
 modes on both ARM64 environments. The test supplied synthetic observations
 to the decision path, not files to parsers. All seven low-confidence
@@ -467,7 +467,7 @@ worker. These are bounded contract tests, not detection-rate estimates.
 
 ## Selective refresh in dev10
 
-Source 84e6bb5 supersedes dev9's package-wide fallback for two cases.
+Source 50b1268 supersedes dev9's package-wide fallback for two cases.
 It changes --new, not --full. Activating a pack does not start an audit.
 All results below used disposable registries. No key or rule was approved
 for use on the workstation.
@@ -516,7 +516,7 @@ In tests/rules_cli.py --coexist a new configuration rule found the
 inert marker after 33 sidecar bytes and zero ordinary fingerprint bytes.
 The pre-existing BLOCK was retained. These byte counters demonstrate
 work avoided on these fixtures, not a measured workstation speedup.
-At 608df5c, tests/evidence_check.py reconciled the two subsequent full
+At 15105d5, tests/evidence_check.py reconciled the two subsequent full
 reports against SQLite and HTML on both hosts. tests/test_evidence.py
 passed 22 checks including refusal of a hidden pack gap, absent member
 receipt and wrong member extent. This checks internal consistency,

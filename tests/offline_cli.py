@@ -157,6 +157,7 @@ def exercise(archive, expected, root, removal):
         assert sum(m.size for m in entries) < 512 << 20
         src.extractall(root, filter="data")
     base = root / name
+    assert digest(base / "LICENSE") == "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     script = base / "install.sh"
     # Tar data extraction may normalize permissions; the file list is fixed.
     manifest = (base / "SHA256SUMS").read_text().splitlines()

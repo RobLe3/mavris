@@ -28,7 +28,7 @@ recorded in NOTICE.md.
 
 The campaign digests in rules/seed.json are attributed to the Malspark
 investigation in NOTICE.md. No license for the article's prose is implied.
-The proposed license for original MAVRIS work does not replace these terms.
+The Apache-2.0 license for original MAVRIS code does not replace these terms.
 
 ## Dependency inventory
 

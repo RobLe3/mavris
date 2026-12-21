@@ -4,10 +4,12 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mavris"
-version = "1.1.0.dev16"
+version = "1.1.0.dev17"
 description = "MAVRIS — Model Artifact Verification, Risk and Integrity Scanner"
 requires-python = ">=3.12,<3.13"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE.md"]
 classifiers = ["Private :: Do Not Upload"]
 dependencies = ["platformdirs==4.14.10"]
 

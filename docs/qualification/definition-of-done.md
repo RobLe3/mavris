@@ -21,11 +21,11 @@ these counts now and every ten minutes. Ctrl-C stops the display. Without
 The overall count sums A–E; S is reported separately. This foreground
 display starts no scans and does not send chat notifications.
 
-**Revision key.** RC15 = [15e8509](https://github.com/RobLe3/mavris/commit/15e8509) ([test record](../../results/acceptance-rc15.txt));
-RC14 = [5fe2bdd](https://github.com/RobLe3/mavris/commit/5fe2bdd) ([test record](../../results/acceptance-rc14.txt));
-RC13 = [803f9c7](https://github.com/RobLe3/mavris/commit/803f9c7) ([test record](../../results/acceptance-rc13.txt)); Z = [92a3579](https://github.com/RobLe3/mavris/commit/92a3579) (rc12, [test record](../../results/acceptance-rc12.txt)); Y = [4bc0de6](https://github.com/RobLe3/mavris/commit/4bc0de6) (rc11, [test record](../../results/acceptance-rc11.txt)); X = [ba34334](https://github.com/RobLe3/mavris/commit/ba34334) (rc10, [test record](../../results/acceptance-rc10.txt)); M = [6b6ab14](https://github.com/RobLe3/mavris/commit/6b6ab14)
-(MAVRIS rc9); S = [c42dfd7](https://github.com/RobLe3/mavris/commit/c42dfd7)
-(scanner corrections); F = [839a767](https://github.com/RobLe3/mavris/commit/839a767)
+**Revision key.** RC15 = [5754e7d](https://github.com/RobLe3/mavris/commit/5754e7d) ([test record](../../results/acceptance-rc15.txt));
+RC14 = [bfc3f43](https://github.com/RobLe3/mavris/commit/bfc3f43) ([test record](../../results/acceptance-rc14.txt));
+RC13 = [e8eb3ab](https://github.com/RobLe3/mavris/commit/e8eb3ab) ([test record](../../results/acceptance-rc13.txt)); Z = [45e189d](https://github.com/RobLe3/mavris/commit/45e189d) (rc12, [test record](../../results/acceptance-rc12.txt)); Y = [16f92f4](https://github.com/RobLe3/mavris/commit/16f92f4) (rc11, [test record](../../results/acceptance-rc11.txt)); X = [17bf58a](https://github.com/RobLe3/mavris/commit/17bf58a) (rc10, [test record](../../results/acceptance-rc10.txt)); M = [b4f541e](https://github.com/RobLe3/mavris/commit/b4f541e)
+(MAVRIS rc9); S = [87b9454](https://github.com/RobLe3/mavris/commit/87b9454)
+(scanner corrections); F = [ac0bb2d](https://github.com/RobLe3/mavris/commit/ac0bb2d)
 (rc7 broad run); P = [qualification plan](../qualification-plan.md) as of M.
 T numbers refer to [shared tests](../../tests/test_audit.py), R to
 [report controls](../../tests/test_evidence.py). [Results](../../results/STATUS.md)
@@ -55,54 +55,54 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A16 | Record final build-specific qualification and required targeted rechecks | F through [RC15 results](../../results/STATUS.md) | SATISFIED | RC15 only; reopen for material candidate changes |
 | A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
 | A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | SATISFIED | Existing macOS arm64 deployment only; no stable release |
-| B01 | Run one OS-neutral security core without host commands in policy | 0a2c5ee [shared policy](../platform-support.md#development-evidence--0a2c5ee) | SATISFIED | Native target qualification separate |
-| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 8516ef5 [mount policy](../platform-support.md#mount-policy-and-cache-links), T137, T149, 46fdfc4 [T152–154](../platform-support.md#discovery-snapshots), 9aeda25 [Windows preflight](../platform-support.md#windows-discovery-preflight) | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
-| B03 | Build sdist and wheel, verify both console names and python -m mavris | 0a8a0f5 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
-| B04 | Reproduce resolution with approved target and build locks | 2cc20ed [native offline resolution](../platform-support.md#native-offline-dependency-resolution) | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--36179d0); other targets pending |
-| B05 | Verify hashes, sources, ABI and wheel availability per claimed target | 086a1a1 [wheel checks](../platform-support.md#linux-worker-experiment--11-development), 641847d [ELF requirements](../platform-support.md#linux-abi-requirements), [ARM64 deployment targets](../platform-support.md#mac-deployment-requirements) and [Windows PE declarations](../platform-support.md#windows-candidate-dll-requirements) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
+| B01 | Run one OS-neutral security core without host commands in policy | e2c7b57 [shared policy](../platform-support.md#development-evidence--e2c7b57) | SATISFIED | Native target qualification separate |
+| B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 2b55a71 [mount policy](../platform-support.md#mount-policy-and-cache-links), T137, T149, 124026d [T152–154](../platform-support.md#discovery-snapshots), d38e931 [Windows preflight](../platform-support.md#windows-discovery-preflight) | IN_PROGRESS | [Remaining OS assumptions](../platform-support.md) |
+| B03 | Build sdist and wheel, verify both console names and python -m mavris | a8505c1 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
+| B04 | Reproduce resolution with approved target and build locks | b30278f [native offline resolution](../platform-support.md#native-offline-dependency-resolution) | IN_PROGRESS | [Both ARM64 offline builds matched](../platform-support.md#discovery-and-setup--77f99f2); other targets pending |
+| B05 | Verify hashes, sources, ABI and wheel availability per claimed target | c86296e [wheel checks](../platform-support.md#linux-worker-experiment--11-development), aca20dc [ELF requirements](../platform-support.md#linux-abi-requirements), [ARM64 deployment targets](../platform-support.md#mac-deployment-requirements) and [Windows PE declarations](../platform-support.md#windows-candidate-dll-requirements) | IN_PROGRESS | Native ABI validation pending outside arm64; missing pins on Intel Mac and Windows ARM |
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
-| B07 | Run native Linux suite on claimed targets | 0a8a0f5, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
+| B07 | Run native Linux suite on claimed targets | a8505c1, P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
 | B08 | Run native Windows suite on claimed targets | P platform states | NOT_STARTED | No native Windows evidence |
-| B09 | Compare normalized equivalent evidence on shared fixtures | 4fe07c9 [matched cases](../platform-support.md#dev12-wheel-equivalence) | IN_PROGRESS | 23 matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
-| B10 | Independently exercise every target's isolation properties | ff0d730, 0b8bdd3 [worker controls](../platform-support.md#worker-loopback-delivery-controls); P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
+| B09 | Compare normalized equivalent evidence on shared fixtures | 5071a1d [matched cases](../platform-support.md#dev12-wheel-equivalence) | IN_PROGRESS | 23 matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
+| B10 | Independently exercise every target's isolation properties | 02b1e21, 025eb74 [worker controls](../platform-support.md#worker-loopback-delivery-controls); P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
-| B13 | Verify TARGETED freshness and stale/unverified property labels | 0afd7f3 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at 0a8a0f5; repeat on other targets |
+| B13 | Verify TARGETED freshness and stale/unverified property labels | 7b72793 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at a8505c1; repeat on other targets |
 | B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
-| C01 | Validate prerequisites and diagnose failures without escalation | a306e95 [prerequisite controls](../experimental-setup.md#prerequisite-verification--a306e95) | SATISFIED | Current ARM64 installer targets only; wider qualification under C11 |
-| C02 | Install per-user from pinned artifacts automatically | 088a2e3 [setup_cli.py](../experimental-setup.md#test-record--088a2e3) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
+| C01 | Validate prerequisites and diagnose failures without escalation | 7c33717 [prerequisite controls](../experimental-setup.md#prerequisite-verification--7c33717) | SATISFIED | Current ARM64 installer targets only; wider qualification under C11 |
+| C02 | Install per-user from pinned artifacts automatically | 992449b [setup_cli.py](../experimental-setup.md#test-record--992449b) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | 89ed79e [provisioning controls](../experimental-setup.md#mac-build-step-network-restriction) | IN_PROGRESS | No covered Linux attempts observed; Mac build steps restricted, not all attempts traced; additional targets untested |
-| C06 | Upgrade preserving state and refusing active audits | b123e01 [dev1 to dev2](../experimental-setup.md#dev2-upgrade) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
-| C07 | Repair damaged components without changing evidence | 088a2e3 setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
-| C08 | Demonstrate rollback after failed upgrade | 725e52c [cancellation](../experimental-setup.md#setup-process-groups) | SATISFIED | Interrupted staging and injected failure retained prior commands on both arm64 test targets; not database rollback |
-| C09 | Verify uninstall retaining data and separate confirmed removal | fddff2e [removal controls](../experimental-setup.md#removal-verification--fddff2e) | SATISFIED | Managed ARM64 fixtures only; no atomic history rollback |
-| C10 | Run doctor including permissions, integrity and advertised formats after setup | b123e01 [doctor controls](../experimental-setup.md#dev2-upgrade) | SATISFIED | RECORD checks detect drift, not independent authenticity |
-| C11 | Execute all 20 applicable setup scenarios per target | 088a2e3 [setup evidence](../experimental-setup.md), 913b328 [state binding](../experimental-setup.md#dev16-rehearsal) | IN_PROGRESS | Limited to tested arm64 cases |
-| C12 | Verify rights and secure authorization for original license | M NOTICE | BLOCKED | Owner approval and rights review outstanding |
-| C13 | Verify third-party obligations and include texts | b829d51 [source notices](../../THIRD_PARTY_NOTICES.md), 21a003b [wheel notices](../licensing.md#notice-evidence-by-exact-wheel-member) | IN_PROGRESS | 36b2a6f [native notices](../licensing.md#native-openssl-notice-bindings); binary rights and linkage still open |
-| C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | 4187629 [target inventories and advisory comparison](../licensing.md#candidate-dependency-review--4187629) | IN_PROGRESS | Native OpenSSL markers require review; incomplete linkage and license evidence |
-| C15 | Generate and validate standard SBOM | f392e12 release_evidence.py, test_release.py | SATISFIED | CycloneDX 1.6 XML validated for both arm64 wheel sets and build pins; repeat per release |
-| C16 | Verify SHA-256 manifests, installer integrity and signing status | fddff2e [offline installers](../licensing.md#managed-removal-refresh--fddff2e) | SATISFIED | Unsigned private ARM64 candidates; not redistribution approval |
-| C17 | Verify independent installation, CLI, configuration and operation from README | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Both experimental ARM64 archives; repeat for new targets |
-| C18 | Document security, limitations and supported platforms | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | No native Windows or x86-64 claims |
-| C19 | Test troubleshooting and recovery instructions | 36179d0 [recovery controls](../experimental-setup.md#recovery-controls) | SATISFIED | Mac and Debian container ARM64 setup only; repeat for each additional target |
-| C20 | Verify qualified artifacts match one release and contain only approved files | cde663f package_contents.py, 26f828c test_release.py | IN_PROGRESS | Private candidate only |
-| D01 | Freeze independently labeled inert cases and applicable capabilities | 711115f [D01 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
-| D02 | Execute four matched conditions with versions and configurations | 0247726 [D02 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
-| D03 | Calculate category-specific detection and coverage metrics | 0247726 [D03 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
-| D04 | Compare workflow reliability and measured resource costs | 0247726 [D04 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
-| D05 | Demonstrate incremental value and trade-offs with reproducible results | 0247726 [D05 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| C05 | Install complete verified bundle without network attempts | 1389c06 [provisioning controls](../experimental-setup.md#mac-build-step-network-restriction) | IN_PROGRESS | No covered Linux attempts observed; Mac build steps restricted, not all attempts traced; additional targets untested |
+| C06 | Upgrade preserving state and refusing active audits | 6b78c14 [dev1 to dev2](../experimental-setup.md#dev2-upgrade) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
+| C07 | Repair damaged components without changing evidence | 992449b setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
+| C08 | Demonstrate rollback after failed upgrade | eb1c2fb [cancellation](../experimental-setup.md#setup-process-groups) | SATISFIED | Interrupted staging and injected failure retained prior commands on both arm64 test targets; not database rollback |
+| C09 | Verify uninstall retaining data and separate confirmed removal | 95bf0a1 [removal controls](../experimental-setup.md#removal-verification--95bf0a1) | SATISFIED | Managed ARM64 fixtures only; no atomic history rollback |
+| C10 | Run doctor including permissions, integrity and advertised formats after setup | 6b78c14 [doctor controls](../experimental-setup.md#dev2-upgrade) | SATISFIED | RECORD checks detect drift, not independent authenticity |
+| C11 | Execute all 20 applicable setup scenarios per target | 992449b [setup evidence](../experimental-setup.md), 7864f9d [state binding](../experimental-setup.md#dev16-rehearsal) | IN_PROGRESS | Limited to tested arm64 cases |
+| C12 | Verify rights and secure authorization for original license | Owner confirmation 2026-12-21, [LICENSE](../../LICENSE) and NOTICE | SATISFIED | Original code only |
+| C13 | Verify third-party obligations and include texts | ad0c481 [source notices](../../THIRD_PARTY_NOTICES.md), bb75462 [wheel notices](../licensing.md#notice-evidence-by-exact-wheel-member) | IN_PROGRESS | 65b7964 [native notices](../licensing.md#native-openssl-notice-bindings); binary rights and linkage still open |
+| C14 | Audit all dependencies, native components and assets for licenses and vulnerabilities | f8da5b2 [target inventories and advisory comparison](../licensing.md#candidate-dependency-review--f8da5b2) | IN_PROGRESS | Native OpenSSL markers require review; incomplete linkage and license evidence |
+| C15 | Generate and validate standard SBOM | c4942a2 release_evidence.py, test_release.py | SATISFIED | CycloneDX 1.6 XML validated for both arm64 wheel sets and build pins; repeat per release |
+| C16 | Verify SHA-256 manifests, installer integrity and signing status | 95bf0a1 [offline installers](../licensing.md#managed-removal-refresh--95bf0a1) | SATISFIED | Unsigned private ARM64 candidates; not redistribution approval |
+| C17 | Verify independent installation, CLI, configuration and operation from README | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Both experimental ARM64 archives; repeat for new targets |
+| C18 | Document security, limitations and supported platforms | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | No native Windows or x86-64 claims |
+| C19 | Test troubleshooting and recovery instructions | 77f99f2 [recovery controls](../experimental-setup.md#recovery-controls) | SATISFIED | Mac and Debian container ARM64 setup only; repeat for each additional target |
+| C20 | Verify qualified artifacts match one release and contain only approved files | 08fa403 package_contents.py, fbb1ff4 test_release.py | IN_PROGRESS | Private candidate only |
+| D01 | Freeze independently labeled inert cases and applicable capabilities | f5b5b76 [D01 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D02 | Execute four matched conditions with versions and configurations | 27b0388 [D02 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D03 | Calculate category-specific detection and coverage metrics | 27b0388 [D03 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D04 | Compare workflow reliability and measured resource costs | 27b0388 [D04 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
+| D05 | Demonstrate incremental value and trade-offs with reproducible results | 27b0388 [D05 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
 | E01 | Close applicable A–D gates | P | IN_PROGRESS | Other gates open |
-| E02 | Document security decisions, invariants, owners and conflicts | M code, c7078d2; [ADR index](../architecture/adr/README.md) | SATISFIED | Architecture in this revision; controls remain separately gated |
+| E02 | Document security decisions, invariants, owners and conflicts | M code, 03bbe78; [ADR index](../architecture/adr/README.md) | SATISFIED | Architecture in this revision; controls remain separately gated |
 | E03 | Verify all third-party attribution | M NOTICE | IN_PROGRESS | C13–14 |
-| E04 | Resolve redistribution rights for each deliverable | P | BLOCKED | C12–14 |
+| E04 | Resolve redistribution rights for each deliverable | P | BLOCKED | C13–14 |
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
-| E06 | Review repository and full history for sensitive content | 5e0afa8 [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
-| E07 | Confirm no private data in release, history, logs or examples | 5e0afa8 [identity review](#private-release-review) | IN_PROGRESS | Owner decision on Git contact metadata and final artifact review required |
-| E08 | Validate README, threat model and prominent unsupported scope | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
-| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
+| E06 | Review repository and full history for sensitive content | 83e76af [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
+| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review) | IN_PROGRESS | Personal address excluded by owner directive; verify server retention and final artifacts |
+| E08 | Validate README, threat model and prominent unsupported scope | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
+| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 83e76af [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | Owner directive, 2026-12-21; [scope](../qualification-plan.md) | SATISFIED | Public GitHub visibility and macOS release authorized; privacy, rights and build gates remain independent |
 
 ### Successor reporting acceptance
@@ -113,7 +113,7 @@ links were found, what was not inspected, what has a trusted reference,
 what is known about execution and what to do before granting tool access.
 Do not infer compromise or trust from a variant label. An unlinked file is
 not cleared by absence of a local import. The three renderings must use
-the same evidence and decision. At 8177382 [tests 150–151](../../tests/test_audit.py)
+the same evidence and decision. At eec2cd7 [tests 150–151](../../tests/test_audit.py)
 cover mapping, one-hop imports, process markers and unresolved references.
 This is bounded static evidence, not a complete runtime dependency graph.
 Release verification must still check these explanations on each claimed
@@ -121,7 +121,16 @@ target. The earlier baseline is unchanged.
 
 ## Private release review
 
-**E06 · 5e0afa8, 13 December 2026.** The non-shallow checkout had one
+**21 December 2026 · E07 still open.** All 145 rewritten commits retained
+their file trees, messages and parent relationships. The sanitized clone
+passed content checks on 720 unique blobs with zero non-noreply author
+or committer addresses. Current documentation uses the remapped revisions.
+Historical result files retain the original identifiers. Do not merge an
+old clone back into this history. A direct, authenticated lookup still
+returned old metadata after the rewrite. Keep the repository private until
+server retention and the final release contents have been reviewed.
+
+**E06 · 83e76af, 13 December 2026.** The non-shallow checkout had one
 branch, main, no tags and one corresponding advertised remote ref.
 Git object integrity passed. Enumerated 76 reachable commits, 269 trees
 and 414 unique blobs, including prior versions. Gitleaks 8.30.1 reported
@@ -158,7 +167,7 @@ file contents, install a hook, or authorize publication.
     python3.12 -IB scripts/private_review.py
     gitleaks git --log-opts='--all --full-history' --ignore-gitleaks-allow --redact=100 --no-banner --no-color .
 
-**E09 · 5e0afa8.** Confirmed the repository was private, issues enabled
+**E09 · 83e76af.** Confirmed the repository was private, issues enabled
 and owner matched [SECURITY.md](../../SECURITY.md). No issue was sent.
 That route is for sanitized collaborator reports only, not a confidential
 mailbox. Checked internal links and 1.1.0.dev5 in the application, setup,
@@ -196,22 +205,22 @@ speed or detection threshold before establishing a baseline. D does not gate A.
 [ADR-016](../architecture/adr/ADR-016.md) governs this separate successor
 scope. S01–S14 are mandatory **for S only**. They neither reopen A nor
 alter the A–E denominator, execution order or publication criteria.
-References to b829d51 identify existing code to preserve, not proof of
+References to ad0c481 identify existing code to preserve, not proof of
 successor behavior. Use inert fixtures and disposable registries only.
 
 | ID | Acceptance condition and verification method | Revision / evidence | Status | Missing evidence or blocker |
 |---|---|---|---|---|
-| S01 | Re-run legacy JSON import, CLI, retained update and report comparisons unchanged | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | T71–75, legacy import and coexistence verified; historical reports unchanged |
-| S02 | Activate independent publishers with overlapping IDs and independent version sequences | fbf48e9 [registry tests](../../signatures/README.md#registry-controls) | SATISFIED | Two independent scopes with shared rule ID, JSON library only |
-| S03 | Validate bounded signed manifests, schema, size and member digests; reject duplicates and ambiguous paths | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | JSON schema 1 and restricted text YARA schema 2; no archive import |
-| S04 | Verify valid signatures with pinned publisher keys; deny foreign keys and unauthorized rotation | fbf48e9 [registry tests](../../signatures/README.md#registry-controls) | SATISFIED | Persistent pins and explicit rotation; caller controls local trust |
-| S05 | Exercise malformed, unsupported and unapproved imports; verify no auto-activation through any configured adapter | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Offline only; pending releases do not activate or permit PASS |
-| S06 | Validate portable YARA provenance, positive and negative fixtures, isolation, timeout, scope and forbidden dependencies | 1d52d51 [persistent controls](../../signatures/README.md#persistent-restricted-yara-controls), a42553a isolation | SATISFIED | Restricted signed text profile in disposable registries only; no external rights or production approval |
-| S07 | Round-trip provenance, license, confidence, scope, signer, review and activation history in SQLite and reports | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Registry history plus installed JSON and HTML match receipts; synthetic keys only |
-| S08 | Test correction, retirement, revocation, expiry, anti-rollback and inconsistent histories across restarts | c5eb713 [withdrawal controls](../../signatures/README.md#local-indicator-withdrawal) | SATISFIED | Offline JSON lifecycle, local withdrawals only |
-| S09 | Inject validation and commit failures; retain the last valid set without reviving withdrawn content | fbf48e9 [registry tests](../../signatures/README.md#registry-controls) | SATISFIED | Malformed input and forced SQLite COMMIT failure; no fallback after withdrawal |
-| S10 | Compare stored hashes, identities and versions; prove selective invalidation and no unconditional weight reads | 84e6bb5 [signed refresh](../../signatures/README.md#selective-refresh-in-dev10) | SATISFIED | Seven-property replay, scoped member reads and full escalation controls on ARM64; limited to supported predicates |
-| S11 | Exercise all indicator kinds, scoped patterns, partial reads and unsupported cases; mandatory gaps prevent PASS | eaaabfb [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Seven JSON kinds, restricted YARA, failed controls, incomplete member and withdrawal; no advisory-range or SHA-1 claim |
-| S12 | Verify disconnected local import, review, activation and use with no external requests | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Disposable offline library and installed audit path; not a production trust grant |
-| S13 | Re-run applicable INV-001–020 checks including non-execution, local privacy and historical integrity | 608df5c [receipt checks](../../signatures/README.md#controls-and-limits) | IN_PROGRESS | ARM64 regression and full-report checks; publication privacy review remains open |
-| S14 | Document schema, key management, adapters, commands, failure recovery and results; reproduce on supported targets | f298f9c [signed controls](../../signatures/README.md#signed-assessment-controls) | IN_PROGRESS | [Offline management](../../signatures/README.md#offline-management) at a2a4a87; broader target and source adapter evidence still open |
+| S01 | Re-run legacy JSON import, CLI, retained update and report comparisons unchanged | b205db4 [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | T71–75, legacy import and coexistence verified; historical reports unchanged |
+| S02 | Activate independent publishers with overlapping IDs and independent version sequences | 2fbd92a [registry tests](../../signatures/README.md#registry-controls) | SATISFIED | Two independent scopes with shared rule ID, JSON library only |
+| S03 | Validate bounded signed manifests, schema, size and member digests; reject duplicates and ambiguous paths | b205db4 [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | JSON schema 1 and restricted text YARA schema 2; no archive import |
+| S04 | Verify valid signatures with pinned publisher keys; deny foreign keys and unauthorized rotation | 2fbd92a [registry tests](../../signatures/README.md#registry-controls) | SATISFIED | Persistent pins and explicit rotation; caller controls local trust |
+| S05 | Exercise malformed, unsupported and unapproved imports; verify no auto-activation through any configured adapter | b205db4 [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Offline only; pending releases do not activate or permit PASS |
+| S06 | Validate portable YARA provenance, positive and negative fixtures, isolation, timeout, scope and forbidden dependencies | 77b66fd [persistent controls](../../signatures/README.md#persistent-restricted-yara-controls), 848c608 isolation | SATISFIED | Restricted signed text profile in disposable registries only; no external rights or production approval |
+| S07 | Round-trip provenance, license, confidence, scope, signer, review and activation history in SQLite and reports | b205db4 [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Registry history plus installed JSON and HTML match receipts; synthetic keys only |
+| S08 | Test correction, retirement, revocation, expiry, anti-rollback and inconsistent histories across restarts | af40ade [withdrawal controls](../../signatures/README.md#local-indicator-withdrawal) | SATISFIED | Offline JSON lifecycle, local withdrawals only |
+| S09 | Inject validation and commit failures; retain the last valid set without reviving withdrawn content | 2fbd92a [registry tests](../../signatures/README.md#registry-controls) | SATISFIED | Malformed input and forced SQLite COMMIT failure; no fallback after withdrawal |
+| S10 | Compare stored hashes, identities and versions; prove selective invalidation and no unconditional weight reads | 50b1268 [signed refresh](../../signatures/README.md#selective-refresh-in-dev10) | SATISFIED | Seven-property replay, scoped member reads and full escalation controls on ARM64; limited to supported predicates |
+| S11 | Exercise all indicator kinds, scoped patterns, partial reads and unsupported cases; mandatory gaps prevent PASS | 3af7358 [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Seven JSON kinds, restricted YARA, failed controls, incomplete member and withdrawal; no advisory-range or SHA-1 claim |
+| S12 | Verify disconnected local import, review, activation and use with no external requests | b205db4 [signed controls](../../signatures/README.md#signed-assessment-controls) | SATISFIED | Disposable offline library and installed audit path; not a production trust grant |
+| S13 | Re-run applicable INV-001–020 checks including non-execution, local privacy and historical integrity | 15105d5 [receipt checks](../../signatures/README.md#controls-and-limits) | IN_PROGRESS | ARM64 regression and full-report checks; publication privacy review remains open |
+| S14 | Document schema, key management, adapters, commands, failure recovery and results; reproduce on supported targets | b205db4 [signed controls](../../signatures/README.md#signed-assessment-controls) | IN_PROGRESS | [Offline management](../../signatures/README.md#offline-management) at 0b4a91c; broader target and source adapter evidence still open |

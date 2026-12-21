@@ -43,8 +43,8 @@ steps apply per target, with shared tests and one codebase.
    sidecar checks with explicit current/stale/unverified evidence, never a fresh
    full verdict. Retain QUICK, FULL and INVESTIGATE.
 3. Review rights, component and asset licenses, vulnerabilities and native
-   dependencies. Apache-2.0 for original work requires verified rights and owner
-   authorization. Retain Radar CC-BY-4.0 attribution, revision, change status
+   dependencies. The owner confirmed rights and approved Apache-2.0 for
+   original code only. Retain Radar CC-BY-4.0 attribution, revision, change status
    and separate research provenance. Block affected redistribution on unknown
    rights. Produce LICENSE, NOTICE.md, LICENSES/, THIRD_PARTY_NOTICES.md and
    docs/licensing.md. Do not publish to package indexes, reserve names or create signing identities.

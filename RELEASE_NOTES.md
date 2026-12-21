@@ -1,7 +1,7 @@
-# MAVRIS 1.1.0.dev16 · private engineering build
+# MAVRIS 1.1.0.dev17 · private engineering build
 
-**Unsigned. Not a stable release. Do not redistribute.** Application
-source: [913b328](https://github.com/RobLe3/mavris/commit/913b328).
+**Unsigned. Not a stable release. Do not redistribute.** Dev17 adds the Apache-2.0
+license for original code only.
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
 
@@ -56,9 +56,9 @@ snapshot or guarantee that untrusted files are safe.
 The [ARM64 test record](docs/platform-support.md#mount-policy-and-cache-links)
 covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
-all hosts. Offline setup passed on those ARM64 environments; Mac outbound
+all hosts. Earlier offline setup tests passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#dev16-managed-installations).
+and [archive checksums](docs/licensing.md#dev17-original-code-license).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

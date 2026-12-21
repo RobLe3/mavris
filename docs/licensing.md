@@ -1,8 +1,8 @@
 # Private component and release review
 
-MAVRIS has no approved original-code license yet. Apache-2.0 remains
-a proposal. Contributor rights, owner authorization and independent
-third-party review are prerequisites to redistribution. See the
+On 21 December 2026 the owner confirmed rights and approved [Apache-2.0](../LICENSE)
+for original MAVRIS code only. Separate third-party rights and binary
+redistribution checks remain open. See the
 [notices](../THIRD_PARTY_NOTICES.md) and [approval gates](qualification/definition-of-done.md).
 The evidence generator does not grant release approval.
 
@@ -31,9 +31,9 @@ copies of the installer inputs, but **not** the dependency wheels or a
 complete offline installer. The app and sdist pins are specific to this
 reviewed revision. Regenerate and review both on any release change.
 
-## Scope and verification · f392e12
+## Scope and verification · c4942a2
 
-The private candidate remains 1.1.0.dev1. Relative to the 0a9b904
+The private candidate remains 1.1.0.dev1. Relative to the 939cde6
 wheel, archive comparison found only two new attribution files and
 the updated wheel RECORD. No application or scanner code changed.
 
@@ -63,7 +63,7 @@ New SBOM timestamps and serial numbers change the manifest.
 * Wheel: `7bbf73a1981d329ae262115c2b2c272fcfb8e13b7fca3efb05c2b32d0a59293a`
 * Source: `08a27c1b2a6ca34de371867f4bc98cd570d93f499b09f6cd74ee7a24d6ea7946`
 
-## Review gaps at f392e12 (see subsequent review below)
+## Review gaps at c4942a2 (see subsequent review below)
 
 Each inventory.json maps package names and versions to the selected
 wheel URL and digest, metadata declarations and classifiers, original
@@ -104,7 +104,7 @@ but the YARA wheels contain native OpenSSL version markers that warrant
 separate review. Do not equate the two results. No dependency, model or
 audit history was modified to conduct the review.
 
-### Local comparison · 5242ef8
+### Local comparison · 4af7452
 
 The public [OSV PyPI export](https://google.github.io/osv.dev/data/)
 was downloaded as one archive, not queried with an inventory. Snapshot:
@@ -163,7 +163,7 @@ time [PyPI](https://pypi.org/project/yara-python/) returned 4.5.4; a
 is not an approved replacement wheel. No source fallback or change to
 the deployed baseline was made.
 
-### Updated notices and private artifacts · b829d51
+### Updated notices and private artifacts · ad0c481
 
 This supersedes the earlier missing-notice review, not the remaining
 native and redistribution checks. The Radar YARA data and asset notice
@@ -183,7 +183,7 @@ and the component and graph counts were unchanged. Unsigned SHA-256:
 * Source: `2c7949d18a3d767941388f76bd89e759cc69e8e6bd5e17d0d99571128b9721f1`
 * This run's SHA256SUMS: `e3e3fbb790982c67a69fd45d8e51d733540ee619f8a9abc97c9a36825a87714c`
 
-### Installer prerequisite changes · a306e95
+### Installer prerequisite changes · 7c33717
 
 Re-ran release_evidence.py against build13 using evidence/review14.
 All three XML inventories validated and 145/145 SHA256SUMS entries
@@ -194,7 +194,7 @@ verified locally. The app archives were unchanged. Unsigned SHA-256:
 
 This refresh does not resolve outstanding rights or native linkage questions.
 
-### Private dev2 candidate · b123e01
+### Private dev2 candidate · 6b78c14
 
 Build and review locally using the same interpreter, approved build lock
 and runtime environments described above. For this revision replace
@@ -217,7 +217,7 @@ These are private, unsigned SHA-256 values:
 
 No new upstream scanner release or redistribution approval is implied.
 
-### Private offline archive review · cd8dd51
+### Private offline archive review · b187954
 
 The same release generator now accepts --offline-bundles. Run locally
 with the reviewed build15 archives, locked Python environment and approved
@@ -251,7 +251,7 @@ Every identified notice matched its inventory hash. **This does not
 establish completeness of upstream notices or redistribution rights.**
 No Python runtime is redistributed. No signing identity was created.
 
-### Managed removal refresh · fddff2e
+### Managed removal refresh · 95bf0a1
 
 Use the preceding private build command with a fresh review17 destination.
 This installer changes the available removal options without changing the
@@ -268,7 +268,7 @@ use these **unsigned** values only for the corresponding review17 files:
 Verified 147/147 outer entries, 212/212 entries per archive and all three
 XML inventories. The same attribution and redistribution limitations apply.
 
-### Host adapter build · 0a2c5ee
+### Host adapter build · e2c7b57
 
 For the private dev3 run use build18 and review18 with --offline-bundles.
 Compared with the preceding wheel, only audit, discovery, host, incidents,
@@ -282,7 +282,7 @@ per archive verified. Unsigned, private, not cleared for redistribution:
 * mavris-1.1.0.dev3-macos-arm64-experimental.tar.gz: `d9508efe91bf4ce1dd387ff4c748c3fb9fee7f29486299c7792cc54d7fbfd505`
 * mavris-1.1.0.dev3-linux-arm64-experimental.tar.gz: `e07362d907b64691f3e51e3292068e8925e74e78542aa666588e80011f7f6a42`
 
-### Discovery build · 36179d0
+### Discovery build · 77f99f2
 
 Private dev4 build19 and review19, with --offline-bundles. Source and wheel
 allowlists passed. After version normalization only audit, discovery, METADATA
@@ -300,7 +300,7 @@ upstream attribution or unresolved redistribution issues. Unsigned, not public.
 | mavris-1.1.0.dev4-macos-arm64-experimental.tar.gz | `3265f6e5df84b12ad79bbdffbfa72342f14f5752b4c2e60e4a34983e47284594` |
 | mavris-1.1.0.dev4-linux-arm64-experimental.tar.gz | `8bad147ffb6c33f8b723a92254b9ff400c1b9ef049cb5437031bae8646b873e6` |
 
-### Candidate dependency review · 4187629
+### Candidate dependency review · f8da5b2
 
 This is an offline review of the existing x86-64 wheel selections, not
 a Windows or Linux x86-64 release. No candidate wheel was imported or
@@ -355,7 +355,7 @@ in each 212-entry inner manifest. Only the serial number and timestamp
 differed in those SBOMs. Rebuilds are not byte-identical. The original
 review19 archive hashes remain the references for the installer tests.
 
-### Worker identity build · df42d89
+### Worker identity build · dbfa7f3
 
 Private 1.1.0.dev5 build20 and review20. The package allowlists and
 resource byte checks passed. Relative to dev4 the wheel changed only
@@ -373,7 +373,7 @@ pins are unchanged. Unsigned, no redistribution clearance.
 | mavris-1.1.0.dev5-macos-arm64-experimental.tar.gz | `1cec67d47888fcbec1addc3b89feb5f989507367b6290944ba8b084fe41465ea` |
 | mavris-1.1.0.dev5-linux-arm64-experimental.tar.gz | `dc91dbb7b8205fb3c0f39795f6386aa0a964a573c0ad173a94e73612c1699576` |
 
-### Scope build · c1e2b42
+### Scope build · 39d614e
 
 Private dev6, build21 and review21. Unsigned. No change to dependency
 or rule pins. All 149 outer checksums and both 214-entry inner manifests
@@ -479,12 +479,12 @@ The COFF comparison covers short import records, not the contents of
 ordinary objects or runtime behavior. Supplier provenance, redistribution
 rights, patch state and target execution still require separate evidence.
 
-### Offline installer refresh · b362db0
+### Offline installer refresh · c3da17b
 
 This private review22 record supersedes the [initial dev6 archive
-checksums](#scope-build--c1e2b42) for setup. The archive filenames are
+checksums](#scope-build--39d614e) for setup. The archive filenames are
 unchanged. Use the exact hashes below, obtained independently of the files.
-The application wheel and sdist remain the c1e2b42 build. Unsigned;
+The application wheel and sdist remain the 39d614e build. Unsigned;
 no redistribution clearance.
 
 | File | SHA-256 |
@@ -498,9 +498,9 @@ Verified 149/149 outer entries, 214/214 inner entries per target, and
 three CycloneDX XML files. Only the installer, SBOM JSON and inner manifest
 changed within each archive. The archived installer differs from the
 reviewed checkout script only in its build flag. See the [rehearsal
-results](experimental-setup.md#offline-mode-binding--b362db0).
+results](experimental-setup.md#offline-mode-binding--c3da17b).
 
-### Mount policy build · 8516ef5
+### Mount policy build · 2b55a71
 
 Private dev7, build23 and review23. No change to dependency, notice or
 indicator pins. Exact package allowlists and source bytes verified. Only
@@ -518,11 +518,11 @@ the reference hashes independently of the files.
 | mavris-1.1.0.dev7-linux-arm64-experimental.tar.gz | `d4ff6abc7d9e4baef5e586cd02718c19d3f084e172e21817b8f8cd94102c4f10` |
 | mavris-1.1.0.dev7-macos-arm64-experimental.tar.gz | `2972a0d4302d880965a21954c8ec6ab10f211c073668a52b7a5c6061269b5e0a` |
 
-### Provisioning rehearsal · 89ed79e
+### Provisioning rehearsal · 1389c06
 
 Private unsigned review31 supersedes review23 for installer testing.
 Same build23 application wheel and sdist; no new dependencies or permissions
-to redistribute. Repeated the [offline generator](#private-offline-archive-review--cd8dd51)
+to redistribute. Repeated the [offline generator](#private-offline-archive-review--b187954)
 with build23 and review31. All 149 outer hashes, 214 inner entries per
 target and three CycloneDX XML validations passed. Compared with review23,
 only scripts/offline_setup.py, SBOM.cdx.json and SHA256SUMS changed inside
@@ -538,7 +538,7 @@ offline flag changed. [Setup results](experimental-setup.md#mac-build-step-netwo
 
 ### Notice evidence by exact wheel member
 
-Private review32, source 21a003b. The [review index](../scripts/notice_review.json)
+Private review32, source bb75462. The [review index](../scripts/notice_review.json)
 identifies ten packages for which the previous generator could not establish
 a declared SPDX expression. These are **notice text observations**, not
 licensing conclusions about entire binaries. They do not change the
@@ -598,7 +598,7 @@ reported no covered egress calls between working controls. The Mac
 observation limits in the [provisioning test](experimental-setup.md#mac-build-step-network-restriction)
 still apply. No release authorization or native dependency clearance follows.
 
-## Offline review build · b6ba941
+## Offline review build · 605fd1f
 
 Unsigned private dev8 engineering artifacts only. The new review modules
 use cryptography 51.0.1 and packaging 26.4 from the existing runtime locks.
@@ -619,7 +619,7 @@ checks, and removed the disposable installation. The local Debian ARM64
 monitor observed the control events and no covered outbound attempts.
 Equivalent whole-process observation on macOS remains unresolved.
 
-## Signed assessment build · f298f9c
+## Signed assessment build · b205db4
 
 Unsigned private dev9 build. Both ARM64 installers passed the offline
 archive exercise, including 214 checksums each, missing, altered and
@@ -635,7 +635,7 @@ or third-party rule. Redistribution is still blocked.
     Linux ARM64 archive   7f9a67b8829d22dd835114ddb1914188f91809db6e8b81803c99ca24b84f971f
     SHA256SUMS            e0410eb46dc6878f81bcdf3b377bfb38566b22979d44bbaf569e5d56b1f03c72
 
-## Selective refresh build · 84e6bb5
+## Selective refresh build · 50b1268
 
 Private, unsigned dev10 artifacts. Not cleared for redistribution.
 All 199 manifest entries verified and six CycloneDX XML files validated.
@@ -651,7 +651,7 @@ dependency pin, upstream license or redistribution approval changed.
     Linux ARM64 archive   7b140b30bce029404276d37d027c66b18de975cd2b6f1984beeb6493aaed2067
     SHA256SUMS            08aed6d381bf1084cbd5b99ebb966b9ef4df8d1a367cb1fe00be64b703dc2ca9
 
-## Package assessment build · 8177382
+## Package assessment build · eec2cd7
 
 Unsigned private dev12. All 199 manifest entries verified; six CycloneDX
 XML validations passed. Both ARM64 archive checks covered 214 entries
@@ -667,7 +667,7 @@ and 90 wheels each. No redistribution clearance or new third-party grant.
 
 These private experimental installer rebuilds supersede the dev12
 archives above. Verify by hash, not filename. Application wheel and
-source distribution remain at 8177382. The installer changed, not the
+source distribution remain at eec2cd7. The installer changed, not the
 application or dependency pins. All 199 manifest entries checked and six
 CycloneDX XML files validated. No release authorization or signature.
 
@@ -678,7 +678,7 @@ CycloneDX XML files validated. No release authorization or signature.
 
 ## Native OpenSSL notice bindings
 
-At 36b2a6f the private release generator binds a source notice to a
+At 65b7964 the private release generator binds a source notice to a
 specific YARA wheel digest, library path, member SHA-256 and exact version
 marker. It rejects a new wheel or changed library until reviewed. The
 binding lives on the **nested file** in both CycloneDX serializations,
@@ -720,7 +720,7 @@ unchanged. Select by digest, not by filename.
 
 ## Supervised dev12 installers
 
-Installer 725e52c, application 8177382. The [process-group change](experimental-setup.md#setup-process-groups)
+Installer eb1c2fb, application eec2cd7. The [process-group change](experimental-setup.md#setup-process-groups)
 supersedes the previous installer archives only. Wheel and dependency
 pins are unchanged. This unsigned private rehearsal checked 201 release
 manifest entries and six XML documents. The offline checks on both ARM64
@@ -737,7 +737,7 @@ and redistribution approval remain open.
 
 ## dev13 discovery build
 
-Private, unsigned application and installer 46fdfc4. Source and wheel contents
+Private, unsigned application and installer 124026d. Source and wheel contents
 passed the allowlist check. Six CycloneDX XML files validated and 201 release
 manifest entries matched. These are local integrity measurements, not
 publisher signatures or redistribution permission.
@@ -751,7 +751,7 @@ publisher signatures or redistribution permission.
 
 ## dev14 path filter build
 
-Private unsigned build 9aeda25. Wheel and sdist allowlists matched.
+Private unsigned build d38e931. Wheel and sdist allowlists matched.
 All six CycloneDX XML files validated and 201 release manifest entries
 matched. No Windows installer was built. These local digests are not
 signatures or permission to redistribute.
@@ -765,7 +765,7 @@ signatures or permission to redistribute.
 
 ## dev15 component evidence
 
-Unsigned private application and installer f6dcc64. Wheel and sdist contents
+Unsigned private application and installer d7b36d5. Wheel and sdist contents
 matched their allowlists. Six CycloneDX XML files validated and 201 release
 manifest entries matched. These are local integrity checks only.
 
@@ -778,7 +778,7 @@ manifest entries matched. These are local integrity checks only.
 
 ## dev16 managed installations
 
-Unsigned private application and installer 913b328. Source and wheel contents
+Unsigned private application and installer 7864f9d. Source and wheel contents
 matched their allowlists. Six CycloneDX XML files validated. All 201 release
 manifest hashes matched. These local integrity checks do not authorize
 redistribution or establish publisher identity.
@@ -789,3 +789,30 @@ redistribution or establish publisher identity.
     macOS ARM64 archive   ed5d3be866b637abe9d6ce7a72921effdb546e2f39c7dfd64f94a5d5f372616d
     Linux ARM64 archive   ebc90ee7041c7a697f4d05c20858d2eedeb509ddf65e4de816a39305802e0463
     SHA256SUMS            2c9e1aa57d6d224d136122cc94df7ad2e3c91cbecbfe54fd12942aafa6e6d827
+
+## Dev17 original code license
+
+The original code now uses Apache-2.0. The source archive, wheel and
+offline bundles carry the [license](../LICENSE). The wheel declares
+the SPDX expression and includes NOTICE.md. The package check compares
+license bytes with the checkout; the offline test pins the license digest.
+This review does not change the terms or redistribution status of dependencies.
+
+Private, unsigned evidence, 21 December 2026. Package allowlists and
+19 release tests passed. All 202 entries in the evidence manifest verified.
+The following hashes supersede earlier experimental packaging for this build:
+
+    source                2ba47e74c73610bf464058234169e8c14403cad1d4ceebb5b60954cfe4d78568
+    wheel                 562d99b4a3800f8320e93cf74d2f9f31d1963dea7a66daa1f5e279089e54cf72
+    setup.py              294cdb355bde64b577be227513de6f35dc85835695987ef0f4560cecc3a2e135
+    macOS arm64 archive   33f059eab9aa6eff0018625d139b7fc2a85cc3eac790f231ab2d15f45287afc5
+    Linux arm64 archive   b0ef4244e74ab3a8416026a7e6facc01b346946b484c61b2e426191281cb3026
+    SHA256SUMS            e11a2a2ed43fd0ae41d6a95234512adca109bebf74a2316ece518bc4e3ed6863
+
+Archive generation does not establish installation or platform qualification.
+
+On macOS arm64, tests/offline_cli.py verified the archive digest, license,
+216 manifest entries and 90 wheels. Missing, altered and external wheels
+were rejected. Disposable installation, both doctor checks, no automatic
+audit, inert QUICK, CLI checks and removal passed. This does not independently
+trace all network attempts. No Linux dev17 installer test is claimed.

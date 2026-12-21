@@ -19,12 +19,12 @@ not a stable release or a qualified installer. The development wheel has run in 
 container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
 [qualification sequence](docs/qualification-plan.md).
 
-The checkout now contains **1.1.0.dev16 experimental source**. The installed
-baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/15e8509)
+The checkout now contains **1.1.0.dev17 experimental source**. The installed
+baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/5754e7d)
 for the macOS source procedure, not development HEAD. See [platform status
 and remaining host dependencies](docs/platform-support.md).
 
-## Private installation · 1.1.0.dev16
+## Private installation · 1.1.0.dev17
 
 Use a **disposable, non-administrator account** for this experimental build.
 Do not install over the rc15 source deployment. No public download exists.
@@ -47,9 +47,9 @@ with the independently obtained [private checksum record](docs/licensing.md)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev16-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev17-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev16-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev17-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +72,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev16-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev17-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -275,7 +275,7 @@ Both commands live in `~/.local/bin`. If this directory is not on PATH, use
 keep state and their dependency environment at `~/.local/share/model-audit/`.
 New macOS installations use `~/Library/Application Support/mavris/`.
 Linux uses `$XDG_DATA_HOME/mavris/` or `~/.local/share/mavris/`.
-Managed dev16 installations check the enrolled directory and database
+Managed dev16 and later installations check the enrolled directory and database
 file identity before opening audit history. If a command reports a binding
 mismatch, check HOME and, on Linux, XDG_DATA_HOME against the installation
 environment. Restore the original location and database file before retrying.
@@ -589,7 +589,7 @@ No assumption of safety against parser vulnerabilities or active local attackers
 
 ## macOS source setup
 
-**Legacy procedure only: check out 15e8509 first. Never run deploy.sh from development HEAD.**
+**Legacy procedure only: check out 5754e7d first. Never run deploy.sh from development HEAD.**
 
 Use a trusted checkout of [RobLe3/mavris](https://github.com/RobLe3/mavris)
 with private repository access. This interim source installer targets macOS
@@ -709,6 +709,7 @@ Other components include [Safetensors](https://github.com/safetensors/safetensor
 for rule attribution and the Malspark research source, and [sources.tsv](sources.tsv)
 for dependency provenance. No affiliation or endorsement is implied.
 
-Apache-2.0 is proposed for original MAVRIS code only, subject to owner approval,
-rights and dependency review. The Radar YARA rules retain CC BY 4.0. This
-private checkout is not a licensed release bundle.
+Original MAVRIS code is licensed under [Apache-2.0](LICENSE). Third-party
+components retain their own licenses, including CC BY 4.0 for the Radar
+YARA rules. See [third-party notices](THIRD_PARTY_NOTICES.md). This does
+not clear experimental bundles for redistribution.

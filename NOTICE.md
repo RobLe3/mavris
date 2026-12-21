@@ -1,5 +1,8 @@
 # MAVRIS notices
 
+Original MAVRIS code is licensed under Apache-2.0 (see LICENSE). This does
+not relicense any third-party components, rules or research assets.
+
 ## Third-party indicators
 
 rules/radar.yar is unchanged from @Root0ne, GGUF Radar, commit

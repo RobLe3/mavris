@@ -55,7 +55,7 @@ No change to the installed rc15 executable is needed to run development
 tests in the prepared environment. Do not deploy the experimental branch
 over the qualified copy.
 
-## Development evidence · 0afd7f3
+## Development evidence · 7b72793
 
 On macOS 27.2.1 arm64, CPython 3.12.8 with the unchanged rc15 pins,
 142 shared tests and 11 host, binding and reporting tests passed without
@@ -108,7 +108,7 @@ directly against production state. A normal invocation uses the existing
 registry where present. Third-party notices and redistribution rights are
 not yet cleared. No signing identity or release authorization is implied.
 
-### Build evidence · cde663f
+### Build evidence · 08fa403
 
 On the same macOS host two consecutive local builds produced matching SHA-256
 digests. This is a same-environment observation, not a reproducibility claim
@@ -126,7 +126,7 @@ automated setup or native Windows or Linux qualification follows from this.
 
 ### Linux worker experiment · 1.1 development
 
-The [candidate runtime pins](../requirements/) at 086a1a1 pair each lock
+The [candidate runtime pins](../requirements/) at c86296e pair each lock
 with a TSV of PyPI wheel URLs. For CPython 3.12, checked SHA-256, wheel
 and metadata identity, Python constraints and required dependency markers
 for 89 wheels on each Linux target and 90 on Windows x86-64. These are counts
@@ -155,9 +155,9 @@ marker. No external connection was attempted. This comparison tests worker
 restrictions within the same container, not network egress on a bare host.
 Runtime libraries and the venv remain readable. Metadata, IPC and all
 possible syscall paths have not been independently verified. The Linux
-CLI was disabled at 2cb4211 pending discovery, mount and state work. No Windows operation or general Linux qualification is implied.
+CLI was disabled at d011b69 pending discovery, mount and state work. No Windows operation or general Linux qualification is implied.
 
-**Test record, 2cb4211 development increment.** During development, all
+**Test record, d011b69 development increment.** During development, all
 142 shared tests passed on macOS arm64 and in the Linux arm64 container.
 After tightening the target lock selector, reran T01, T02, T129 and T130
 (4/4) and the host/report suite (12/12) on both, rather than counting a
@@ -167,7 +167,7 @@ The rebuilt sdist and wheel passed package_contents.py on macOS. This was
 not a fresh installed wheel CLI test. No production registry or model
 inventory was needed.
 
-### Private arm64 wheel comparison · 0a8a0f5
+### Private arm64 wheel comparison · a8505c1
 
 Same experimental wheel on the two arm64 environments above. Built from
 the sdist. SHA-256, unsigned:
@@ -216,7 +216,7 @@ The deny cases used synthetic mount records and a simulated inaccessible
 mount, not a live network share. Other distributions, bare hosts, Linux
 x86-64 and Windows still need their own evidence.
 
-## Development evidence · 0a2c5ee
+## Development evidence · e2c7b57
 
 For 1.1.0.dev3, the same source passed 143/143 audit and 17/17
 host/reporting tests plus the rule CLI checks on macOS ARM64 and in the
@@ -234,7 +234,7 @@ the default offline CLI exercise. Linux ran with the additional egress
 control. The LM Studio boundary test used a stub; it did not rescan the
 workstation or requalify a live LM Studio installation.
 
-## Discovery and setup · 36179d0
+## Discovery and setup · 77f99f2
 
 On macOS 27.2.1 ARM64 (CPython 3.12.8) and local network-disabled Debian 13
 ARM64 container (CPython 3.12.13), dev4 passed 146/146 audit regressions,
@@ -248,7 +248,7 @@ No production supplement or registry was changed by these tests.
 Both hosts built from the offline source checkout with eight locked build
 wheels and their respective locked runtime sets, matched the same application
 wheel pin and passed doctor, history and default uninstall checks in fresh
-homes. Both [offline archives](licensing.md#discovery-build--36179d0)
+homes. Both [offline archives](licensing.md#discovery-build--77f99f2)
 passed the existing archive controls. Linux used the additional egress
 filter; the Mac run does not establish absence of network attempts. The
 four release tests and package allowlist checks also passed on macOS.
@@ -256,9 +256,9 @@ These are private development results, not native x86 or Windows evidence.
 
 ## Dev4 wheel comparison
 
-Installed the independently pinned dev4 wheel from 36179d0 in clean
+Installed the independently pinned dev4 wheel from 77f99f2 in clean
 CPython 3.12 environments with each host's runtime lock. Ran
-`tests/wheel_cli.py /absolute/path/to/disposable/venv` from 6d1ae26 on the
+`tests/wheel_cli.py /absolute/path/to/disposable/venv` from fd9fd6d on the
 two ARM64 hosts above. The three entry points agreed on help, doctor and
 history. Mac legacy-state selection and conflicting-state refusal passed;
 Linux XDG cache discovery and inventory-only checks passed separately.
@@ -285,7 +285,7 @@ See also the [separate offline connection controls](experimental-setup.md#dev4-o
 
 ## Candidate lock validation
 
-At 4187629 the release tool checks pinned source lists, filenames, hashes,
+At f8da5b2 the release tool checks pinned source lists, filenames, hashes,
 package names and versions, wheel descriptor tags, Python constraints and
 dependency markers including extras. The x86-64 profiles use explicit
 CPython targets: Linux 3.12.13 with manylinux tags through glibc 2.28,
@@ -299,13 +299,13 @@ and [source list](../requirements/build-cp312-windows-x86_64.tsv) include the
 same verified Colorama wheel as the candidate runtime. The regression test
 rejects its omission on Windows but accepts the Unix graph without it.
 
-See [candidate dependency evidence](licensing.md#candidate-dependency-review--4187629).
+See [candidate dependency evidence](licensing.md#candidate-dependency-review--f8da5b2).
 Neither runtime candidate is in the installer target list. Native testing,
 isolation and license review still precede any support claim.
 
 ## Worker identity controls
 
-Source df42d89 (1.1.0.dev5), macOS 27.2.1 ARM64 with CPython 3.12.8
+Source dbfa7f3 (1.1.0.dev5), macOS 27.2.1 ARM64 with CPython 3.12.8
 and an unprivileged, network-disabled Debian 13 ARM64 container with
 CPython 3.12.13. No native x86-64 or Windows result.
 
@@ -326,7 +326,7 @@ CPython 3.12.13. No native x86-64 or Windows result.
 * On each host: 147/147 shared audit tests, 17/17 host/evidence tests,
   isolated rule CLI, and all eight installed-wheel comparison rows passed.
   Their normalized digest matched the [dev4 comparison](#dev4-wheel-comparison).
-  Mac release controls passed 7/7. See [archive identities](licensing.md#worker-identity-build--df42d89).
+  Mac release controls passed 7/7. See [archive identities](licensing.md#worker-identity-build--dbfa7f3).
 
 Both offline archives passed tamper refusal, fresh installation, both CLI
 doctors, no implicit audit, explicit inert QUICK and default uninstallation.
@@ -336,7 +336,7 @@ test did not trace outbound attempts. No real model files were needed.
 
 ## Scope and packaged instructions
 
-Source c1e2b42, 1.1.0.dev6. Local macOS 27.2.1 ARM64, CPython 3.12.8,
+Source 39d614e, 1.1.0.dev6. Local macOS 27.2.1 ARM64, CPython 3.12.8,
 and a local unprivileged Debian 13 ARM64 container, CPython 3.12.13,
 network disabled. Both remain experimental installer targets.
 
@@ -346,7 +346,7 @@ network disabled. Both remain experimental installer targets.
 * T148 rejects empty and repeated model selectors, blank roots, abbreviated
   options and incompatible requests before discovery. Use complete names.
   This prevents an empty variable from widening a requested single-model scan.
-* tests/offline_cli.py exercised both [archives](licensing.md#scope-build--c1e2b42)
+* tests/offline_cli.py exercised both [archives](licensing.md#scope-build--39d614e)
   from disposable homes. Missing and altered wheels failed before setup.
   Dry run, offline installation, both doctors and empty initial history
   passed. The bundled README matched all 17 long options, the installed
@@ -373,7 +373,7 @@ Windows, unrestricted outbound monitoring or public release was tested.
 
 ## Mount policy and cache links
 
-Development 1.1.0.dev7, source 8516ef5. The installed rc15 is unchanged.
+Development 1.1.0.dev7, source 2b55a71. The installed rc15 is unchanged.
 On the test Mac, CPython 3.12.8 lacks os.ST_LOCAL. The old fallback could
 accept unknown storage outside /Volumes. Do not rely on that fallback
 for discovery in environments containing remote mounts.
@@ -397,7 +397,7 @@ for discovery in environments containing remote mounts.
 
 Both the Mac and network-disabled Debian 13 ARM64 container (CPython
 3.12.13) passed 19/19 evidence tests, 11/11 setup tests, the isolated
-rule CLI and six pairs of permission controls. Both [offline packages](licensing.md#mount-policy-build--8516ef5)
+rule CLI and six pairs of permission controls. Both [offline packages](licensing.md#mount-policy-build--2b55a71)
 passed manifest, tamper, CLI, inert scan and removal checks. Both managed
 dev6 → dev7 upgrades passed failure recovery, repair and history checks.
 The Linux observer detected the two denial controls but no covered calls
@@ -410,7 +410,7 @@ speed comparisons. No full workstation rescan was performed.
 
 ## Portable wheel layout and offline selection
 
-26f828c, private dev7 application wheel from 8516ef5. Local macOS ARM64,
+fbb1ff4, private dev7 application wheel from 2b55a71. Local macOS ARM64,
 CPython 3.12.8 and pip 24.3.1. In the locked review environment, use the
 same preverified wheel directories as the [release review](licensing.md):
 
@@ -457,7 +457,7 @@ x86-64, approve extra installers or clear the native dependency review.
 
 ### Linux ABI requirements
 
-Source 641847d. Reproduce with the [native import command](licensing.md#native-import-evidence--dev6)
+Source aca20dc. Reproduce with the [native import command](licensing.md#native-import-evidence--dev6)
 using Homebrew LLVM 23.1.7. This private review checked wheel and member
 hashes, not a running loader. It inspected the version **requirements** of
 each Linux dynamic member and matched each provider to its direct imports.
@@ -493,7 +493,7 @@ changed.
 
 ### dev9 signed assessment
 
-Source f298f9c, supplemental control eaaabfb. macOS ARM64 CPython 3.12.8
+Source b205db4, supplemental control 3af7358. macOS ARM64 CPython 3.12.8
 and local Debian 13 ARM64 CPython 3.12.13 (network-disabled container)
 each passed the 149 shared tests (99.362 s and 142.169 s respectively),
 19 evidence tests, worker controls and 31 distinct signed-content cases
@@ -501,23 +501,23 @@ from both source and installed wheel. The eight normalized CLI control
 results matched exactly. These are suite durations, not model throughput.
 The Mac also passed 15 release, 13 setup and 3 historical candidate tests.
 See [signed assessment controls](../signatures/README.md#signed-assessment-controls)
-and [archive checksums](licensing.md#signed-assessment-build--f298f9c).
+and [archive checksums](licensing.md#signed-assessment-build--b205db4).
 Neither environment establishes native Intel, Windows or other Linux
 distribution support. No change to the installed macOS rc15 baseline.
 
 ### dev10 selective refresh
 
-84e6bb5 passed 149 shared cases on macOS ARM64 (CPython 3.12.8,
+50b1268 passed 149 shared cases on macOS ARM64 (CPython 3.12.8,
 103.475 s) and the network-disabled Debian 13 ARM64 container (CPython
 3.12.13, 154.539 s). Eight normalized synthetic CLI outcomes matched.
 Both targets also passed the 32 pack tests from source and wheel,
 the installed signed-update scenario, and the 22 evidence checks and
-full-report reconciliation at 608df5c. See [byte counters and escalation
+full-report reconciliation at 15105d5. See [byte counters and escalation
 cases](../signatures/README.md#selective-refresh-in-dev10) and the
-[offline record](licensing.md#selective-refresh-build--84e6bb5). Suite
+[offline record](licensing.md#selective-refresh-build--50b1268). Suite
 times are not scanner benchmarks. No new platform is qualified.
 
-### dev12 assessment explanations · 8177382
+### dev12 assessment explanations · eec2cd7
 
 Experimental macOS ARM64 27.2.1 (CPython 3.12.8) and local Debian 13
 ARM64 container (CPython 3.12.13). Each passed 151 shared tests, 22
@@ -534,7 +534,7 @@ No security decision or platform qualification was promoted by these tests.
 
 ### dev12 wheel equivalence
 
-Compare installed dev12 wheel 7f795fda…d47c2f14 from 8177382 on macOS
+Compare installed dev12 wheel 7f795fda…d47c2f14 from eec2cd7 on macOS
 27.2.1 ARM64, CPython 3.12.8 and the local network-disabled Debian 13
 ARM64 container, CPython 3.12.13. The sample unit is one synthetic audit
 outcome, not a model family or independent malware detection. Use the same
@@ -571,17 +571,17 @@ manifest binding. Matching rows cannot establish equivalent sandboxes.
   file containing a known NaN matched its fixture reference yet produced
   REVIEW (WGT-001). Both use exit 10. Neither asserts malicious intent.
 
-At test revision 4fe07c9 all 23 ordered records matched: nine PASS
+At test revision 5071a1d all 23 ordered records matched: nine PASS
 (including reuse), seven INCOMPLETE, five BLOCK and two REVIEW. The
 SHA-256 of each comparison.rows file, including the line prefixes and
 newlines, was `cae6dae33e3cf04b4bd617f1f7cb9e9f241d06be12d3d0111bd029bfa28d3fd3`.
-The first 21 records also matched the earlier b2e31e7 trial. This is a
+The first 21 records also matched the earlier 6d3cef7 trial. This is a
 paired regression result, not a detection-rate estimate or evidence of
 native Windows, x86-64 or additional Linux distribution support.
 
 ### Worker loopback delivery controls
 
-At ff0d730, [controls.py](../tests/controls.py) added an optional test of
+At 02b1e21, [controls.py](../tests/controls.py) added an optional test of
 outbound delivery, distinct from the existing local bind check. Run both
 forms from a reviewed checkout using the matching disposable venv:
 
@@ -605,7 +605,7 @@ an inert probe, not every possible network path or arbitrary native code.
 The setup observer and runtime doctor are separate checks. No external
 network connection, live model or private log was needed.
 
-At 0b8bdd3, [test_linux_worker_rule_resolution](../tests/test_evidence.py)
+At 025eb74, [test_linux_worker_rule_resolution](../tests/test_evidence.py)
 exercised the guard's rule selection using the
 [libseccomp architecture resolver](https://man7.org/linux/man-pages/man3/seccomp_syscall_resolve_name_arch.3.html).
 Debian ARM64 libseccomp 2.6.0 returned unique nonnegative numbers for
@@ -618,7 +618,7 @@ resolver skipped). Windows and x86-64 isolation are not qualified.
 
 ### Native offline dependency resolution
 
-At 2cc20ed, [lock_selection.py](../tests/lock_selection.py) gained a
+At b30278f, [lock_selection.py](../tests/lock_selection.py) gained a
 native mode. Run inside the approved development environment, with
 network denied and approved wheel directories for the host and build:
 
@@ -657,7 +657,7 @@ not replaced by this evidence-only rehearsal.
 
 ## Discovery snapshots
 
-Dev13 (46fdfc4) uses the platform location provider but parses settings
+Dev13 (124026d) uses the platform location provider but parses settings
 in shared code. T152 rejects ambiguous and oversized inputs while retaining
 quoted and Unicode paths. T153 reports an invalid file as a run-level gap
 (exit 30), then verifies a fresh inspection after correction. T154 simulates
@@ -747,7 +747,7 @@ missing symbols and conflicting same-name DLLs.
 
 ## Windows discovery preflight
 
-Dev14 (9aeda25) adds candidate roots in the user profile, LOCALAPPDATA and
+Dev14 (d38e931) adds candidate roots in the user profile, LOCALAPPDATA and
 APPDATA. These are fallbacks, not a verified inventory. The adapter
 does not enumerate drives. It rejects UNC and device namespaces, drive-relative
 paths, parent traversal, reserved components and alternate streams before
@@ -770,7 +770,7 @@ and access denied. No native Windows APIs ran. Windows remains NOT_TESTED
 and blocked before registry access. Native handle checks, identity,
 ACLs, isolation and real junction, mapped-drive and locked-file tests remain open.
 
-Dev14 regression evidence (9aeda25): macOS ARM64 and the local Debian
+Dev14 regression evidence (d38e931): macOS ARM64 and the local Debian
 ARM64 container each passed 154/154 shared tests and 32/32 pack tests
 in both source and installed forms. Host and evidence tests: 25 passed
 on Mac with only the Linux libseccomp test skipped, 26 passed on Debian.
@@ -781,7 +781,7 @@ used disposable state; the rc15 deployment was not upgraded.
 ## Dev16 regression
 
 On 21 December 2026 the interrupted shared suites were rerun from the
-beginning against 913b328. macOS 27.3 ARM64 and the unprivileged,
+beginning against 7864f9d. macOS 27.3 ARM64 and the unprivileged,
 network-disabled Debian ARM64 container each passed 156/156. Host and
 evidence checks: 26 passed on Mac with one Linux-only skip, 27 passed on
 Debian. The binding control accepts staging and the enrolled identity,
