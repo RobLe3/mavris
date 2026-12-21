@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev15"
+APP = "1.1.0.dev16"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1001,7 +1001,11 @@ def cli():
 
 
 def dbopen(base):
-    db = sqlite3.connect(base / "registry.sqlite3")
+    path = base / "registry.sqlite3"
+    if __package__ and host.managed_binding(base):
+        db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)
+    else:
+        db = sqlite3.connect(path)
     db.executescript("""CREATE TABLE IF NOT EXISTS runs(id INTEGER PRIMARY KEY,started TEXT,mode TEXT,status TEXT,context TEXT,summary TEXT);
  CREATE TABLE IF NOT EXISTS audits(run INTEGER,model TEXT,policy TEXT,result TEXT,PRIMARY KEY(run,model));
  CREATE INDEX IF NOT EXISTS lookup ON audits(model,run);
@@ -1895,6 +1899,9 @@ def main():
 def entry():
     try:
         sys.exit(main())
+    except host.BindingError:
+        say("Managed state binding mismatch. Restore the original home, data directory and registry before retrying.")
+        sys.exit(40)
     except indicators.RuleError as e:
         say("Indicator verification failed:", e)
         sys.exit(40)

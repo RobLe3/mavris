@@ -91,7 +91,7 @@ with tempfile.TemporaryDirectory() as tmp:
     original = current.readlink()
     startup = run(["mavris", "--doctor"])
     assert b"startup OK" in startup
-    prior = old_wheel.name.split("-")[1] if args.previous else "1.1.0.dev15"
+    prior = old_wheel.name.split("-")[1] if args.previous else "1.1.0.dev16"
     assert prior.encode() in startup
     root = home / "fixtures"
     root.mkdir()
@@ -161,7 +161,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(["mavris", "--history"]) == before
     doctor = run(["mavris", "--doctor"])
     for message in (
-        b"1.1.0.dev15",
+        b"1.1.0.dev16",
         b"match local wheel RECORD",
         b"state permissions and registry quick_check OK",
         b"GGUF and Safetensors",
@@ -170,6 +170,49 @@ with tempfile.TemporaryDirectory() as tmp:
         assert message in doctor
     assert run(["model-audit", "--doctor"]) == doctor
     assert config.read_bytes() == custom and report.read_bytes() == saved
+    # Installed commands may not switch evidence stores when launched from
+    # a different home or with a different data directory.
+    alternate = home / "alternative Ω"
+    alternate.mkdir(mode=0o700)
+    for variable in ["HOME", "XDG_DATA_HOME"] if sys.platform == "linux" else ["HOME"]:
+        saved_env = env.copy()
+        env[variable] = str(alternate)
+        try:
+            for command in (
+                ["mavris", "--history"],
+                ["model-audit", "--doctor"],
+                [current / "bin/python", "-IB", "-m", "mavris", "--history"],
+            ):
+                assert b"binding mismatch" in run(command, 40)
+            assert not list(alternate.iterdir())
+        finally:
+            env.clear()
+            env.update(saved_env)
+    registry = state / "registry.sqlite3"
+    saved_registry = home / "enrolled.db"
+    registry.rename(saved_registry)
+    run(["mavris", "--history"], 40)
+    assert not registry.exists()
+    registry.write_bytes(saved_registry.read_bytes())
+    registry.chmod(0o600)
+    for command in (
+        ["model-audit", "--history"],
+        ["mavris", "signatures", "list"],
+        [*setup, "--repair"],
+        [*setup, "--upgrade"],
+    ):
+        assert b"binding mismatch" in run(command, 40)
+    saved_registry.replace(registry)
+    marker = current / ".mavris-registry"
+    marker.rename(home / "binding")
+    run(["mavris", "--history"], 40)
+    (home / "binding").replace(marker)
+    assert run(["mavris", "--history"]) == before
+    assert report.read_bytes() == saved and config.read_bytes() == custom
+    print(
+        "Both commands and module refused state drift; registry substitution and missing binding refused",
+        flush=True,
+    )
     package = current / "lib/python3.12/site-packages/mavris"
     extra = package / "unexpected.txt"
     extra.write_bytes(b"inert")
@@ -200,7 +243,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(["model-audit", "--history"]) == before
     assert b"startup OK" in run(["mavris", "--doctor"])
     print(
-        f"{prior} to dev15" if args.previous else "Same-version",
+        f"{prior} to dev16" if args.previous else "Same-version",
         "staged replacement, repair and history OK",
         flush=True,
     )

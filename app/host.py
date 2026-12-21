@@ -182,6 +182,66 @@ def check_state_files(state):
             raise RuntimeError("unsafe application state file")
 
 
+class BindingError(RuntimeError):
+    """Managed installation no longer points at its enrolled audit state."""
+
+
+def managed_binding(state):
+    """Check managed releases before creating directories and again under lock."""
+    release = Path(sys.prefix).resolve()
+    marker = release / ".mavris-state"
+    registry = release / ".mavris-registry"
+    manifest = release / ".mavris-files.json"
+    if not (
+        release.parent.name == "mavris-wheels"
+        and release.name.startswith("release-")
+        or any(os.path.lexists(p) for p in (marker, registry, manifest))
+    ):
+        return False  # Unmanaged development wheel.
+
+    def read(path, limit):
+        with read_file(path) as stream:
+            meta = os.fstat(stream.fileno())
+            if (
+                meta.st_uid != os.getuid()
+                or meta.st_nlink != 1
+                or meta.st_mode & 0o077
+                or meta.st_size > limit
+            ):
+                raise BindingError()
+            return stream.read(limit + 1).decode("utf-8")
+
+    try:
+        if read(marker, 16384) != str(state):
+            raise BindingError()
+        expected = read(registry, 128)
+        database = state / "registry.sqlite3"
+        if expected == "initialize":
+            # The installer runs doctor on a disposable home first, then on
+            # fresh user state. Never allow this mode on an activated release.
+            if (
+                os.path.lexists(manifest)
+                or (release.parent / "current").resolve() == release
+                or os.path.lexists(database)
+            ):
+                raise BindingError()
+            return False
+        info = database.lstat()
+        if (
+            not stat.S_ISREG(info.st_mode)
+            or not info.st_ino
+            or info.st_size < 100
+            or info.st_nlink != 1
+            or info.st_uid != os.getuid()
+            or info.st_mode & 0o077
+            or expected != f"{info.st_dev}:{info.st_ino}"
+        ):
+            raise BindingError()
+        return True
+    except (OSError, UnicodeError) as exc:
+        raise BindingError() from exc
+
+
 def package_state(code):
     """Separate wheel assets and user state. Never fork an existing registry."""
     from platformdirs import PlatformDirs
@@ -192,12 +252,15 @@ def package_state(code):
     fresh = PlatformDirs("mavris", appauthor=False).user_data_path
     if sys.platform == "linux" and not local_check()(fresh):
         raise RuntimeError("unverified Linux state filesystem")
+    managed = managed_binding(fresh)
     if sys.platform == "darwin" and (legacy.exists() or legacy.is_symlink()):
         if (
             not (legacy / "registry.sqlite3").is_file()
             or (fresh / "registry.sqlite3").exists()
         ):
             raise RuntimeError("ambiguous or missing legacy registry")
+        if managed:
+            raise BindingError()
         state = legacy
     else:
         state = fresh

@@ -18,9 +18,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev15"
+VERSION = "1.1.0.dev16"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "2f19b4cb84786a2b2950571cd7b53b1d7404e694c744c67d05e1e89f92cb0878"
+DIGEST = "3b17f8de928a74682a78386e0347e486546fea50dd9fc2224adf26dfbaa9bac3"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -468,14 +468,23 @@ def plan(args, *, staged=False):
             "Invalid current release",
         )
         safe_dir(lib / target)
+        marker = lib / target / ".mavris-state"
+        registry = lib / target / ".mavris-registry"
+        private_file(marker)
+        private_file(registry)
         require(
-            (lib / target / ".mavris-state").read_text() == str(state),
+            marker.stat().st_size <= 16384 and marker.read_text() == str(state),
             "State binding changed",
         )
         require(
             (state / "registry.sqlite3").is_file()
             and (state / "config.toml").is_file(),
             "Restore existing state before setup",
+        )
+        require(
+            registry.stat().st_size < 128
+            and registry.read_text() == registry_binding(state),
+            "Registry identity binding mismatch; restore the enrolled database",
         )
     require(
         existing == (args.repair or args.upgrade or args.uninstall),
@@ -521,7 +530,9 @@ def contents(release):
 
 
 def registry_binding(state):
+    private_file(state / "registry.sqlite3")
     info = (state / "registry.sqlite3").lstat()
+    require(info.st_ino, "Registry identity unavailable")
     return f"{info.st_dev}:{info.st_ino}"
 
 
@@ -851,22 +862,40 @@ def install(args):
         try:
             provision(release, LOCKS[sys.platform], folder, scratch, True)
             doctor = [release / "bin/mavris", "--doctor"]
+            marker = release / ".mavris-state"
+            binding = release / ".mavris-registry"
+            test_state = scratch / (
+                "Library/Application Support/mavris"
+                if sys.platform == "darwin"
+                else ".local/share/mavris"
+            )
+            marker.write_text(str(test_state))
+            binding.write_text("initialize")
             execute(doctor, scratch, scratch)
             print("Isolated doctor passed", flush=True)
             plan(args, staged=True)
             extra = (
                 {"XDG_DATA_HOME": str(state.parent)} if sys.platform == "linux" else {}
             )
+            marker.write_text(str(state))
+            expected = registry_binding(state) if state.exists() else "initialize"
+            binding.write_text(expected)
             execute(doctor, scratch, home, **extra)
             require(
                 (state / "registry.sqlite3").is_file(), "Registry verification failed"
             )
-            (release / ".mavris-state").write_text(str(state))
-            (release / ".mavris-registry").write_text(registry_binding(state))
+            if expected == "initialize":
+                expected = registry_binding(state)
+                binding.write_text(expected)
             (release / ".mavris-files.json").write_text(
                 json.dumps(contents(release), sort_keys=True)
             )
             with lock(state / "audit.lock"):
+                require(
+                    expected == registry_binding(state),
+                    "Registry changed during installation",
+                )
+                plan(args, staged=True)
                 for path, dest in commands.items():
                     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
                     if not os.path.lexists(path):

@@ -349,6 +349,53 @@ class HostIdentity(unittest.TestCase):
 
 
 class InstallationBinding(unittest.TestCase):
+    def test_managed_initialization_is_staging_only(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            release = base / "mavris-wheels/release-test"
+            release.mkdir(parents=True)
+            state = base / "state"
+            state.mkdir()
+            marker = release / ".mavris-state"
+            binding = release / ".mavris-registry"
+            manifest = release / ".mavris-files.json"
+            current = release.parent / "current"
+            db = state / "registry.sqlite3"
+            with patch.object(sys, "prefix", str(release)):
+                def refused():
+                    with self.assertRaises(audit.host.BindingError):
+                        audit.host.managed_binding(state)
+
+                refused()
+                marker.write_text(str(state))
+                binding.write_text("initialize")
+                for path in (marker, binding):
+                    path.chmod(0o600)
+                self.assertFalse(audit.host.managed_binding(state))
+                current.symlink_to(release.name)
+                refused()
+                current.unlink()
+                manifest.touch()
+                refused()
+                manifest.unlink()
+                db.write_bytes(b"x" * 100)
+                db.chmod(0o600)
+                refused()
+                st = db.stat()
+                binding.write_text(f"{st.st_dev}:{st.st_ino}")
+                self.assertTrue(audit.host.managed_binding(state))
+                binding.chmod(0o644)
+                refused()
+                binding.chmod(0o600)
+                binding.rename(base / "copy")
+                binding.symlink_to(base / "copy")
+                refused()
+                binding.unlink()
+                (base / "copy").rename(binding)
+                self.assertTrue(audit.host.managed_binding(state))
+                db.write_bytes(b"")
+                refused()
+
     def test_existing_registry_is_required(self):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d).resolve()
