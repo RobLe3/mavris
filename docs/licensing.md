@@ -775,3 +775,17 @@ manifest entries matched. These are local integrity checks only.
     macOS ARM64 archive   be6d7d6205e756fefe6d957980e9d8d77a61d70d91ac9b87f0f667dfe7df7c61
     Linux ARM64 archive   dc1153dace5ba9f635d4a76e9844856d751e8246ffbd91e2e0130f72939c5af7
     SHA256SUMS            81e4d47a2e7e336620b41a3aa61dd019591e688d1546e3c567d5213a2c2f6881
+
+## dev16 managed installations
+
+Unsigned private application and installer 913b328. Source and wheel contents
+matched their allowlists. Six CycloneDX XML files validated. All 201 release
+manifest hashes matched. These local integrity checks do not authorize
+redistribution or establish publisher identity.
+
+    wheel                 3b17f8de928a74682a78386e0347e486546fea50dd9fc2224adf26dfbaa9bac3
+    sdist                 90c5c1da1be117ae63ac79ca1b56a7990fb321b696fc72cf8b3431b1ec3ec84a
+    scripts/setup.py      6b86ada79849e20ef226d64e88aa1704701afc22ed0913ec52b7b6888a6f1530
+    macOS ARM64 archive   ed5d3be866b637abe9d6ce7a72921effdb546e2f39c7dfd64f94a5d5f372616d
+    Linux ARM64 archive   ebc90ee7041c7a697f4d05c20858d2eedeb509ddf65e4de816a39305802e0463
+    SHA256SUMS            2c9e1aa57d6d224d136122cc94df7ad2e3c91cbecbfe54fd12942aafa6e6d827

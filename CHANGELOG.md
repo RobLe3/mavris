@@ -4,6 +4,14 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev16 · experimental
+
+- Managed wheel installs now check the state directory and database file
+  identity at startup. A changed home, alternate data directory or missing
+  registry cannot silently start a separate history.
+- Upgrade and repair reject a substituted database. Existing installations
+  need their original state and private binding files. No data migration.
+
 ## 1.1.0.dev15 · experimental
 
 - Separate model, code and sidecar reference evidence. Show numerical

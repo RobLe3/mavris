@@ -1,9 +1,14 @@
-# MAVRIS 1.1.0.dev15 · private engineering build
+# MAVRIS 1.1.0.dev16 · private engineering build
 
 **Unsigned. Not a stable release. Do not redistribute.** Application
-source: [f6dcc64](https://github.com/RobLe3/mavris/commit/f6dcc64).
+source: [913b328](https://github.com/RobLe3/mavris/commit/913b328).
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
 with this build.
+
+Dev16 adds [state binding checks](docs/experimental-setup.md#managed-registry-binding)
+for managed wheel installations. Restore the original environment if
+startup refuses a changed state path. Do not copy a different database
+into place or modify the markers to get past a failed check.
 
 Dev15 [explains reference coverage by component](README.md#reading-the-evidence-for-a-modified-model)
 and separates earlier findings from targeted results. A matching local
@@ -53,7 +58,7 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Offline setup passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#dev15-component-evidence).
+and [archive checksums](docs/licensing.md#dev16-managed-installations).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

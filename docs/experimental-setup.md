@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#dev15-component-evidence)
+The two [reviewed ARM64 archives](licensing.md#dev16-managed-installations)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev15-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev15-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev16-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev16-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -108,7 +108,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev15-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev16-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -144,6 +144,29 @@ doctor may initialize state. Old environments are retained on replacement.
 Repair reinstalls the environment and can restore missing managed commands;
 it cannot recover a missing registry, missing configuration or a broken
 management pointer. Do not remove the registry to resolve setup errors.
+
+### Managed registry binding
+
+In dev16, a managed release records the state path in `.mavris-state`
+and the database device and inode in `.mavris-registry`. Before creating
+state, the CLI checks these private markers. It checks again under the
+audit lock and opens the enrolled SQLite file without create permission.
+Only an unactivated staging environment can initialize a missing registry.
+The source deployment and unmanaged development wheels do not use this
+enrollment mechanism.
+
+If startup returns 40 after an environment change, check HOME and, on Linux,
+XDG_DATA_HOME against the original installation. Restore those settings
+and the original file at its enrolled path. Run `mavris --doctor` and
+`mavris --history` and compare against known records. If the file is lost
+or only a backup copy remains, preserve it and stop. A backup restore or
+volume change can change file identity. Repair cannot re-enroll it, and
+this release has no verified migration procedure. Do not edit the private
+markers, purge data or retry with a different prefix.
+
+The check guards against accidental substitution. It is not a content
+digest, proof against inode reuse or atomic protection against concurrent
+replacement. It cannot protect against someone who controls the account.
 
 ### Uninstall choices
 
@@ -192,7 +215,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev15-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev16-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -618,3 +641,22 @@ observer saw its controls and no covered connection attempt during setup.
 Mac whole-tree observation remains open. On the Mac the disposable dev14
 to dev15 upgrade passed lock refusal, failed activation, interrupted staging,
 repair, history preservation and uninstall checks.
+
+### dev16 rehearsal
+
+Application and installer 913b328. The dev15 → dev16 disposable upgrade
+exercise passed on macOS and local Debian ARM64. Both launchers and the
+module rejected an alternate home. Linux also refused a changed XDG data
+directory. The alternate directory stayed empty. With the registry moved
+aside, history refused to create a replacement. A byte-identical copy at
+the old path failed the command, signatures, repair and upgrade checks.
+Restoring the original file and markers restored access to the prior
+history. The report and custom configuration still matched the test bytes.
+
+Both [offline archives](licensing.md#dev16-managed-installations) passed the
+215-entry and 90-wheel checks, tamper rejection, installation, doctor,
+inert audits, default removal, reset, reinstall and explicit purge exercises.
+These tests used disposable state, not the installed rc15 registry. The
+Linux observer detected its controls before and after the normal setup
+with no covered notification during it. The Mac whole-tree observation
+limitation in [C05](#dev4-offline-connection-checks) remains.

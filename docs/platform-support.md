@@ -8,7 +8,7 @@ second test matrix.
 | Target | Observed runtime | Scanner isolation | Status |
 |---|---|---|---|
 | macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | QUALIFIED for [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
-| macOS arm64, 1.1 development | same host, same dependency versions | same provider | EXPERIMENTAL |
+| macOS arm64, 1.1 development | 27.2.1 and [27.3](#dev16-regression), CPython 3.12.8 | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
 | Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, private wheel CLI |
 | Linux x86-64 | Candidate wheels only | Unverified | NOT_TESTED |
@@ -777,3 +777,22 @@ on Mac with only the Linux libseccomp test skipped, 26 passed on Debian.
 All 23 normalized wheel results were identical across those environments
 and to dev13. [Installation tests](experimental-setup.md#dev14-rehearsal)
 used disposable state; the rc15 deployment was not upgraded.
+
+## Dev16 regression
+
+On 21 December 2026 the interrupted shared suites were rerun from the
+beginning against 913b328. macOS 27.3 ARM64 and the unprivileged,
+network-disabled Debian ARM64 container each passed 156/156. Host and
+evidence checks: 26 passed on Mac with one Linux-only skip, 27 passed on
+Debian. The binding control accepts staging and the enrolled identity,
+rejects missing or linked markers and refuses initialization for an
+active release. The 23 normalized wheel records collected before the
+pause matched each other and dev15. See [setup](experimental-setup.md#dev16-rehearsal)
+for the disposable upgrade and archive results.
+
+On 27.3 the installed experimental wheel's loopback controls delivered
+IPv4 and IPv6 TCP and UDP before and after restriction, with no restricted
+delivery. The setup, release and history-review unit suites passed 15, 19
+and 2 tests respectively. Both installed rc15 commands also returned zero
+for doctor from outside the checkout. This does not extend rc15's original
+qualification to a different OS version or replace that installation.
