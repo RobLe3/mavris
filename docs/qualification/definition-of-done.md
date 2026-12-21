@@ -103,7 +103,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E07 | Confirm no private data in release, history, logs or examples | 5e0afa8 [identity review](#private-release-review) | IN_PROGRESS | Owner decision on Git contact metadata and final artifact review required |
 | E08 | Validate README, threat model and prominent unsupported scope | c1e2b42 [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
 | E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 5e0afa8 [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
-| E10 | Obtain explicit owner authorization for public release | P | BLOCKED | No authorization; readiness does not execute publication |
+| E10 | Obtain explicit owner authorization for public release | Owner directive, 2026-12-21; [scope](../qualification-plan.md) | SATISFIED | Public GitHub visibility and macOS release authorized; privacy, rights and build gates remain independent |
 
 ### Successor reporting acceptance
 

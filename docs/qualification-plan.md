@@ -3,11 +3,29 @@
 [Architecture](architecture/README.md) · [Definition of Done](qualification/definition-of-done.md)
 
 This is a work plan, not a release or support claim. The original v1 requirements
-and Goals A and B are cumulative. Preserve the private repository, one Python
+and Goals A and B are cumulative. Keep the repository private until the publication checks pass; preserve, one Python
 implementation, static-only scanner allowlist and existing registry. Never put
 real models, inventory, paths, history, credentials, reports, logs, environments,
 wheelhouses or release binaries in Git or CI. Use only inert fixtures in CI.
 Require secret checks and artifact content review before release.
+
+## Release order — 21 December 2026
+
+Ship macOS Apple Silicon first. The owner authorized a public GitHub repository
+and macOS release. Before changing visibility, review contact metadata and
+all reachable history, clear rights for tracked assets and check repository
+surfaces for private data. This does not authorize publishing to package indexes.
+
+Qualify one exact macOS release candidate against the applicable A–E criteria.
+The rc15 baseline is evidence for its own revision, not installer approval for
+dev16. Verify both installation modes, isolation, state preservation, notices,
+SBOM and hashes on the release build. Do not tag an experimental build as stable.
+Resolve the final version against existing development versions before tagging.
+
+Linux ARM64 and x86-64 follow, then native Windows, then expanded intelligence.
+Keep their open criteria in the overall dashboard; do not count deferred tests
+as passed or use them to block a macOS-only claim. The following engineering
+steps apply per target, with shared tests and one codebase.
 
 ## Order and evidence
 
@@ -16,7 +34,7 @@ Require secret checks and artifact content review before release.
    positive and negative controls, reconcile full inventory and real read-only
    reassessment, and record the precise revision and limitations. No changes
    to deployed code during a run. Do not tag an unresolved candidate.
-2. **Active: 1.1 portability and setup together.** Inventory OS assumptions before
+2. **Active: macOS release qualification first.** Inventory OS assumptions before
    adapting the smallest interfaces needed for paths, model locations, filesystem
    identity, process supervision, isolation, resource monitoring and local evidence.
    Keep the shared audit engine, SQLite history, reports and scanner APIs.
@@ -29,7 +47,7 @@ Require secret checks and artifact content review before release.
    authorization. Retain Radar CC-BY-4.0 attribution, revision, change status
    and separate research provenance. Block affected redistribution on unknown
    rights. Produce LICENSE, NOTICE.md, LICENSES/, THIRD_PARTY_NOTICES.md and
-   docs/licensing.md. Do not publish, reserve names or create signing identities.
+   docs/licensing.md. Do not publish to package indexes, reserve names or create signing identities.
 4. Build one PEP 517 sdist and wheel with packaged rules and shared `mavris`,
    `model-audit` (compatibility) and `python -m mavris` entry points. Start
    with Python 3.12. Recheck `mavris` distribution and namespace availability
