@@ -18,6 +18,11 @@ parser.add_argument(
     action="store_true",
     help="Test synthetic TCP and UDP delivery to local listeners only",
 )
+parser.add_argument(
+    "--linux-host",
+    choices=("x86_64", "aarch64"),
+    help="Require the specified Linux ABI and a non-root disposable CPython 3.12 venv",
+)
 args = parser.parse_args()
 if not __debug__:
     raise RuntimeError("Enable assertions for qualification")
@@ -33,6 +38,57 @@ if args.installed:
 else:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
     import isolation
+
+
+def linux_host(expected):
+    """Report prerequisites separately from observed worker enforcement."""
+    import ctypes
+    import errno
+    import platform
+
+    if sys.platform != "linux" or platform.machine() != expected:
+        parser.error("Expected Linux " + expected)
+    if os.geteuid() == 0:
+        parser.error("Use a non-root account")
+    if (
+        sys.implementation.name != "cpython"
+        or sys.version_info[:2] != (3, 12)
+        or sys.prefix == sys.base_prefix
+    ):
+        parser.error("Use a disposable CPython 3.12 venv")
+    if args.installed:
+        from mavris import linux_guard
+    else:
+        import linux_guard
+
+    lib = ctypes.CDLL(None, use_errno=True)
+    lib.syscall.restype = ctypes.c_long
+    abi = lib.syscall(linux_guard.CREATE, None, 0, 1)
+    error = ctypes.get_errno()
+    print(
+        "Linux", expected, ascii(platform.release()), "CPython", platform.python_version()
+    )
+    print("libc", ascii(platform.libc_ver()), "Landlock ABI", abi, flush=True)
+    if abi < 0:
+        parser.error(
+            "Landlock unavailable to this process: "
+            + errno.errorcode.get(error, str(error))
+        )
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+    import setup
+
+    setup.linux_requirements()
+    sec = ctypes.CDLL("libseccomp.so.2")
+    sec.seccomp_version.restype = ctypes.POINTER(ctypes.c_uint * 3)
+    print("libseccomp", ".".join(map(str, sec.seccomp_version().contents)), flush=True)
+    result = isolation.capabilities(10)
+    print(result["provider"], result["state"], result["verified"], flush=True)
+    if result["state"] != "ready":
+        parser.error("Combined scanner confinement controls failed")
+
+
+if args.linux_host:
+    linux_host(args.linux_host)
 
 
 def run(sandbox, script, target, other, *extra):

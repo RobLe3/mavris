@@ -1391,3 +1391,29 @@ crediting any Full result.
 Linux-only libseccomp test skipped. The new synthetic test distinguishes
 a missing x86-64 lock from a substituted ARM64 lock, modified bytes,
 version drift and a wrong native scanner. It does not enable the target.
+
+### Reproduce the Linux host checks
+
+Use a non-root account on a fresh native x86-64 Linux host with CPython
+3.12. Run from a reviewed checkout, before downloading scanner wheels.
+Use a new empty directory outside the checkout for the venv:
+
+```sh
+work=$(mktemp -d)
+python3.12 -I -m venv --without-pip "$work/probe"
+"$work/probe/bin/python" -IB tests/controls.py --linux-host x86_64 --loopback
+```
+
+Record the revision, exit status and output. The check rejects an unexpected
+host and uses synthetic markers only. It reports the Landlock ABI visible to
+the process, tests the installer prerequisites and checks the actual worker
+policy. TCP and UDP delivery must work outside confinement before and after
+the denied attempts. A failed positive control is not evidence of isolation.
+If the ABI query returns ENOSYS, inspect the hosting environment rather than
+assuming the kernel lacks Landlock. Do not disable sandboxing.
+
+Repeat with the installed venv interpreter and `--installed` after provisioning.
+For an ARM64 reference host use `--linux-host aarch64`. The architecture
+check is a guard against accidentally testing the wrong system, not proof
+of native execution: record the host and virtualization setup independently.
+Passing these checks does not authorize an unapproved runtime profile.
