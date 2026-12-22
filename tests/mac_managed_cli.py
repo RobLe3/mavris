@@ -2,6 +2,8 @@
 
 from pathlib import Path
 import hashlib
+import json
+import re
 import os
 import subprocess
 import sys
@@ -23,6 +25,18 @@ def main(archive, sha256):
             with tarfile.open(fileobj=stream) as tar:
                 tar.extractall(root, filter="data")
         base = root / archive.name.removesuffix(".tar.gz")
+        inventory = json.loads((base / "inventory.json").read_bytes())
+        notices = (base / "THIRD_PARTY_NOTICES.md").read_text()
+        assert "88 pinned dependency wheels" in notices
+        for link in re.findall(r"\]\(([^)]+)\)", notices):
+            if not link.startswith("https://"):
+                target = (base / link).resolve(strict=True)
+                assert target.is_relative_to(base) and target.is_file()
+        (engine,) = inventory["yara-python"]["native_notices"].values()
+        assert engine["direct_dylib"] == "/usr/lib/libSystem.B.dylib"
+        for key, value in engine.items():
+            if key.endswith("_notice_sha256"):
+                assert f"(LICENSES/{value}.txt)" in notices
         script = base / "install.sh"
         wheels = sorted((base / "wheels").iterdir())
         assert len(wheels) == 2 and wheels[0].name.startswith("mavris-")
@@ -72,7 +86,11 @@ def main(archive, sha256):
         assert model.read_bytes() == b"GGUF"
         (registry,) = home.rglob("registry.sqlite3")
         sys.path.insert(0, str(Path(__file__).resolve().parent))
-        from offline_cli import template_demo
+        from offline_cli import installed_members, template_demo
+
+        counts = installed_members(home, inventory, supplemental=True)
+        assert counts == {"notices": 141, "native": 158, "supplemental": 10}
+        print("Installed member digests verified:", counts, flush=True)
 
         config = registry.parent / "config.toml"
         template_demo(

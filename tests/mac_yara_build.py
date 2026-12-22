@@ -72,6 +72,10 @@ def check_inputs(work, link):
     inventory = (
         Path(__file__).resolve().parents[1] / "results/mac-yara-source-scope-dev34.tsv"
     )
+    # Reviewed against the exact upstream engine tree, including header-only inputs.
+    checked(
+        inventory, "4ffd9770463d62e7d434c5ed89cf8593a02a814f449a48df1726945634e5f8a4"
+    )
     with inventory.open() as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     expected = {
@@ -207,6 +211,13 @@ def build(root, marker, source, tools):
     with zipfile.ZipFile(raw) as wheel:
         extension = wheel.read("yara.cpython-312-darwin.so")
         assert hashlib.sha256(extension).hexdigest() == EXTENSION
+    # Inspect the pinned Mach-O as data, not through an import.
+    native = root / "extension.so"
+    native.write_bytes(extension)
+    libraries = subprocess.check_output(
+        ["/usr/bin/otool", "-L", native], env={"PATH": "/usr/bin:/bin"}, timeout=15
+    ).splitlines()[1:]
+    assert [row.split()[0] for row in libraries] == [b"/usr/lib/libSystem.B.dylib"]
     return raw.getvalue()
 
 
@@ -369,6 +380,45 @@ def restore_test(work, runtime):
     )
 
 
+def archive_notices(out, release, managed):
+    """Distinguish archive contents from the complete installed inventory."""
+    file = out / "THIRD_PARTY_NOTICES.md"
+    content = file.read_text()
+    scope = (
+        "Only MAVRIS and the locally built yara-python wheel are bundled. "
+        "Setup retrieves 88 pinned dependency wheels from files.pythonhosted.org."
+        if managed
+        else "All 90 wheels are bundled."
+    )
+    content = (
+        content.replace(
+            "(docs/licensing.md)",
+            "(https://github.com/RobLe3/mavris/blob/main/docs/licensing.md)",
+        )
+        .replace(
+            "(LICENSES/OpenSSL-3.5.0.txt)",
+            f"(LICENSES/{release.CRYPTO_NOTICES['4.1.1'][2]}.txt)",
+        )
+        .replace(
+            "Binary linkage and crypto provenance remain open",
+            "See the Apple Silicon build below",
+        )
+    )
+    content += (
+        "\n## Apple Silicon build\n\n"
+        + scope
+        + " The inventory covers both MAVRIS and all its runtime dependencies.\n\n"
+        "The [yara-python 4.5.4 binding](https://github.com/VirusTotal/yara-python/tree/74920b6da9a70a162b3bdc41b30e4af02e5c7dff) "
+        "is copyright (c) 2007-2022, The YARA Authors. Its Apache-2.0 license is included in the wheel. "
+        "MAVRIS built this wheel from unmodified source without the optional hash module or PE Authenticode parser. "
+        "The extension links directly to libSystem only. This does not describe the stock PyPI wheel.\n\n"
+        "The [YARA project notice](LICENSES/YARA-COPYING.txt) and these component notices apply separately:\n\n"
+    )
+    for path, digest, _, terms, scope in release.YARA_ENGINE_NOTICES.values():
+        content += f"* [{Path(path).name}](LICENSES/{digest}.txt) — {terms}. {scope}.\n"
+    file.write_text(content)
+
+
 def bundle(work, review, runtime, output, managed=False):
     """Reuse the release builder on a private copy. Never change the installer's pins."""
     import email
@@ -476,6 +526,17 @@ def bundle(work, review, runtime, output, managed=False):
         "87 engine headers in trial build inputs; credits include six other files"
     )
     attrs["source_sha256"] = SOURCE
+    attrs["binding_revision"] = "74920b6da9a70a162b3bdc41b30e4af02e5c7dff"
+    attrs["engine_revision"] = "7ff39042be5c63682a037e13a75221d59393cf8b"
+    attrs["direct_dylib"] = "/usr/lib/libSystem.B.dylib"
+    assert list(y["notices"].values()) == [
+        "c6596eb7be8581c18be736c846fb9173b69eccf6ef94c5135893ec56bd92ba08"
+    ]
+    assert "native linkage and embedded components unverified" in y["review"]
+    y["review"].remove("native linkage and embedded components unverified")
+    y["review"].append(
+        "Confirm project-level terms for six upstream inputs without individual license headers"
+    )
     attrs["scope"] = "macOS ARM64 trial without optional YARA OpenSSL features"
     y.update(
         source="local-review-only:" + y["wheel"],
@@ -485,6 +546,10 @@ def bundle(work, review, runtime, output, managed=False):
         modified=True,
     )
     release.attach_source_notices(rows, app)
+    y["source_notice"]["scope"] = (
+        "Pinned engine source; 108 compiler inputs matched the upstream tree. Component exceptions listed separately."
+    )
+    archive_notices(out, release, managed)
     release.export(rows, "darwin", "macos-arm64", out)
     release.bundle("darwin", [wheels, runtime], out, managed=managed)
     (archive,) = out.glob("*.tar.gz")

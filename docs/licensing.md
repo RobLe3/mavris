@@ -3174,3 +3174,37 @@ refusal to reuse a result after the scanner was removed, offline repair
 and uninstallation passed. The entire rehearsal took 53.96 seconds,
 not an installation-only time. The [Mac network observation limit](experimental-setup.md#mac-provisioning-descendants)
 still applies.
+
+### Managed Mac archive: shipped scanner
+
+**22 December 2026 · private dev40+yara15opt.** The updated
+[managed installer](experimental-setup.md#apple-silicon-managed-installer)
+is 684,103 bytes, SHA-256
+`adddce6350b437b5b2c8e7ff5b5fedb95474f0b727002a79bdeb7e8626250423`.
+The two wheel digests have not changed. The archive now distinguishes
+the two shipped wheels from 88 downloads, identifies the local build
+options and links directly to the five YARA component notices.
+
+The [binding tree](https://github.com/VirusTotal/yara-python/tree/74920b6da9a70a162b3bdc41b30e4af02e5c7dff)
+pins the [engine tree](https://github.com/VirusTotal/yara/tree/7ff39042be5c63682a037e13a75221d59393cf8b).
+The binding source, setup script and [license](https://github.com/VirusTotal/yara-python/blob/74920b6da9a70a162b3bdc41b30e4af02e5c7dff/LICENSE)
+matched the upstream Git objects. The wheel contains the same license.
+All 108 engine inputs with a nonzero [compiler count](../results/mac-yara-source-scope-dev34.tsv)
+matched the corresponding upstream blobs, including the six files
+[without individual headers](#mac-candidate-source-coverage).
+The project [COPYING](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/COPYING)
+also matched. These are provenance checks. They do not independently
+settle the scope of the project license for those six inputs.
+
+The [builder](../tests/mac_yara_build.py) checks the source inventory
+digest and both reconstructed extensions. The only direct dylib reported
+by `otool -L` was libSystem. Embedded code is accounted for separately,
+including the [TLSH terms](#yara-engine-credits-and-tlsh) and
+[Bison exception](#generated-yara-parser-notices).
+
+The [online rehearsal](../tests/mac_managed_cli.py) checked all local
+notice links in the archive and verified 141 installed notice files,
+10 supplemental texts and 158 native files by digest. Installation took
+21.84 seconds. Both commands, Quick, all four template controls and
+uninstallation with registry preservation passed. This is not approval
+to redistribute the complete offline dependency set.
