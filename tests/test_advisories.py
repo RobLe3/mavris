@@ -5,6 +5,8 @@ import io
 import json
 from pathlib import Path
 import sys
+import tempfile
+from unittest.mock import patch
 import unittest
 import zipfile
 
@@ -16,6 +18,75 @@ import crypto_markers
 
 
 class AdvisoryControls(unittest.TestCase):
+    def test_manifest_binds_inventory_and_lock(self):
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            lock, inv = {"lock": "a" * 64}, {"target": "b" * 64}
+            line = "a" * 64 + "  lock\n"
+            valid = line + "b" * 64 + "  target/inventory.json\n"
+            for data in (valid, line, valid + line, valid.replace("a" * 64, "c" * 64)):
+                (root / "SHA256SUMS").write_text(data)
+                sha = hashlib.sha256(data.encode()).hexdigest()
+                if data == valid:
+                    A.bind_manifest(root, sha, lock, inv)
+                else:
+                    with self.assertRaises(ValueError):
+                        A.bind_manifest(root, sha, lock, inv)
+                with self.assertRaises(ValueError):
+                    A.bind_manifest(root, "0" * 64, lock, inv)
+
+    def test_release_inventory_binding(self):
+        pins = {"sample": (Version("1"), "a" * 64)}
+        row = dict(
+            name="sample",
+            version="1",
+            wheel="sample-1-py3-none-any.whl",
+            sha256="a" * 64,
+        )
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "inventory.json"
+            path.write_text(json.dumps({"sample": row}))
+            self.assertEqual(
+                A.compare_inventory(path, pins),
+                hashlib.sha256(path.read_bytes()).hexdigest(),
+            )
+            for data in (
+                {},
+                {"sample": row, "extra": row},
+                {"sample": row, "mavris": row},
+                {"sample": dict(row, sha256="b" * 64)},
+                {"sample": dict(row, version="2")},
+                {"sample": dict(row, wheel="sample-2-py3-none-any.whl")},
+                {"sample": dict(row, wheel="other-1-py3-none-any.whl")},
+            ):
+                path.write_text(json.dumps(data))
+                with self.assertRaises(ValueError):
+                    A.compare_inventory(path, pins)
+
+    def test_lock_rejects_multiple_versions_under_aliases(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(A, "ROOT", Path(d)):
+            (Path(d) / "requirements.lock").write_text(
+                "".join(
+                    name + " --hash=sha256:" + "a" * 64 + "\n"
+                    for name in ("Ex_ample==1", "ex-ample==2")
+                )
+            )
+            with self.assertRaisesRegex(ValueError, "Duplicate package pin"):
+                A.pinned()
+
+    def test_malformed_snapshot_cannot_suppress_a_match(self):
+        for content in (
+            '{"id":"T","affected":[{"versions":["1"],"versions":[]}]}',
+            '{"id":"T","withdrawn":"false","affected":[]}',
+            '{"id":"T","affected":{}}',
+        ):
+            stream = io.BytesIO()
+            with zipfile.ZipFile(stream, "w") as archive:
+                archive.writestr("T.json", content)
+            stream.seek(0)
+            with self.assertRaises(ValueError):
+                A.compare(stream, hashlib.sha256(stream.getvalue()).hexdigest(), {})
+
     def test_cross_chunk_library_marker(self):
         marker = b"OpenSSL 1.1.1w  11 Sep 2023"
         data = b"0" * ((1 << 20) - 6) + marker + b" " + marker

@@ -27,6 +27,15 @@ Keep their open criteria in the overall dashboard; do not count deferred tests
 as passed or use them to block a macOS-only claim. The following engineering
 steps apply per target, with shared tests and one codebase.
 
+**Documentation after the current release checks.** Start the README
+with a short Mac path from installation to the first result and next
+action. Link to deeper examples for trust references, selective checks,
+incident evidence and release verification. Keep limitations beside the
+relevant instructions. Use the MAVRIS identity consistently. Prefer a
+compact logo and an accessible workflow graphic with a static fallback;
+keep commands, warnings and decisions readable without images or motion.
+Refresh source and wheel pins after reviewing packaged README changes.
+
 ## Order and evidence
 
 1. **Qualified: rc15 macOS arm64 baseline.** See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),

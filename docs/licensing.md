@@ -893,3 +893,39 @@ installed notice files each. Native member checks passed for 159 Mac and
 inert QUICK, inventory, full, reuse and default removal. Linux observed
 the positive and denial controls and no covered egress during setup. This
 does not extend process-wide network observation to macOS.
+
+### Dev17 advisory comparison against release inventories
+
+22 December 2026 · [OSV PyPI export](https://google.github.io/osv.dev/data/)
+generation 1797914019600725, last modified 04:33:39 UTC. Downloaded the
+whole public archive without sending a package list. Checked the generation,
+38,952,807-byte size and CRC32C. The following SHA-256 pins reproduce this
+comparison; they are not publisher signatures. Use the **current checkout**
+review script, not the earlier copy inside the evidence directory.
+
+    python3.12 -IB tests/test_advisories.py
+    python3.12 -IB scripts/advisories.py SNAPSHOT.zip \
+      --sha256 7d32ef290dbc17db11be4a5307b183db7d28bbd8280ae1b4ab6fba31e3cc149b \
+      --inventory-root REVIEW_DIRECTORY \
+      --manifest-sha256 9d1e1511e7564af2efae37491be7ffb283e4871a3c4b09c7f42d8384c452f1a8
+
+Both optional flags are required together. Without them the result covers
+locks alone. With them the script checks the exact profile memberships,
+dependency names, versions, wheel filename identities and recorded wheel
+hashes, then compares all six lock and inventory hashes with the pinned
+manifest. It does not rehash wheel contents or validate the other release
+files. Verify those independently. The application and its two rule assets
+are outside this dependency check.
+
+Nine controls passed, including duplicate keys, malformed withdrawals,
+conflicting pins and substituted inventory or manifest data. All six
+profiles matched. The comparison returned 0: 27,408 records, 651 withdrawn,
+97 distinct package/version pairs. Of these, 27 had relevant records
+(473 affected entries outside the pinned versions); **70 had no active
+record**. No matched or ambiguous versions. On the Mac runtime lock,
+27 of 89 had records; none of the eight build pins had records. The
+per-package results matched a replay of the December 13 snapshot.
+Output SHA-256: `16153c0d2538ae6e4c276d767ec6ccf2338531f78d1f7352ae1eda9c317117de`.
+
+The comparison cannot clear native components bundled inside wheels.
+The [YARA/OpenSSL review](#bundled-native-libraries) remains open.

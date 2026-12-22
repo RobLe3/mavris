@@ -1,6 +1,7 @@
 """Offline OSV snapshot comparison for pinned Python releases, not model input."""
 
 import argparse
+from datetime import datetime
 import hashlib
 import json
 from pathlib import Path
@@ -8,18 +9,18 @@ import re
 import sys
 import zipfile
 
-from packaging.utils import canonicalize_name
+from packaging.utils import canonicalize_name, parse_wheel_filename
 from packaging.version import Version
 
 ROOT = Path(__file__).resolve().parents[1]
-LOCKS = [
-    "requirements.lock",
-    "requirements/build-cp312-macos-arm64.lock",
-    "requirements/build-cp312-windows-x86_64.lock",
-    "requirements/cp312-linux-arm64.lock",
-    "requirements/cp312-linux-x86_64.lock",
-    "requirements/cp312-windows-x86_64.lock",
-]
+LOCKS = {
+    "requirements.lock": "macos-arm64",
+    "requirements/build-cp312-macos-arm64.lock": "build",
+    "requirements/build-cp312-windows-x86_64.lock": "candidate-build-windows-x86_64",
+    "requirements/cp312-linux-arm64.lock": "linux-arm64",
+    "requirements/cp312-linux-x86_64.lock": "candidate-linux-x86_64",
+    "requirements/cp312-windows-x86_64.lock": "candidate-windows-x86_64",
+}
 SOURCE = "https://osv-vulnerabilities.storage.googleapis.com/PyPI/all.zip"
 
 
@@ -28,21 +29,93 @@ def check(ok, reason):
         raise ValueError(reason)
 
 
-def pinned():
-    packages = {}
-    for lock in LOCKS:
-        lines = (ROOT / lock).read_text().splitlines()
+def unique_keys(items):
+    result = dict(items)
+    check(len(result) == len(items), "Duplicate JSON key")
+    return result
+
+
+def compare_inventory(path, pins, *, with_application=False):
+    check(
+        not path.is_symlink() and path.is_file() and path.stat().st_size <= 16 << 20,
+        "Invalid inventory",
+    )
+    raw = path.read_bytes()
+    inventory = json.loads(raw, object_pairs_hook=unique_keys)
+    # MAVRIS and its own rules are not dependencies in a PyPI lock.
+    extras = {"mavris", "radar.yar", "seed.json"} if with_application else set()
+    check(
+        set(inventory) == set(pins) | extras, "Inventory package set differs from lock"
+    )
+    for key in extras:
+        check(
+            inventory[key]["name"] == key
+            and ("wheel" in inventory[key]) == (key == "mavris"),
+            "Unexpected application or asset entry",
+        )
+    for name, (version, digest) in pins.items():
+        row = inventory[name]
+        wheel_name, wheel_version, _, _ = parse_wheel_filename(row["wheel"])
+        check(
+            name == row["name"] == wheel_name
+            and version == Version(row["version"]) == wheel_version
+            and digest == row["sha256"],
+            "Inventory wheel differs from lock",
+        )
+    return hashlib.sha256(raw).hexdigest()
+
+
+def pinned(inventory_root=None):
+    packages, manifests, hashes = {}, {}, {}
+    for lock, profile in LOCKS.items():
+        raw = (ROOT / lock).read_bytes()
+        hashes[lock] = hashlib.sha256(raw).hexdigest()
+        lines = raw.decode().splitlines()
         check(lines, "Empty lock")
+        pins = {}
         for line in lines:
             m = re.fullmatch(
-                r"([A-Za-z0-9._-]+)==(\S+) --hash=sha256:[a-f0-9]{64}", line
+                r"([A-Za-z0-9._-]+)==(\S+) --hash=sha256:([a-f0-9]{64})", line
             )
             check(m, "Expected a pinned wheel")
-            identity = (canonicalize_name(m[1], validate=True), Version(m[2]))
-            profiles = packages.setdefault(identity, [])
-            check(lock not in profiles, "Duplicate package pin")
-            profiles.append(lock)
-    return packages
+            name = canonicalize_name(m[1], validate=True)
+            version = Version(m[2])
+            check(name not in pins, "Duplicate package pin")
+            pins[name] = version, m[3]
+            packages.setdefault((name, version), []).append(lock)
+        if inventory_root:
+            manifests[profile] = compare_inventory(
+                inventory_root / profile / "inventory.json",
+                pins,
+                with_application=profile in ("macos-arm64", "linux-arm64"),
+            )
+    return packages, hashes, manifests
+
+
+def bind_manifest(root, expected, locks, inventories):
+    path = root / "SHA256SUMS"
+    check(
+        not path.is_symlink() and path.is_file() and path.stat().st_size <= 1 << 20,
+        "Invalid release manifest",
+    )
+    raw = path.read_bytes()
+    check(hashlib.sha256(raw).hexdigest() == expected, "Manifest digest mismatch")
+    entries = {}
+    for line in raw.decode().splitlines():
+        checksum, separator, name = line.partition("  ")
+        check(
+            separator
+            and re.fullmatch("[a-f0-9]{64}", checksum)
+            and name
+            and name not in entries,
+            "Ambiguous manifest",
+        )
+        entries[name] = checksum
+    required = {**locks, **{k + "/inventory.json": v for k, v in inventories.items()}}
+    check(
+        all(entries.get(k) == v for k, v in required.items()),
+        "Manifest binding mismatch",
+    )
 
 
 def interval(events, version):
@@ -121,23 +194,34 @@ def compare(stream, expected, packages):
             "Invalid archive size",
         )
         ids = set()
+        names = set()
         withdrawn = 0
         for i in infos:
             check(
                 i.filename.endswith(".json") and i.file_size <= 2 << 20,
                 "Unexpected snapshot member",
             )
-            doc = json.loads(archive.read(i))
+            check(
+                i.filename not in names and i.orig_filename == i.filename,
+                "Ambiguous snapshot member",
+            )
+            names.add(i.filename)
+            doc = json.loads(archive.read(i), object_pairs_hook=unique_keys)
             ref = doc["id"]
             check(
                 re.fullmatch(r"[a-zA-Z0-9._-]{1,128}", ref) and ref not in ids,
                 "Invalid advisory identifier",
             )
             ids.add(ref)
-            if doc.get("withdrawn"):
+            if "withdrawn" in doc:
+                check(
+                    datetime.fromisoformat(doc["withdrawn"]).tzinfo is not None,
+                    "Invalid withdrawal time",
+                )
                 withdrawn += 1
                 continue
-            for item in doc.get("affected", []):
+            check(isinstance(doc["affected"], list), "Invalid affected entries")
+            for item in doc["affected"]:
                 pkg = item.get("package", {})
                 if pkg.get("ecosystem") != "PyPI":
                     continue
@@ -150,9 +234,6 @@ def compare(stream, expected, packages):
         sha256=expected,
         records=len(ids),
         withdrawn=withdrawn,
-        lock_sha256={
-            k: hashlib.sha256((ROOT / k).read_bytes()).hexdigest() for k in LOCKS
-        },
         releases=len(rows),
         with_records=sum(
             any(r[k] for k in ("outside", "matches", "unresolved")) for r in rows
@@ -168,11 +249,27 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("--sha256", required=True)
+    parser.add_argument(
+        "--inventory-root",
+        type=Path,
+        help="Require all six release inventories to match the compared dependency pins",
+    )
+    parser.add_argument(
+        "--manifest-sha256", help="Previously approved digest of the release SHA256SUMS"
+    )
     args = parser.parse_args()
+    if bool(args.inventory_root) != bool(args.manifest_sha256):
+        parser.error("--inventory-root and --manifest-sha256 must be supplied together")
+    packages, locks, inventories = pinned(args.inventory_root)
+    if args.inventory_root:
+        bind_manifest(args.inventory_root, args.manifest_sha256, locks, inventories)
     with args.snapshot.open("rb") as stream:
         check(0 < stream.seek(0, 2) <= 128 << 20, "Snapshot size limit exceeded")
         stream.seek(0)
-        report = compare(stream, args.sha256, pinned())
+        report = compare(stream, args.sha256, packages)
+    report["lock_sha256"] = locks
+    report["inventory_sha256"] = inventories
+    report["manifest_sha256"] = args.manifest_sha256
     print(json.dumps(report, indent=2, sort_keys=True))
     return 20 if report["matches"] else 30 if report["unresolved"] else 0
 
@@ -186,6 +283,7 @@ if __name__ == "__main__":
         TypeError,
         KeyError,
         AttributeError,
+        RecursionError,
         zipfile.BadZipFile,
     ) as exc:
         sys.exit("Snapshot check failed: " + type(exc).__name__)
