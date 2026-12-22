@@ -1,0 +1,96 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="456" viewBox="0 0 1120 456"
+     role="img" aria-labelledby="title description">
+  <title id="title">MAVRIS · How a full audit works</title>
+  <desc id="description">Illustrative example. MAVRIS groups local model files, inspects them without running the model, and compares a full SHA-256 digest with a trusted reference. A mismatch leads to a BLOCK recommendation, not automatic enforcement or proof of malware.</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1">
+      <stop stop-color="#102739"/><stop offset="1" stop-color="#081421"/>
+    </linearGradient>
+    <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="1" fill="#87bad0" opacity=".16"/>
+    </pattern>
+    <linearGradient id="ray" x2="0" y2="1">
+      <stop stop-color="#4de7c2" stop-opacity="0"/><stop offset="1" stop-color="#4de7c2" stop-opacity=".38"/>
+    </linearGradient>
+    <style>
+      text {font-family:Arial,Helvetica,sans-serif;fill:#f4f9ff}
+      .label {font-size:15px;letter-spacing:2px;font-weight:bold;fill:#80ecd6}
+      .heading {font-size:25px;font-weight:bold}
+      .copy {font-size:19px;fill:#c4d6e5}
+      .mono {font-family:Menlo,Consolas,monospace;font-size:17px}
+      .ink {fill:none;stroke:#8fb4ce;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+      .accent {stroke:#5aebc7}
+      .flow {stroke:#5aebc7;stroke-width:3;stroke-linecap:round;stroke-dasharray:13 82;opacity:0}
+      .scan {opacity:0}
+      @media (prefers-reduced-motion:no-preference) {
+        .flow {animation:move .8s ease-in-out both}
+        .next {animation-delay:1.9s}
+        .last {animation-delay:3.2s}
+        .scan {animation:sweep 1.2s .75s ease-in-out both}
+        .compare {animation:highlight .65s 2.6s ease-out}
+        .result {animation:highlight .85s 3.95s ease-out}
+      }
+      @keyframes move {0%{stroke-dashoffset:13;opacity:0}15%,85%{opacity:1}100%{stroke-dashoffset:-81;opacity:0}}
+      @keyframes sweep {0%{opacity:0;transform:translateY(-28px)}15%,80%{opacity:1}100%{opacity:0;transform:translateY(35px)}}
+      @keyframes highlight {0%,100%{opacity:1}45%{opacity:.55}}
+    </style>
+  </defs>
+  <rect width="1120" height="456" rx="24" fill="url(#base)"/>
+  <rect width="1120" height="456" rx="24" fill="url(#grid)"/>
+  <g transform="translate(40 28)">
+    <path d="M1 39V4l21 23L43 4v35" fill="none" stroke="#77eed3" stroke-width="6" stroke-linejoin="round"/>
+    <path d="M12 30l10 11 10-11" fill="none" stroke="#91bdf8" stroke-width="4"/>
+    <text x="64" y="34" font-size="33" font-weight="bold" letter-spacing="4">MAVRIS</text>
+    <text x="258" y="32" class="copy">Verify before you infer.</text>
+    <text x="1040" y="30" text-anchor="end" class="label">FULL AUDIT  /  EXAMPLE</text>
+  </g>
+  <path d="M40 95H1080M40 366H1080" stroke="#325065"/>
+  <g fill="none" stroke="#47687b" stroke-width="2">
+    <path d="M234 184h80m-8-7 8 7-8 7M504 184h80m-8-7 8 7-8 7M774 184h80m-8-7 8 7-8 7"/>
+    <path class="flow" d="M234 184h80"/>
+    <path class="flow next" d="M504 184h80"/>
+    <path class="flow last" d="M774 184h80"/>
+  </g>
+  <!-- File stack -->
+  <g transform="translate(155 184)" class="ink">
+    <path d="M-39-5v-29h29l8 9h41v20" fill="#19384a"/>
+    <path d="M-30-13h60v24h-60z" fill="#37637a"/>
+    <path class="accent" d="M-45-4h90l-7 38h-76z" fill="#153e48"/>
+    <path class="accent" d="M-10 14h20"/>
+  </g>
+  <!-- Bounded static inspection -->
+  <g transform="translate(425 184)">
+    <g class="ink accent">
+      <path d="M-41-20v-18h18m46 0h18v18m0 40v18h-18m-46 0h-18v-18"/>
+      <path stroke="#aacbe1" d="M-24-19h16m10 0h22M-24-6h34m10 0h4M-24 7h6m10 0h32M-24 20h23m10 0h15"/>
+    </g>
+    <g class="scan"><rect x="-38" y="-25" width="76" height="25" fill="url(#ray)"/><path d="M-38 0h76" stroke="#94ffe0" stroke-width="3"/></g>
+  </g>
+  <!-- Abstract digests, not model data -->
+  <g transform="translate(695 184)" class="compare">
+    <rect x="-59" y="-34" width="118" height="68" rx="9" stroke="#53778e" fill="#102535"/>
+    <path d="M-59 0h118" stroke="#53778e"/>
+    <path d="M-40-17h11m6 0h19m-36 34h11m6 0h19" stroke="#a9c7dc" stroke-width="8"/>
+    <path d="M5-17h6m6 0h22" stroke="#5aebc7" stroke-width="8"/>
+    <path d="M5 17h19m6 0h9" stroke="#ff988b" stroke-width="8"/>
+  </g>
+  <g transform="translate(965 184)" class="result">
+    <rect x="-85" y="-31" width="170" height="62" rx="14" fill="#402832" stroke="#ff9b90" stroke-width="2"/>
+    <path d="M-60-12h11l7 7V5l-7 7h-11l-7-7V-5zM-60 0h11" fill="none" stroke="#ffaca0" stroke-width="3"/>
+    <text x="14" y="9" text-anchor="middle" font-size="26" font-weight="bold" letter-spacing="2" style="fill:#ffb6ab">BLOCK</text>
+  </g>
+  <g text-anchor="middle">
+    <g class="heading">
+      <text x="155" y="265">1. Discover</text><text x="425" y="265">2. Inspect</text>
+      <text x="695" y="265">3. Compare</text><text x="965" y="265">4. Report</text>
+    </g>
+    <g class="copy">
+      <text x="155" y="302" class="copy">Group weights, settings</text><text x="155" y="328" class="copy">and chat templates.</text>
+      <text x="425" y="302" class="copy">Check structure, code</text><text x="425" y="328" class="copy">and instructions.</text>
+      <text x="695" y="302" class="copy">The SHA-256 differs</text><text x="695" y="328" class="copy">from the trusted value.</text>
+      <text x="965" y="302" class="copy">Hold off on use.</text><text x="965" y="328" class="copy">Verify the source.</text>
+    </g>
+  </g>
+  <text x="40" y="418" class="mono" style="fill:#80ecd6">mavris --full</text>
+  <text x="1080" y="418" text-anchor="end" class="copy">Read-only inspection. No inference. No automatic blocking.</text>
+</svg>
