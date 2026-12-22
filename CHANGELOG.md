@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev29 · source preview
+
+- Separate dynamic imports, dynamic evaluation and process API markers.
+  Show line numbers and distinguish Python call syntax from textual
+  matches without suppressing findings or inferring execution.
+
 ## 1.1.0.dev28 · source preview
 
 - Report duplicate local template names as a package problem rather than

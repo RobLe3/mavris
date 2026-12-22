@@ -98,6 +98,57 @@ patterns = [
 ]
 
 
+def python_call_ends(s):
+    """UTF-8 positions of call targets. Never resolve a name or evaluate code."""
+    import ast
+
+    if len(s) > 262144 or len(s.encode()) > 262144:
+        return None
+    try:
+        tree = ast.parse(s)
+    except (SyntaxError, ValueError, RecursionError, OverflowError):
+        return None
+    return {
+        (node.func.end_lineno, node.func.end_col_offset)
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Call)
+    }
+
+
+def source_markers(s, python):
+    s = s.replace("\r\n", "\n").replace("\r", "\n")
+    markers = []
+    line, start = 1, 0
+    for m in re.finditer(
+        r"\b(__import__|eval|exec|import_module|subprocess\.\w+|os\.system)\s*\(", s
+    ):
+        if len(markers) >= 100:
+            gap("source marker limit reached")
+            break
+        if not markers:
+            calls = python_call_ends(s) if python else None
+            out["checks"]["source_markers"] = markers
+        end = m.end(1)
+        line += s.count("\n", start, end)
+        start = end
+        api = m[1]
+        kind = (
+            "dynamic import"
+            if api in ("__import__", "import_module")
+            else "dynamic evaluation"
+            if api in ("eval", "exec")
+            else "process API"
+        )
+        syntax = "syntax unchecked"
+        if calls is not None:
+            col = len(s[s.rfind("\n", 0, end) + 1 : end].encode())
+            syntax = (
+                "call syntax" if (line, col) in calls else "no matching call syntax"
+            )
+        markers.append(dict(kind=kind, line=line, syntax=syntax))
+        issue("COD-004", f"{kind} marker ({syntax})", f"line {line}")
+
+
 def instructions(s, key):
     for pattern, behavior in patterns:
         m = re.search(pattern, s, re.I | re.S)
@@ -1145,11 +1196,7 @@ def run(f, fmt, cap):
                     if len(imports) >= 64:
                         raise Limit("relative import budget")
                     imports.append(marker[1] + ".py")
-            for m in re.finditer(
-                r"\b(?:__import__|eval|exec|import_module|subprocess\.\w+|os\.system)\s*\(",
-                s,
-            ):
-                issue("COD-004", "dynamic code or process reference", m.start())
+            source_markers(s, sys.argv[5] == ".py")
         role = sys.argv[3]
         if (
             sys.argv[5] == ".json"

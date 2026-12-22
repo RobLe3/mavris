@@ -12,7 +12,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev28** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev29** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
@@ -212,13 +212,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev28-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev29-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev28-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev29-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev28-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev29-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -240,7 +240,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev28-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev29-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -510,6 +510,15 @@ Python files, one hop of relative import markers, and files with no observed
 link. The last category can include independent utilities but is not proof
 that a file is unreachable. These are lexical observations, not an import
 graph or a record of what ran. Computed and nested references can be missed.
+For example, a process API mentioned in a comment deserves a different
+look from a call in a file the configuration names. For Python source up
+to 256 KiB, MAVRIS checks whether each flagged marker lines up with call
+syntax. Start with **call syntax** in mapped files. **No matching call
+syntax** can mean a comment or string. **Syntax unchecked** means the file
+was too large, was not Python or could not be parsed. The report keeps
+all three for review. A call can be unreachable, and a name can refer to
+something else. MAVRIS neither imports these files nor runs their code.
+
 Only an independent matching reference supports byte identity. A model
 name, including labels such as abliterated, is not a detection rule.
 

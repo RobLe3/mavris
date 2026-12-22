@@ -253,6 +253,41 @@ class TestAudit(unittest.TestCase):
         )
         self.assertNotEqual(self.m["decision"], "PASS")
 
+    def test167_static_source_context(self):
+        self.put()
+        self.put("config.json", b'{"model_file":"example.py"}')
+        self.put(
+            "example.py",
+            (
+                "# subprocess.run(\r\n"
+                "example = 'eval('\n"
+                "def unused():\n"
+                "    return 'Ω', importlib.import_module('example'), subprocess.run([])\n"
+            ).encode(),
+        )
+        self.put("partial.py", b"exec(")
+        self.put("large.py", b"# exec(" + b" " * 262144)
+        self.scan()
+        rows = {
+            Path(x["path"]).name: x["source_markers"]
+            for x in self.m["assessment"]["source_roles"]
+        }
+        self.assertEqual(
+            [(m["kind"], m["line"], m["syntax"]) for m in rows["example.py"]],
+            [
+                ("process API", 1, "no matching call syntax"),
+                ("dynamic evaluation", 2, "no matching call syntax"),
+                ("dynamic import", 4, "call syntax"),
+                ("process API", 4, "call syntax"),
+            ],
+        )
+        for name in ("partial.py", "large.py"):
+            self.assertEqual(rows[name][0]["syntax"], "syntax unchecked")
+        self.assertFalse(self.m["assessment"]["execution_chain_recorded"])
+        self.assertIn(
+            "dynamic import at line 4", (self.b / "reports/1.html").read_text()
+        )
+
     def test151_unresolved_mapping_never_selects_path(self):
         self.put(trust=True)
         self.put(
@@ -2356,6 +2391,25 @@ class RegistryTests(unittest.TestCase):
             self.assertEqual(conn.call_count, 1)
 
     def test38_malformed_response(self):
+        for malformed in (
+            None,
+            [{}],
+            [{"line": 1, "syntax": "executed", "kind": "process API"}],
+        ):
+            with self.assertRaisesRegex(ValueError, "source marker"):
+                A.parse_result(
+                    json.dumps(
+                        dict(
+                            checks=dict(source_markers=malformed),
+                            issues=[],
+                            sha256="0" * 64,
+                            numeric={},
+                            templates={},
+                            metadata={},
+                        )
+                    )
+                )
+
         for raw in [b"{}", b"garbage", b'{"checks":{},"issues":[]}']:
             with self.assertRaises(ValueError):
                 A.parse_result(raw)

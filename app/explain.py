@@ -118,6 +118,7 @@ def describe(model, mode, previous=None):
                 role=status,
                 declared_by=direct.get(name, []),
                 imported_by=indirect.get(name, []),
+                source_markers=a.get("checks", {}).get("source_markers", []),
                 process_or_dynamic_marker="LMSCA-COD-004" in groups.get(name, set()),
                 reference_match=bool(
                     "LMSCA-PRV-002" not in groups.get(name, set())
@@ -233,7 +234,20 @@ def describe(model, mode, previous=None):
                 "Some references could not be linked to inspected local source. Review unresolved mappings."
             )
         for r in rows:
-            if r["process_or_dynamic_marker"]:
+            if r["source_markers"]:
+                details = "; ".join(
+                    f"{m['kind']} at line {m['line']} ({m['syntax']})"
+                    for m in r["source_markers"][:3]
+                )
+                if len(r["source_markers"]) > 3:
+                    details += "; more in findings"
+                lines.append(
+                    Path(r["path"]).name
+                    + ": "
+                    + details
+                    + ". This does not establish execution."
+                )
+            elif r["process_or_dynamic_marker"]:
                 lines.append(
                     "Process or dynamic-code marker in "
                     + Path(r["path"]).name

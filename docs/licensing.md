@@ -1517,3 +1517,20 @@ dependencies or resolve native library advisories.
 | macOS ARM64 experimental archive | `15a10ea664d8bc8a252a4650b75c77b5c293f47d54ddf22b3ed5bb0a558418c5` |
 | Linux ARM64 experimental archive | `c47e48af7da8c7048191154b3bb7cd1b439d645a192f8ccbfaf5df957b6526ee` |
 | Review SHA256SUMS | `70744b5fa1346c385c535af403fd2d896bde6afcc4cd4c29bb9dd8bbf019c9a5` |
+
+## Dev29 packaging
+
+22 December 2026 · Unsigned test builds only. Source and wheel contents
+passed their allowlists. Six XML SBOMs validated and all 213 manifest
+entries matched. The [OpenSSL comparison](#openssl-advisory-comparison)
+returned 20 with unchanged advisory results. The source context check
+adds no dependencies and does not resolve native library advisories.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `05dd1c54d006b2d4a0c65104c24cfcbfdaa888690ee76e85a814fa0021b963be` |
+| Wheel | `657c7f8374a674410bbeab80d959684ca9a4c4fd6664856814d068e2ca00e459` |
+| Setup script (checkout) | `f189ecdca10201c1baf44f6f45525f682cca69fb2f7cf76cc077da423c1690ff` |
+| macOS ARM64 experimental archive | `66952a297fbf3d8370459136c990b75731b96db527e4c8158b028bbd07a82b3c` |
+| Linux ARM64 experimental archive | `e9fde0198ee14ee0e1831c5fa50a20171e88630fa711e6ad81caf8a33cc23914` |
+| Review SHA256SUMS | `ee444af7e5c93295c26deeedcddd087b5333c1a437bcde52b3a8fc83246d5e3e` |

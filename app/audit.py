@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev28"
+APP = "1.1.0.dev29"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -180,6 +180,23 @@ def parse_result(raw):
         isinstance(d.get(k), dict) for k in ("numeric", "templates", "metadata")
     ):
         raise ValueError()
+    markers = d["checks"].get("source_markers", [])
+    if (
+        not isinstance(markers, list)
+        or len(markers) > 100
+        or any(
+            not isinstance(item, dict)
+            or set(item) != {"kind", "line", "syntax"}
+            or item["kind"]
+            not in ("dynamic import", "dynamic evaluation", "process API")
+            or item["syntax"]
+            not in ("syntax unchecked", "call syntax", "no matching call syntax")
+            or type(item["line"]) is not int
+            or not 1 <= item["line"] <= 2**31
+            for item in markers
+        )
+    ):
+        raise ValueError("invalid source marker evidence")
     for code, why, where, level in d["issues"]:
         if not re.fullmatch("[A-Z]{3}-[0-9]{3}", code) or level not in (
             "BLOCK",

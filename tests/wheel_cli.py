@@ -251,7 +251,7 @@ with tempfile.TemporaryDirectory() as work:
         fixture.setUp()
         fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev28")
+        store = R.PackRegistry(db, "1.1.0.dev29")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1
@@ -396,6 +396,11 @@ with tempfile.TemporaryDirectory() as work:
             "helper.py": ("RELATIVE_IMPORT_MARKER", False),
             "bench.py": ("NO_LINK_OBSERVED", True),
         }
+        assert next(
+            x for x in assessment["source_roles"] if x["process_or_dynamic_marker"]
+        )["source_markers"] == [
+            {"line": 1, "kind": "process API", "syntax": "no matching call syntax"}
+        ]
         assert weight.read_bytes() == valid
         # A missing independent reference and a known nonfinite value
         # both require review, but for distinct reasons. Use separate roots.

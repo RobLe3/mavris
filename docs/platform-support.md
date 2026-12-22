@@ -980,3 +980,22 @@ the 29 lines beginning with `equivalence `, including line endings:
 Both wheels also passed 33/33 signature, registry, reassessment and YARA
 tests (6, 13, 7 and 7). The results do not qualify other architectures
 or establish equal process isolation.
+
+## Dev29 Apple Silicon source context
+
+On 22 December 2026 the [dev29 wheel](licensing.md#dev29-packaging) passed
+the installed CLI checks with Homebrew CPython 3.12.16 on macOS ARM64.
+A comment mentioning a process API retained its review marker but had no
+matching call syntax. The 29 normalized rows retained the [dev28
+digest](#dev28-arm64-equivalence); those rows alone do not measure the new
+syntax field. The wheel test separately asserts its value.
+
+The Mac audit suite passed 167/167. T167 checks comments, strings, calls
+inside an unused function, Unicode column offsets, CRLF, invalid syntax,
+the source size cap and HTML output. T38 rejects malformed worker context.
+The evidence suite passed 28 checks and skipped one Linux-only libseccomp
+check. Release and setup suites passed 29 and 19 tests respectively; the
+installed wheel passed all 33 pack-related tests. The offline exercise
+verified 227 archive entries, installed the environment, ran both command
+names and the synthetic template checks, then removed the test installation.
+These are Mac results, not a Linux qualification or a network trace.
