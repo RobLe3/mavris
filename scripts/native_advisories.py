@@ -1,6 +1,7 @@
 """Offline release review of OpenSSL markers, not runtime vulnerability detection."""
 
 import argparse
+import io
 from collections import Counter
 import json
 from pathlib import Path
@@ -16,9 +17,9 @@ import hashlib
 
 # Exact reviewed vendor pages. Recheck format, completeness and ranges on refresh.
 SNAPSHOTS = {
-    "3.5": (74, "13321dbbfcc1e52b3ae805a2925d66c7ab8bef051d686eb5e6f42e3a2433439e"),
-    "4.1": (16, "2d4a154ab6c976c18cb8047d2c4d40669d33ad03a5e86482933cf55b73a682c2"),
-    "1.1.1": (66, "65c9f51761174adfe4e526928d233507dd7346ee101bb5158b856705c958ec35"),
+    "3.5": (76, "afd1b36bee0752b2f6d8dbf79a58f3a8e154088bb96aab6919d9e56990f981b1"),
+    "4.1": (19, "999623fef575c57cb5c7192105c562102ec542322768b58d0b920009aabb201a"),
+    "1.1.1": (68, "b49e31da72430e456041b6a9136177ec519e13cb2b355da4773f09a0acefcc88"),
 }
 TARGETS = {
     "macos-arm64": LOCKS["darwin"],
@@ -92,17 +93,40 @@ def compare(series, version, page, expected):
     return rows
 
 
+def vendor_page(pages, series):
+    count, checksum = SNAPSHOTS[series]
+    raw = bounded(pages / (series + ".html"), 2 << 20)
+    require(hashlib.sha256(raw).hexdigest() == checksum, "Unreviewed OpenSSL page")
+    return raw.decode("utf-8"), count, checksum
+
+
+def host_comparison(pages, library, expected):
+    """Compare one independently pinned host file, never label it a wheel member."""
+    data = bounded(library, 16 << 20)
+    digest, markers = release.read_markers(io.BytesIO(data))
+    require(digest == expected and len(markers) == 1, "Unexpected host library")
+    version = markers[0].split()[1]
+    require(version.startswith("3.5."), "Unreviewed host series")
+    page, count, checksum = vendor_page(pages, "3.5")
+    rows = compare("3.5", version, page, count)
+    matches = {key: row for key, row in rows.items() if row["in_range"]}
+    return dict(
+        scope="HOST_MARKER_ONLY",
+        marker=markers[0],
+        sha256=digest,
+        source="https://openssl-library.org/news/vulnerabilities-3.5/",
+        source_sha256=checksum,
+        checked=len(rows),
+        matches=matches,
+    )
+
+
 def review(directory, pages):
     report = {}
-    for series, (count, checksum) in SNAPSHOTS.items():
-        page = pages / (series + ".html")
-        raw = bounded(page, 2 << 20)
-        require(
-            hashlib.sha256(raw).hexdigest() == checksum,
-            "Unreviewed OpenSSL page",
-        )
+    for series in SNAPSHOTS:
+        page, count, checksum = vendor_page(pages, series)
         version = {"3.5": "3.5.0", "1.1.1": "1.1.1w", "4.1": "4.1.1"}[series]
-        rows = compare(series, version, raw.decode("utf-8"), count)
+        rows = compare(series, version, page, count)
         report[version] = dict(
             source=f"https://openssl-library.org/news/vulnerabilities-{series}/",
             sha256=checksum,
@@ -158,12 +182,23 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("review_directory", type=Path)
     parser.add_argument("vendor_pages", type=Path)
+    parser.add_argument(
+        "--host-libcrypto",
+        nargs=2,
+        metavar=("PATH", "SHA256"),
+        help="Also compare a separately pinned host OpenSSL 3.5 library marker",
+    )
     args = parser.parse_args()
     try:
         result = review(args.review_directory, args.vendor_pages)
+        if args.host_libcrypto:
+            path, digest = args.host_libcrypto
+            result["host_libcrypto"] = host_comparison(
+                args.vendor_pages, Path(path), digest
+            )
     except (OSError, KeyError, TypeError, ValueError, RuntimeError, RecursionError):
         print(
-            "Incomplete comparison: check vendor snapshot, inventory and target locks.",
+            "Incomplete comparison: check vendor snapshot, inventory, target locks and optional host library.",
             file=sys.stderr,
         )
         sys.exit(30)

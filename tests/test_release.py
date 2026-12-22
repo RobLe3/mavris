@@ -193,6 +193,46 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             compare("3.5", "3.5.1", page, 2)
 
+    def test_native_host_marker_separate_from_wheels(self):
+        page = (
+            b'<h2 id="CVE-2000-0000">CVE-2000-0000</h2>'
+            b'<span>Severity</span></div><div class="col-span-5">Low</div>'
+            b'<span>Affected</span><ul><li>from 3.5.0 before 3.5.11 </li></ul>'
+        )
+        with tempfile.TemporaryDirectory() as work, patch.dict(
+            native_advisories.SNAPSHOTS,
+            {"3.5": (1, hashlib.sha256(page).hexdigest())},
+        ):
+            root = Path(work)
+            snapshot = root / "3.5.html"
+            snapshot.write_bytes(page)
+            library = root / "private-marker"
+
+            def check(data, expected=None):
+                library.write_bytes(data)
+                return native_advisories.host_comparison(
+                    root, library, expected or hashlib.sha256(data).hexdigest()
+                )
+
+            marker = b"OpenSSL 3.5.10 1 Dec 2026"
+            report = check(marker)
+            self.assertEqual(report["scope"], "HOST_MARKER_ONLY")
+            self.assertEqual(set(report["matches"]), {"CVE-2000-0000"})
+            self.assertNotIn(library.name, repr(report))
+            self.assertFalse(check(b"OpenSSL 3.5.11 22 Dec 2026")["matches"])
+            for bad in (
+                b"",
+                marker + b" OpenSSL 3.5.0 1 Dec 2026",
+                b"OpenSSL 4.1.1 1 Dec 2026",
+            ):
+                with self.assertRaises(RuntimeError):
+                    check(bad)
+            with self.assertRaises(RuntimeError):
+                check(marker, "0"*64)
+            snapshot.write_bytes(page + b" ")
+            with self.assertRaises(RuntimeError):
+                check(marker)
+
     def test_native_legacy_patch_order(self):
         sequence = ["1.1.1", "1.1.1a", "1.1.1w", "1.1.1z", "1.1.1za", "1.1.1zk"]
         keys = [native_advisories.order("1.1.1", v) for v in sequence]

@@ -1406,21 +1406,38 @@ manifest entries matched. These checks do not clear native redistribution.
 
 ### OpenSSL advisory comparison
 
-**Keep the binary release on hold.** The YARA wheels contain native
-libraries whose OpenSSL version markers fall inside published advisory
-ranges. This is separate from checking the Python dependency names and
-versions against OSV. It is not evidence that a specific issue can be
-triggered through MAVRIS or that an incident occurred.
+**Keep the binary release on hold.** Both YARA and cryptography carry
+OpenSSL markers within published advisory ranges. This check is separate
+from comparing Python package versions against OSV. It does not show
+that a particular operation is reachable through MAVRIS or that an
+incident occurred.
 
-22 December 2026 · [Exact matches and member digests](../results/native-advisories-dev26.json).
-The counts are per marker and series, not per installation. A single
-advisory may affect more than one series. Severity comes from OpenSSL.
+22 December 2026 · [Current matches and member digests](../results/native-advisories-dev35.json).
+Counts are per version marker, not per installation or unique issue.
+Severity comes from OpenSSL.
 
 | Pinned component | Version marker | Entries checked | High | Moderate | Low |
 |---|---|---:|---:|---:|---:|
-| Mac ARM64 yara-python libcrypto | [3.5.0](https://openssl-library.org/news/vulnerabilities-3.5/) | 74 | 3 | 11 | 60 |
-| Both Linux yara-python libcrypto files | [1.1.1w](https://openssl-library.org/news/vulnerabilities-1.1.1/) | 66 | 2 | 2 | 30 |
-| cryptography extensions in all four inventories | [4.1.1](https://openssl-library.org/news/vulnerabilities-4.1/) | 16 | 0 | 0 | 0 |
+| Mac ARM64 yara-python libcrypto | [3.5.0](https://openssl-library.org/news/vulnerabilities-3.5/) | 76 | 3 | 11 | 62 |
+| Both Linux yara-python libcrypto files | [1.1.1w](https://openssl-library.org/news/vulnerabilities-1.1.1/) | 68 | 2 | 2 | 32 |
+| cryptography extensions in all four inventories | [4.1.1](https://openssl-library.org/news/vulnerabilities-4.1/) | 19 | 0 | 0 | 2 |
+
+The [22 December advisory](https://openssl-library.org/news/secadv/20261222.txt)
+adds two Low matches to each row. Neither appeared in the
+[earlier comparison](../results/native-advisories-dev26.json). No older
+range or severity changed. The new issues have distinct preconditions:
+
+* **CVE-2026-95690** concerns DTLS endpoints. An ordinary HTTPS request
+  is not evidence that the DTLS path runs.
+* **CVE-2026-120664** concerns certificate path validation that continues
+  after errors involving a malformed RFC 3779 extension. The presence
+  of libcrypto does not establish that a caller waives these errors.
+
+OpenSSL lists 3.5.11, 4.1.2 and 1.1.1zl as the respective upper bounds
+for those two ranges. A third entry, **CVE-2026-121481**, stops before
+4.1.1 and does not count against that marker. Review the actual builds
+and usage before making a reachability decision. Do not edit the locks
+or replace individual native files in an installation.
 
 For Mac review, prioritize [CVE-2025-15467](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2025-15467),
 [CVE-2026-45447](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2026-45447)
@@ -1429,8 +1446,7 @@ The latter two ranges also include 1.1.1w. Determine patch status and
 applicability from build evidence or qualify a replacement before release.
 The Mac YARA reference is to libcrypto, not an entire OpenSSL installation.
 Some entries may concern other components. The Windows YARA candidate has
-no reviewed OpenSSL marker and is **not assessed** here. Zero matches for
-4.1.1 apply only to these pages and ranges.
+no reviewed OpenSSL marker and is **not assessed** here.
 
 To reproduce, save the three linked OpenSSL series pages as raw HTML named
 `3.5.html`, `1.1.1.html` and `4.1.html` in a separate directory. Run in the
@@ -1444,6 +1460,35 @@ refresh. It checks the target lock, wheel, member and recorded marker.
 Ranges include the lower bound and exclude the upper bound. An exit of
 20 indicates a range match, 30 an incomplete comparison and 0 no matches
 within scope. These are review-tool statuses, not model decisions.
+
+The current run returned 20 twice with identical results (SHA-256
+`b9a7188a01c2e9a135e5ed8b48a89bccdf74d361130e608b53e8f041b82a5e0b`).
+The superseded snapshot returned 30 without output. All 44 release tests
+passed. The dated vendor advisory had SHA-256
+`1e9705db087b57259290fdf8b44a34f3801ac9d9b89e8968404d48320a356edb`.
+
+### Separate host library check
+
+For a known local OpenSSL 3.5 library, append
+`--host-libcrypto PATH SHA256` to the comparison command. Supply a
+reviewed digest independently. This optional check reads one regular file
+of at most 16 MiB and requires one distinct recognized marker. It does not
+load the library. Keep the combined output local. A different digest,
+ambiguous markers or unsupported series stop the comparison with exit 30.
+
+The [Mac worker snapshots](#dev35-mac-yara-replacement-trial) showed
+a separate Homebrew library in both environments. Its file marker was
+3.5.10. Two of 76 advisory ranges matched, both Low, the same two issues
+described above. The comparison ran twice with matching output, and a
+wrong digest returned 30 without output. This file is not part of either
+wheel. Replacing YARA alone cannot address a host library update.
+
+### Earlier dev26 snapshot
+
+The [earlier result](../results/native-advisories-dev26.json) covered
+74, 66 and 16 entries for 3.5, 1.1.1 and 4.1 respectively. The then-zero
+count for 4.1.1 has been superseded. To reproduce it, use the historical
+checker and its matching snapshot, not the current checker.
 
 The network-denied run returned 20. Two identical positive controls
 surrounded five rejected inputs: altered marker, missing native member,
