@@ -549,6 +549,18 @@ CRC_MAC_WHEEL = "cbd73c88f95df2c78e8ed9189c70c32d9fd4660906268767ebd0937a0e4dfc6
 CRC_MAC_MEMBER = "google_crc32c/.dylibs/libcrc32c.1.1.0.dylib"
 CRC_MAC_HASH = "4b7e2d69997353becf2a7358c30d2b6ea940d2fdb943d9d0c5a61c52aba183a3"
 CRC_NOTICE = "a1f30b77c01e0995fa32a00119e00749e8731ee8a3c4c3549bce74083c72b0b6"
+QUADMATH_SUN = {
+    "sun_1993": (
+        "LICENSES/GCC-13.4.0-libquadmath-Sun-1993.txt",
+        "math/acoshq.c#L5-L14",
+        "565eff8b979411888b4fc163ba49daf7ad9beba47ee485942f032edcefd17948",
+    ),
+    "sun_1993_2011": (
+        "LICENSES/GCC-13.4.0-libquadmath-Sun-1993-2011.txt",
+        "math/fmodq.c#L4-L13",
+        "665e5780b5f7a504cfaa024d5a028156990adad4b96907538626310c9b775185",
+    ),
+}
 CRC_PATH = "LICENSES/CRC32C-1.1.2.txt"
 
 
@@ -565,6 +577,8 @@ def component_notice(source, checksum, out):
 def quadmath_notice(root, out):
     """Preserve the component text without expanding the wheel's .so notice."""
     component_notice(root / QUADMATH_PATH, QUADMATH_NOTICE, out)
+    for path, _, checksum in QUADMATH_SUN.values():
+        component_notice(root / path, checksum, out)
 
 
 def crc_mac_evidence(wheel_digest, native, root, out):
@@ -610,8 +624,13 @@ def scipy_mac_evidence(wheel_digest, native, notices):
             evidence[member].update(
                 supplemental_source=QUADMATH_SOURCE,
                 supplemental_notice_sha256=QUADMATH_NOTICE,
-                supplemental_scope="Upstream libquadmath COPYING.LIB only; binary redistribution unresolved",
+                supplemental_scope="Upstream libquadmath source notices; binary redistribution unresolved",
             )
+            for key, (_, source, checksum) in QUADMATH_SUN.items():
+                evidence[member][key + "_source"] = (
+                    QUADMATH_SOURCE.rsplit("/", 1)[0] + "/" + source
+                )
+                evidence[member][key + "_notice_sha256"] = checksum
         else:
             evidence[member]["terms"] = "GPL-3.0-or-later WITH GCC-exception-3.1"
     return evidence
@@ -941,8 +960,8 @@ def bundle(system, wheels, out):
                 v[key]
                 for r in rows.values()
                 for v in r.get("native_notices", {}).values()
-                for key in ("notice_sha256", "supplemental_notice_sha256")
-                if key in v
+                for key in v
+                if key == "notice_sha256" or key.endswith("_notice_sha256")
             }
         ):
             item = "LICENSES/" + value + ".txt"

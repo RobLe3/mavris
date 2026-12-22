@@ -1828,6 +1828,62 @@ These checks do not assess unknown vulnerabilities or establish binary contents.
 
 ## Dev34 packaging
 
+**22 December 2026 · Current test archives after notice review.** The
+wheel, source archive and setup script hashes are unchanged. Only the
+following archive and manifest hashes supersede the first dev34 build.
+No installer is published or signed.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `5c0c28f5dbfac8a8cab350f0b2a68eaf9f0dcdcd7ee4696d04b00239c1fa8784` |
+| Linux ARM64 experimental archive | `76655c823fa9d3b240e16f4933d75d113fbb0d1ebb60797786d155b5d68d19d8` |
+| Review SHA256SUMS | `e11e9ab7f9659d34298c6fb03273c5120606aa6da4e1989a165126a678f05c9f` |
+
+### Sun notices in the Mac SciPy runtime
+
+The [GCC 13.4.0 source archive](https://ftp.gnu.org/gnu/gcc/gcc-13.4.0/gcc-13.4.0.tar.xz)
+matched the source digest in the [bottle comparison](#mac-scipy-library-comparison).
+The first Mac test bundle included the library license but omitted two
+permission notices that require preservation. The revised archive includes
+both, unchanged, with source references and digests on the libquadmath
+component in the inventory and CycloneDX SBOM:
+
+| Original source | Preserved notice | Files with that exact notice |
+|---|---|---:|
+| [acoshq.c](https://github.com/gcc-mirror/gcc/blob/99677969d463d75a562f94460ea75e9f6a016b4f/libquadmath/math/acoshq.c#L5-L14) | [Sun Microsystems, 1993](../LICENSES/GCC-13.4.0-libquadmath-Sun-1993.txt) | 35 |
+| [fmodq.c](https://github.com/gcc-mirror/gcc/blob/99677969d463d75a562f94460ea75e9f6a016b4f/libquadmath/math/fmodq.c#L4-L13) | [Sun Microsystems, 1993 and 2011](../LICENSES/GCC-13.4.0-libquadmath-Sun-1993-2011.txt) | 1 |
+
+The [source marker inventory](../results/mac-scipy-quadmath-dev34.json)
+covers 114 C sources named in Makefile.am, one included C file and 12
+headers. Of these 127 files, 89 contain a version 2.1 or later marker,
+seven have a version 2 or later marker and one states public domain. Nine
+of the 89 also have a Sun notice. Three files have none of the checked
+markers: `math/nanq.c`, `math/sqrtq.c` and `strtod/tens_in_limb.c`.
+Missing markers do not mean unrestricted use. The reviewed Darwin patch
+touches four build files in this component, not those C or header files.
+
+To repeat the [offline comparison](../tests/scipy_bottle.py), add
+`--quadmath gcc-13.4.0.tar.xz gcc-13.4.0.diff` to the bottle command
+above. The test verifies both input hashes and reads the sources as data.
+It does not build the compiler, identify every linked object or determine
+the license for the binary. Corresponding source, relinking and
+redistribution review remain open.
+
+All 35 release tests passed. Six XML SBOMs validated, all 216 outer
+manifest entries matched and 577 text records passed the privacy check.
+Dependency wheels were checked by lock. The OpenSSL advisory check still
+returned 20. The Mac rehearsal checked 230 manifest entries and passed
+the offline installation, template cases and removal.
+
+The first Mac archive failed the new notice check before installation.
+In the revised Mac archive, only the inventory, SBOM and manifest changed
+besides the two added files. In the Linux ARM64 archive only the SBOM
+and manifest changed. Its 227 checksums, offline installation, template
+cases and removal passed. The Linux observer saw both grandchild controls
+and no covered egress during setup. Neither test clears case 19 on Mac.
+
+### First dev34 build · archive and manifest hashes superseded
+
 22 December 2026 · Unsigned test builds only. The runtime and installer now
 apply the same macOS and glibc version checks. Source and wheel contents passed
 their allowlists, six XML SBOMs validated and all 214 manifest entries

@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 from pathlib import Path
+import re
 import struct
 import sys
 import tarfile
@@ -15,6 +16,7 @@ from release_evidence import (
     SCIPY_MAC_WHEEL,
     QUADMATH_NOTICE,
     QUADMATH_PATH,
+    QUADMATH_SUN,
     ROOT,
 )
 from setup import LOCKS, pins, require
@@ -194,9 +196,106 @@ def review(bottle, wheels):
     )
 
 
+def review_quadmath(source, patch):
+    """Report source markers, not license determinations or linked membership."""
+    require(
+        not patch.is_symlink() and patch.is_file() and patch.stat().st_size < 1 << 20,
+        "Invalid patch",
+    )
+    raw = patch.read_bytes()
+    require(
+        sha(raw) == "60b22ae7f5f78b41e12c51d8c6e99ba933a7e124454fe8cdbff7200505167949",
+        "Darwin patch changed",
+    )
+    changed = re.findall(r"^diff --git a/libquadmath/(\S+) ", raw.decode(), re.M)
+    require(
+        changed == ["Makefile.am", "Makefile.in", "configure", "configure.ac"],
+        "Review patched files",
+    )
+    require(
+        not source.is_symlink()
+        and source.is_file()
+        and source.stat().st_size <= 100 << 20,
+        "Invalid source",
+    )
+    notices = {}
+    for label, (path, _, checksum) in QUADMATH_SUN.items():
+        text = (ROOT / path).read_bytes()
+        require(sha(text) == checksum, "Changed Sun notice")
+        notices[label] = text
+    files = {}
+    with source.open("rb") as f:
+        require(
+            hashlib.file_digest(f, "sha256").hexdigest() == SOURCE,
+            "Unexpected GCC source",
+        )
+        f.seek(0)
+        prefix = "gcc-13.4.0/libquadmath/"
+        with tarfile.open(fileobj=f, mode="r|xz", bufsize=512 << 10) as tar:
+            for item in tar:
+                if not item.name.startswith(prefix) or not item.isfile():
+                    continue
+                name = item.name[len(prefix) :]
+                if not name.endswith((".c", ".h")) and name not in (
+                    "Makefile.am",
+                    "COPYING.LIB",
+                ):
+                    continue
+                require(
+                    name not in files and item.size <= 1 << 20 and len(files) < 130,
+                    "Unreviewed member",
+                )
+                files[name] = tar.extractfile(item).read()
+    require(
+        sha(files.pop("COPYING.LIB")) == QUADMATH_NOTICE, "Unexpected component license"
+    )
+    make = files.pop("Makefile.am").decode()
+    inputs = set(re.findall(r"[\w/-]+\.c\b", make))
+    require(
+        len(inputs) == 114
+        and {n for n in files if n.endswith(".c")} - inputs == {"strtod/strtod_l.c"}
+        and inputs <= files.keys()
+        and b'#include "strtod_l.c"' in files["strtod/strtoflt128.c"],
+        "Review compilation inputs",
+    )
+    groups = {
+        key: []
+        for key in (*notices, "version_2", "version_2_1", "public_domain", "no_marker")
+    }
+    for name, data in sorted(files.items()):
+        text = b" ".join(data.split())
+        hits = [key for key, notice in notices.items() if notice in data]
+        require(
+            bool(hits) == (b"Permission to use" in text), "Unknown permission notice"
+        )
+        for version in (b"2", b"2.1"):
+            if (
+                b"version "
+                + version
+                + b" of the License, or (at your option) any later version"
+                in text
+            ):
+                hits.append("version_" + version.decode().replace(".", "_"))
+        if b"Public domain." in text:
+            hits.append("public_domain")
+        for key in hits or ["no_marker"]:
+            groups[key].append(name)
+    require(
+        [len(v) for v in groups.values()] == [35, 1, 7, 89, 1, 3],
+        "Marker coverage changed",
+    )
+    return dict(source=SOURCE, patch=sha(raw), changed=changed, markers=groups)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("bottle", type=Path)
     parser.add_argument("wheels", type=Path)
+    parser.add_argument(
+        "--quadmath", type=Path, nargs=2, metavar=("GCC_ARCHIVE", "DARWIN_PATCH")
+    )
     args = parser.parse_args()
-    print(json.dumps(review(args.bottle, args.wheels), indent=2, sort_keys=True))
+    result = review(args.bottle, args.wheels)
+    if args.quadmath:
+        result["source_reference_only"] = review_quadmath(*args.quadmath)
+    print(json.dumps(result, indent=2, sort_keys=True))

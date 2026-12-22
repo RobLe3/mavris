@@ -308,6 +308,22 @@ def exercise(archive, expected, root, removal, *, observe=None):
             extra == "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
         )
         assert digest(base / "LICENSES" / (extra + ".txt")) == extra
+    for label, expected_hash in (
+        (
+            "sun_1993",
+            "565eff8b979411888b4fc163ba49daf7ad9beba47ee485942f032edcefd17948",
+        ),
+        (
+            "sun_1993_2011",
+            "665e5780b5f7a504cfaa024d5a028156990adad4b96907538626310c9b775185",
+        ),
+    ):
+        notice_file = base / "LICENSES" / (expected_hash + ".txt")
+        if sys.platform == "darwin" and (not dev or int(dev[1]) >= 34):
+            assert quad[label + "_notice_sha256"] == expected_hash
+            assert hashlib.sha256(notice_file.read_bytes()).hexdigest() == expected_hash
+        elif sys.platform == "linux":
+            assert not notice_file.exists()
     for package, row in inventory.items():
         for member, notice in row.get("native_notices", {}).items():
             checksum = notice["notice_sha256"]

@@ -263,6 +263,33 @@ class EvidenceTests(unittest.TestCase):
             release.quadmath_notice(release.ROOT, folder)
             self.assertEqual(output.read_bytes(), path.read_bytes())
 
+    def test_quadmath_sun_notices(self):
+        rows = release.scipy_mac_evidence(
+            release.SCIPY_MAC_WHEEL,
+            release.SCIPY_MAC_LIBS,
+            {release.SCIPY_MAC_LICENSE: release.SCIPY_MAC_NOTICE},
+        )
+        self.assertEqual(len(release.QUADMATH_SUN), 2)
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "LICENSES").mkdir()
+            release.quadmath_notice(release.ROOT, folder)
+            for key, (path, source, digest) in release.QUADMATH_SUN.items():
+                text = (release.ROOT / path).read_bytes()
+                self.assertEqual(
+                    (folder / "LICENSES" / (digest + ".txt")).read_bytes(), text
+                )
+                for member, row in rows.items():
+                    if "libquadmath" in member:
+                        self.assertEqual(row[key + "_notice_sha256"], digest)
+                        self.assertTrue(row[key + "_source"].endswith(source))
+                    else:
+                        self.assertNotIn(key + "_notice_sha256", row)
+                fake = folder / path
+                fake.write_bytes(text + b"changed")
+                with self.assertRaisesRegex(RuntimeError, "Changed component"):
+                    release.component_notice(fake, digest, folder)
+
     def test_scipy_mac_rejects_substitutions(self):
         libs = release.SCIPY_MAC_LIBS
         wheel = release.SCIPY_MAC_WHEEL
