@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mavris"
-version = "1.1.0.dev29"
+version = "1.1.0.dev30"
 description = "MAVRIS — Model Artifact Verification, Risk and Integrity Scanner"
 requires-python = ">=3.12,<3.13"
 readme = "README.md"
@@ -29,6 +29,7 @@ include = [
   "/signatures/verify.py", "/signatures/registry.py", "/signatures/reassess.py", "/signatures/yara_review.py",
   "/docs/assets/mavris-logo.svg",
   "/docs/assets/mavris-banner.svg",
+  "/docs/assets/mavris-podcast.svg",
   "/docs/assets/mavris-decisions.svg",
   "/docs/assets/mavris-tools.svg",
   "/docs/assets/mavris-benchmark.svg",

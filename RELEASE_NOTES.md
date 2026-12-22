@@ -1,4 +1,4 @@
-# MAVRIS 1.1.0.dev29 · source preview
+# MAVRIS 1.1.0.dev30 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
@@ -53,7 +53,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev29-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev30-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.

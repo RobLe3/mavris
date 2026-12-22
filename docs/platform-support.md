@@ -999,3 +999,12 @@ installed wheel passed all 33 pack-related tests. The offline exercise
 verified 227 archive entries, installed the environment, ran both command
 names and the synthetic template checks, then removed the test installation.
 These are Mac results, not a Linux qualification or a network trace.
+
+### Dev29 Linux ARM64 comparison
+
+The Debian 13 ARM64 container passed 167 audit and 29 evidence tests.
+The installed dev29 wheel passed 33 pack-related tests and the separate
+source-marker assertion. All 29 normalized rows matched the Mac results.
+The offline run verified 226 archive entries. The Linux observer saw both
+grandchild controls and no covered egress attempts during setup. These
+results do not cover native x86-64 or Windows.

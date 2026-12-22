@@ -49,6 +49,7 @@ source |= {
     "README.md",
     "docs/assets/mavris-logo.svg",
     "docs/assets/mavris-banner.svg",
+    "docs/assets/mavris-podcast.svg",
     "docs/assets/mavris-decisions.svg",
     "docs/assets/mavris-tools.svg",
     "docs/assets/mavris-benchmark.svg",

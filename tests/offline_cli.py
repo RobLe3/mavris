@@ -408,6 +408,10 @@ def exercise(archive, expected, root, removal):
         assert not re.search(r"(?i)github[.]com/RobLe3/model[-_]audit\b", guide)
         diagram = "docs/assets/mavris-workflow.svg"
         assert f"]({diagram})" in guide and (base / diagram).is_file()
+        if "mavris-podcast.svg" in guide:
+            card = "docs/assets/mavris-podcast.svg"
+            assert (base / card).is_file()
+            assert f"]({card})](https://roblemumin.com/api/documents/63/listen)" in guide
         for name in (
             "banner",
             "logo",

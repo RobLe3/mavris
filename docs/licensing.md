@@ -1568,3 +1568,21 @@ These snapshots do not capture transient loads between observations,
 statically linked code, symbol binding or all system libraries. The control
 imports do not represent a scan. Absence of the SciPy and CRC32C companions
 in these three scans does not justify removing them or their notices.
+
+## Dev30 packaging
+
+22 December 2026 · Unsigned test builds only. The podcast card is a
+local SVG. The player opens only when the reader follows the link.
+Source and wheel contents passed their allowlists, six XML SBOMs
+validated and all 214 manifest entries matched. The
+[OpenSSL comparison](#openssl-advisory-comparison) returned 20 with
+unchanged advisory results. No scanner dependency changed.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `732592c75686fe2f236cc91dc6f2e0f05cd3c5015ee2c8dbf336729637c224df` |
+| Wheel | `40ba5f456b63b7afa3770f3f2bf1096f462002eec9adb8d989be95dbfe00e870` |
+| Setup script (checkout) | `fc741609bf60424cf8292236cb8b66a943c4241dc9bf34e4fe25403d5201ed37` |
+| macOS ARM64 experimental archive | `702472547faa88d8b3a605fe59464b4e99292603a5913dab6e8a8a5426dc962a` |
+| Linux ARM64 experimental archive | `89cbcb98abc54a9b3469c9fe6c624fd9d68eff5c6396c15aa2730750569d0a07` |
+| Review SHA256SUMS | `214d7417358bc2020bdaa8fe75dec22ba0be36daba16b05019b0b02ccf67e207` |

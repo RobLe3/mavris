@@ -4,6 +4,11 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev30 · source preview
+
+- Listen to the MAVRIS podcast from the README. The linked graphic
+  respects reduced-motion settings and works without animation.
+
 ## 1.1.0.dev29 · source preview
 
 - Separate dynamic imports, dynamic evaluation and process API markers.

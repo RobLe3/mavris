@@ -47,7 +47,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "05dd1c54d006b2d4a0c65104c24cfcbfdaa888690ee76e85a814fa0021b963be"
+SDIST_HASH = "732592c75686fe2f236cc91dc6f2e0f05cd3c5015ee2c8dbf336729637c224df"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (
@@ -914,6 +914,7 @@ def bundle(system, wheels, out):
             "README.md",
             "docs/assets/mavris-logo.svg",
             "docs/assets/mavris-banner.svg",
+            "docs/assets/mavris-podcast.svg",
             "docs/assets/mavris-decisions.svg",
             "docs/assets/mavris-tools.svg",
             "docs/assets/mavris-benchmark.svg",
@@ -1037,6 +1038,7 @@ def generate(args, out):
             "docs/assets/mavris-modes.svg",
             "docs/assets/mavris-workflow.svg",
             "docs/assets/mavris-banner.svg",
+            "docs/assets/mavris-podcast.svg",
             "docs/assets/mavris-logo.svg",
         ):
             resource = source.extractfile(f"mavris-{setup.VERSION}/{relative}")
@@ -1148,6 +1150,7 @@ def generate(args, out):
         "README.md",
         "docs/assets/mavris-logo.svg",
         "docs/assets/mavris-banner.svg",
+        "docs/assets/mavris-podcast.svg",
         "docs/assets/mavris-decisions.svg",
         "docs/assets/mavris-tools.svg",
         "docs/assets/mavris-benchmark.svg",
