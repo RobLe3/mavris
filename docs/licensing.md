@@ -1315,3 +1315,19 @@ The native review remains open. These are unsigned test builds.
 | macOS ARM64 experimental archive | `bfd05bf831ecb3ec11dd84d0ec9026f40d6d81f070e639cfd7f908d018716ccb` |
 | Linux ARM64 experimental archive | `98a20dbd44de287f24db0de889cb4cd4389c790070fc37da182d675fb552c295` |
 | Review SHA256SUMS | `f85182fb269ee17f9d0f1c54ef3cbd874129f149651c88d441758f1a55c6b481` |
+
+## Dev25 packaging
+
+22 December 2026 · Unsigned test builds only. The source and wheel allowlists
+passed, six XML SBOMs validated and all 212 review manifest entries matched.
+The installed launchers share one entry point; the historical checkout
+symlink is not part of either package. Native review remains open.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `a18f79ec308e91282d69874b8a632fe443a263aadcdcbf19525f1c3a3bd6430a` |
+| Wheel | `5db30e5da5fda6b7f18ce5343319609f099aaa3a777de3a650f4f9401a84e610` |
+| Setup script (checkout) | `4b53af2a9223febeb0cdafceb3daf57a97d4e31847ccd7f9fb311ce17f0c8d49` |
+| macOS ARM64 experimental archive | `79d98f22abe0054179b01cfee017bac4872c7ca51f60870a9b388a0c4324509b` |
+| Linux ARM64 experimental archive | `bf192b680814a4c516512528286f0e832985cf153655e6ff87733d8dd3da2563` |
+| Review SHA256SUMS | `b19458d5b91d7a0e2f97c82b5a859b8936882d0bc36a6c90b5106afa6c342ac6` |

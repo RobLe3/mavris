@@ -18,7 +18,7 @@ These are obligations, not universal proofs. VERIFIED below means only the cited
 | INV-012 | Execution alone does not establish intent, causality or compromise. | VERIFIED attribution limits T79–85,88; no intent inference. |
 | INV-013 | Unsupported mandatory checks remain visible. | VERIFIED T52,59,107 and X T120–122 for tested contracts and truncation. |
 | INV-014 | Preserve completed historical evidence. | VERIFIED M migration comparison, R and T21; future upgrades require recheck. |
-| INV-015 | Material changes invalidate affected reuse. | VERIFIED T23–24,57–60,69,89,114 on macOS only; cross-host binding pending. |
+| INV-015 | Material changes invalidate affected reuse. | VERIFIED T23–24,57–60,69,89,114,137 on ARM64 macOS and Linux. T137 simulates a host change. |
 | INV-016 | Changes during inspection invalidate affected results. | VERIFIED T20,147 (dispatch and open-file checks; no continuous monitoring). |
 | INV-017 | Mandatory isolation failure prevents unrestricted scanning. | VERIFIED controls.py and T114–115,130 on tested ARM64 hosts; [dev5](../platform-support.md#worker-identity-controls). |
 | INV-018 | Reports cannot grant stronger assurance than recorded evidence. | VERIFIED R, T27,90,106 for tested paths. Reconcile each release. |

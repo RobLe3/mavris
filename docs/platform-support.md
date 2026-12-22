@@ -874,4 +874,36 @@ Full, reuse, the [template comparison](preview/README.md) and removal.
 Source setup in a clean staged checkout with spaces and Unicode in the
 home path took 31.77 s. The four-byte Quick fixture took 0.11 s and returned
 30 with a readable local report. This is one run, not a speedup estimate.
-The Linux archive has not been run for this revision.
+A separate anonymous GitHub clone of e4b14ae with normal checkout permissions
+and Homebrew Python 3.12.16 on PATH reproduced first use without setting
+MAVRIS_PYTHON. Setup took 32.43 s. Quick returned 30 in 0.11 s, its HTML
+report contained the expected priority, and the checkout remained clean.
+One scripted confirmation was supplied. The corresponding dev23 attempt
+on 5fada9a stopped at the scanner control before any model scan.
+
+The [Linux ARM64 archive](licensing.md#dev24-packaging) ran in a local
+Debian 13 container with network disabled. Both target archives verified
+226 checksums, 90 wheels and 141 installed notice members. Native members
+verified: 159 on macOS, 160 on Linux. Both produced the same four results
+on the inert template example: PASS, targeted BLOCK, full BLOCK and REVIEW.
+Fingerprint byte counts were 146, 63, 147 and 147 respectively. The
+[Linux observer](experimental-setup.md#dev4-offline-connection-checks)
+saw both blocked grandchild controls and no covered egress during the run.
+This does not establish whole-tree observation on the Mac.
+
+### Dev24 ARM64 equivalence
+
+Source e4b14ae, macOS 27.3 ARM64 and Debian 13 ARM64 (local container).
+The audit suite passed 159/159 on both hosts. Evidence tests passed 28/29
+on macOS CPython 3.12.8 with the Linux-only libseccomp test skipped, and
+29/29 on Debian CPython 3.12.13.
+
+The [installed wheel comparison](#dev12-wheel-equivalence) used Homebrew
+CPython 3.12.16 on the Mac and CPython 3.12.13 on Linux. Both ran the same
+[dev24 wheel](licensing.md#dev24-packaging) and their respective locked
+dependencies. All 23 normalized outcomes matched byte for byte, including
+the earlier dev12 comparison rows. Ordered SHA-256:
+`cae6dae33e3cf04b4bd617f1f7cb9e9f241d06be12d3d0111bd029bfa28d3fd3`.
+Both installed wheels passed the 32 signature, registry, reassessment and
+YARA checks (6, 13, 7 and 6). No Windows, x86-64 or cross-sandbox
+equivalence claim follows.

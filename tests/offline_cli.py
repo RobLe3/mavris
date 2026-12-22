@@ -397,6 +397,8 @@ def exercise(archive, expected, root, removal):
     assert b"quick" in run(["mavris", "--history"])
     if not removal and ("1.1.0.dev6" in name or (base / "README.md").exists()):
         guide = (base / "README.md").read_text()
+        assert not re.search(r"(?im)^\s*(?:[$>]\s*)?(?:[.]/)?model-audit\s+--", guide)
+        assert not re.search(r"(?i)github[.]com/RobLe3/model[-_]audit\b", guide)
         diagram = "docs/assets/mavris-workflow.svg"
         assert f"]({diagram})" in guide and (base / diagram).is_file()
         for name in (

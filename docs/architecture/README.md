@@ -8,7 +8,7 @@ IMPLEMENTED means present in source. VERIFIED means observed under named conditi
 
 ## Decision policy
 
-BC-05 owns policy. In rc9, artifact and package checks propose dispositions. audit.decide selects the first applicable row across **all** findings; it retains a separate incomplete flag even on BLOCK. Reporters consume that result.
+BC-05 owns policy. Artifact and package checks propose dispositions. audit.decide selects the first applicable row across **all** findings; it retains a separate incomplete flag even on BLOCK. Reporters consume that result.
 
 | Order | Condition | Exit |
 |---|---|---|
@@ -41,4 +41,4 @@ Default and --full request fresh checks. --new may reuse matching metadata under
 - Documentation correction: rc15 engineering rechecks preceded the experimental 1.1 TARGETED command.
 - Acceptable implementation difference: contexts share dictionaries and functions. Workers suggest dispositions; reports and SQLite receive the same assessment rather than requiring a database reread.
 - Implementation defects corrected in rc10: blocking findings could mask missing checks, empty scanner results could appear successful, and review truncation lacked a gap. Confidence now follows evidence rather than disposition (A10–11, T120–123).
-- Planned improvement: move remaining host assumptions behind small adapters and include verified platform capabilities in reuse decisions. No alternative host policy.
+- Host and isolation capabilities now participate in cache decisions. Remaining host-specific assumptions are tracked in [platform support](../platform-support.md).

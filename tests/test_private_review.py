@@ -25,7 +25,9 @@ class PrivateReview(unittest.TestCase):
         ):
             with self.subTest(path=path), self.assertRaises(ValueError):
                 review.inspect(path, b"100644", b"ordinary text")
-        review.inspect(b"model-audit", b"120000", b"mavris")
+        review.inspect(b"model-audit", b"120000", b"mavris", historical=True)
+        with self.assertRaises(ValueError):
+            review.inspect(b"model-audit", b"120000", b"mavris")
         with self.assertRaises(ValueError):
             review.inspect(b"link", b"120000", b"mavris")
 

@@ -30,7 +30,7 @@ Treat values as immutable snapshots even where represented by dictionaries. Chan
 - **ArtifactDigest** compares algorithm and complete digest (64 hex digits for SHA-256). A sampled window is not a full fingerprint.
 - **InspectionScope** binds package membership, requested depth and applicable checks. **EvidenceLocation** binds the artifact or record to a field, tensor, record ID or bounded offset and length where available.
 - **Severity** measures potential impact, **Confidence** the support for the claim. Compare within each scale, not between them. **CoverageStatus** includes check, scope, completion and sampling limits. Missing status cannot imply success.
-- **ScannerIdentity** includes component and version. **PolicyVersion** identifies effective rules and settings. **PlatformCapabilities** distinguishes available, applied and verified controls. Never infer equivalent coverage from a common OS name. Cross-host cache binding remains planned.
+- **ScannerIdentity** includes component and version. **PolicyVersion** identifies effective rules and settings. **PlatformCapabilities** distinguishes available, applied and verified controls. Never infer equivalent coverage from a common OS name. A host change invalidates cached approval (T137).
 - **SecurityDecision** is one of the four [policy values](README.md) for a particular scope and evidence set. Reuse retains its original age and limitations.
 
 ## Detection content · successor vocabulary

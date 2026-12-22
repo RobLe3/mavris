@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev25 · source preview
+
+- Use `mavris` in setup examples. Remove the redundant checkout-root link.
+  The installed compatibility command and existing audit records are unchanged.
+- Refresh the architecture notes with tested capabilities and current limits.
+
 ## 1.1.0.dev24 · source preview
 
 - Fix scanner startup on Apple Silicon with framework builds of CPython.

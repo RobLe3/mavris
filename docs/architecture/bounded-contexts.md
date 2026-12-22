@@ -10,13 +10,13 @@ The CLI (audit.cli/run) validates requests and sequences one package at a time. 
 | BC-04 Incident Correlation · incidents.correlate | Explicit investigation, finding identity and approved local records → historical confidence, references, potential versus observed behavior and limits | No automatic host sweep or attribution by timestamp alone. |
 | BC-05 Risk and Assurance · audit.record, package, decide, triage.screen | Policy and evidence from 01–04 → reconciled findings, severity, confidence, gaps, priorities, actions and one scoped decision where applicable | Sole package decision owner. Preserve overlapping concerns. |
 | BC-06 Audit Registry and Reporting · audit.dbopen, can_reuse, reports | Versioned results → lifecycle records, reuse eligibility, historical views and escaped reports | Preserve history through migrations. Never upgrade decisions. Only sanitized summaries leave the workstation. |
-| BC-07 Platform and Distribution · isolation, audit.state_dir, scripts/deploy.py | Host, filesystem and dependency capabilities → paths, restrictions, resource supervision and deployment status | No policy downgrade. Cross-platform setup, repair and removal remain planned. |
+| BC-07 Platform and Distribution · host.state_dir, isolation, scripts/setup.py | Host, filesystem and dependency capabilities → paths, restrictions, resource supervision and deployment status | No policy downgrade. Setup and removal have ARM64 test evidence; other targets remain unqualified. |
 
 See the [context map](context-map.md) for exchanges and the [policy](README.md) for decisions.
 
-## Successor interfaces · planned, not active
+## Signed detection content
 
-[ADR-016](adr/ADR-016.md) extends four existing responsibilities, without a new service:
+[ADR-016](adr/ADR-016.md) extends four existing responsibilities. Offline controls are tested with disposable registries. No live feed or publisher trust is enabled by default:
 
 * **BC-03** verifies publisher identity, keys, signed content and update history.
 * **BC-02** accepts only the approved active snapshot and emits scoped rule

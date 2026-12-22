@@ -12,7 +12,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev24** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev25** — Apple Silicon first. Use a disposable
 > account for preview builds. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
 
@@ -211,13 +211,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev24-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev25-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev24-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev25-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev24-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev25-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -227,7 +227,7 @@ Use the following commands there. No model scan starts during setup.
     ./install.sh --yes
     export PATH="$HOME/.local/bin:$PATH"
     mavris --doctor
-    model-audit --history
+    mavris --history
 
 Omit --yes to confirm interactively. On a fresh account, history should
 be empty. If doctor fails, stop. Do not remove protections to get a pass.
@@ -239,7 +239,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev24-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev25-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -907,9 +907,10 @@ hashing or sampling, not total disk traffic. [Measurement details](results/STATU
 
 </details>
 
-Already using `model-audit`? The old command still works. Keep your
-configuration, registry and reports. Older results retain their original
-LMSCA identifiers. See [legacy Mac setup](docs/legacy-macos.md) before
+Use `mavris` for new commands. Existing scripts can still call the installed
+`model-audit` compatibility command. Both commands share the same
+configuration, registry and reports. Existing finding IDs keep their
+`LMSCA-` prefix so you can trace them across versions. See [legacy Mac setup](docs/legacy-macos.md) before
 changing an existing installation.
 
 ## What's planned
@@ -932,8 +933,8 @@ before choosing an installer.
 
 ## How to help
 
-Have an example that would make a scan more useful? If you have repository
-access, [open an issue](https://github.com/RobLe3/mavris/issues) with a
+Have an example that would make a scan more useful?
+[Open an issue](https://github.com/RobLe3/mavris/issues) with a
 short description and a **synthetic, harmless example**. For a security
 problem, follow [private reporting instructions](SECURITY.md) instead.
 

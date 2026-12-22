@@ -9,16 +9,15 @@ real models, inventory, paths, history, credentials, reports, logs, environments
 wheelhouses or release binaries in Git or CI. Use only inert fixtures in CI.
 Require secret checks and artifact content review before release.
 
-## Release order — 21 December 2026
+## Release order
 
-Ship macOS Apple Silicon first. The owner authorized a public GitHub repository
-and macOS release. Before changing visibility, review contact metadata and
-all reachable history, clear rights for tracked assets and check repository
-surfaces for private data. The owner accepted the retained GitHub contact metadata for source visibility on 22 December. This does not authorize publishing to package indexes.
+The [source preview](https://github.com/RobLe3/mavris) is public.
+Ship macOS Apple Silicon first. Repeat history, privacy and rights checks
+for the exact release. Source visibility does not authorize package publication.
 
 Qualify one exact macOS release candidate against the applicable A–E criteria.
 The rc15 baseline is evidence for its own revision, not installer approval for
-dev16. Verify both installation modes, isolation, state preservation, notices,
+the development branch. Verify both installation modes, isolation, state preservation, notices,
 SBOM and hashes on the release build. Do not tag an experimental build as stable.
 Resolve the final version against existing development versions before tagging.
 
@@ -123,11 +122,8 @@ network denial and no attempts · 20 all notices included.
 
 ## Identity and continuity
 
-The private repository was renamed in place to [RobLe3/mavris](https://github.com/RobLe3/mavris).
-The original checkout directory remains named `model-audit`. Its existing
-workspace-scoped memory stays attached to that root; MAVRIS maps to that same
-project. Do not copy records to another namespace or query global memory.
-Do not rename the checkout without separately arranging memory continuity.
+The repository was renamed in place. Use `mavris` in examples and new scripts.
+The installed compatibility command shares the same entry point and registry.
 Past release records and identifiers remain historical evidence. Existing
 `LMSCA-*` definitions stay stable; reserve `MAVRIS-*` for new definitions.
 

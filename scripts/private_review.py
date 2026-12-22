@@ -29,11 +29,11 @@ def git(*args):
     )
 
 
-def inspect(path, mode, data):
+def inspect(path, mode, data, *, historical=False):
     if DENY.search(path) or b"\x00" in data or len(data) > 2 << 20:
         raise ValueError("unexpected path or content")
     if mode not in (b"100644", b"100755") and not (
-        mode == b"120000" and path == b"model-audit" and data == b"mavris"
+        historical and mode == b"120000" and path == b"model-audit" and data == b"mavris"
     ):
         raise ValueError("unexpected mode")
     data.decode("utf-8")
@@ -127,7 +127,7 @@ def main():
                             raise ValueError("large blob")
                         blobs[oid] = git("cat-file", "blob", oid)
                         stream.write(blobs[oid] + b"\n")
-                    inspect(path, mode, blobs[oid])
+                    inspect(path, mode, blobs[oid], historical=commit is not None)
                     stream.write(path + b"\n")
             stream.seek(0)
             scan(stream.read())
