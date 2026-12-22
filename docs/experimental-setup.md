@@ -1674,9 +1674,38 @@ A bind is not an outbound transfer. The control listeners also received
 all unrestricted test messages. The test rejects missing control events,
 unexpected bind patterns and any observed provisioning outbound denial.
 It cannot exclude dropped log events, and the absence of a pip check event
-is not a positive observation of that process. The setup parent, doctor
-processes and system services are outside the tagged profiles. C05 remains
-open. Do not use the historical crash test to fill those gaps.
+is not a positive observation of that process.
+
+#### Combined Mac installer check
+
+With full Xcode, use this instead of the standalone log check to
+trace the Python setup parent in the same rehearsal:
+
+    python3.12 -IB tests/mac_offline_controls.py --trace-parent "$ARCHIVE" "$SHA256"
+
+Both observation modes now check the two diagnostic runs during setup.
+The harness starts the installed Python module with its own interpreter
+and an audit hook instead of executing its console wrapper. Each run
+must launch the positive control, the restricted control and the import
+probe in order. A Python socket event in the diagnostic parent fails the
+test. Both restricted helpers retain their normal network denial with a
+unique test label. The default uninstrumented launcher remains separate.
+
+In the combined rehearsal of the archive above, all four restricted
+helpers produced two denied connections to the local Unix syslog socket
+and one denied bind to port zero each. None of these was an Internet
+connection. The check rejects an IP destination, other socket path,
+missing helper, reused process ID or changed event sequence. The
+[scoped Xcode traces](#mac-offline-process-observation) cover the
+setup parent and a separate post-install doctor, not all processes.
+They recorded 211,977 and 7,439 system calls respectively, with no
+socket, connect, send or bind events among the monitored operations.
+
+C05 remains open. The shell launcher, native calls in the two in-setup
+doctor parents, positive helpers, memory sampler and OS services do not
+have continuous syscall coverage. Adding a sandbox to the memory sampler
+prevented RSS measurement, so the test keeps the original sampler.
+Do not use the historical crash test to fill these gaps.
 
 #### Historical strict test on a dedicated host
 

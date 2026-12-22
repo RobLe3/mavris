@@ -75,6 +75,29 @@ class SetupTests(unittest.TestCase):
             with self.assertRaises(AssertionError):
                 check_events(changed, "marker")
 
+    def test_mac_doctor_log_scope(self):
+        from mac_offline_controls import check_doctors
+
+        events = []
+        for pid, stage in enumerate(("doctor1control", "doctor1imports", "doctor2control", "doctor2imports"), 1):
+            start = f"({pid}) deny(1) network-"
+            local = start + "outbound /private/var/run/syslog\nmarker" + stage
+            events.extend([
+                "Sandbox: python3.12" + local,
+                "Sandbox: Python" + local,
+                "Sandbox: Python" + start + "bind local:*:0\nmarker" + stage,
+            ])
+        check_doctors(events, "marker")
+        for changed in (
+            events[:-1], events + events[:1],
+            [x.replace("doctor1", "doctor2") for x in events],
+            [x.replace("(2)", "(1)") for x in events],
+            [x.replace("/private/var/run/syslog", "remote:*:443") for x in events],
+            [x.replace("local:*:0", "local:*:80") for x in events],
+        ):
+            with self.assertRaises(AssertionError):
+                check_doctors(changed, "marker")
+
     def test_strict_provisioning_needs_explicit_consent(self):
         import io
         import mac_provision_tree as probe
