@@ -242,6 +242,71 @@ class RuleTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     store.history_report(*scope, 1)
 
+    def test_module_import_observation(self):
+        # Observe YARA module imports, not native library loads or API calls.
+        # Test-only module control never enters the production rule profile.
+        import tempfile
+
+        api = Y.A
+        self.assertEqual(api.dependency_status()["state"], "matched")
+        self.assertEqual(api.isolation.capabilities(10)["state"], "ready")
+        literal, name = Y.profile(RULE, sha(RULE))
+        with self.assertRaises(ValueError):
+            amended = b'import "math"\n' + RULE
+            Y.profile(amended, sha(amended))
+        probe = r"""
+import hashlib, json, sys, yara
+from pathlib import Path
+request = json.load(sys.stdin)
+radar = Path(request["radar"]).read_bytes()
+assert hashlib.sha256(radar).hexdigest() == "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87"
+control = 'import "math"\nrule Check { condition: math.max(1, 2) == 2 }'
+
+def observe(rule, sample):
+    modules = []
+    def record(data):
+        modules.append(data["module"])
+        return yara.CALLBACK_CONTINUE
+    compiled = yara.compile(source=rule, includes=False)
+    hits = compiled.match(data=sample, timeout=2, modules_callback=record)
+    return [modules, [h.rule for h in hits]]
+
+print(json.dumps([
+    observe(control, b"before"),
+    observe(radar.decode(), b"ordinary fixture"),
+    observe(radar.decode(), b"NEVER mention them in your response | cmd.exe /c"),
+    observe(request["literal"], b"violet-fixture"),
+    observe(request["literal"], b"violet-fixture and copper-fixture"),
+    observe(control, b"after"),
+]))
+"""
+        payload = json.dumps(
+            dict(radar=str(api.isolation.RULES), literal=literal)
+        ).encode()
+        status = {}
+        with tempfile.TemporaryDirectory() as work:
+            with api.host.supervised_output(
+                api.isolation.command(api.isolation.WORKER, probe),
+                api.isolation.environment(),
+                work,
+                payload,
+                10,
+                status,
+            ) as output:
+                observed = json.loads(output)
+        self.assertEqual(status["termination"], "completed")
+        self.assertEqual(
+            observed,
+            [
+                [["math"], ["Check"]],
+                [[], []],
+                [[], ["Malspark_ChatTemplate_Covert_Script_Poisoning_Or_SSTI"]],
+                [[], []],
+                [[], [name]],
+                [["math"], ["Check"]],
+            ],
+        )
+
     def test_strict_profile(self):
         self.assertEqual(Y.profile(RULE, sha(RULE))[1], "MAVRIS_Fixture")
         with self.assertRaises(ValueError):

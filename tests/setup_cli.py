@@ -11,6 +11,79 @@ import tempfile
 import time
 
 repo = Path(__file__).resolve().parents[1]
+
+
+def first_use():
+    """Exercise the two README commands without an existing user setup."""
+    with tempfile.TemporaryDirectory() as work:
+        home = Path(work).resolve() / "Reader Ω"
+        home.mkdir(mode=0o700)
+        env = dict(
+            HOME=str(home),
+            TMPDIR=work,
+            LANG="en_US.UTF-8",
+            PATH=str(Path(sys.executable).parent) + ":/usr/bin:/bin",
+        )
+        assert (Path(sys.executable).parent / "python3.12").is_file()
+        assert not any((Path(d) / "mavris").exists() for d in env["PATH"].split(":"))
+
+        def check(cmd, expected, answer=b""):
+            start = time.monotonic()
+            result = subprocess.run(
+                cmd,
+                cwd=repo,
+                env=env,
+                input=answer,
+                capture_output=True,
+                timeout=600,
+                umask=0o022,
+            )
+            elapsed = round(time.monotonic() - start, 3)
+            assert result.returncode == expected, (cmd[0].name, result.returncode)
+            return result.stdout + result.stderr, elapsed
+
+        installed, setup_seconds = check([repo / "install.sh"], 0, b"y\n")
+        assert installed.count(b"[y/N]") == 1
+        assert b"MAVRIS installed. No models scanned." in installed
+        assert (
+            b'First check: "$HOME/.local/bin/mavris" --quick --model "/path/to/model"'
+            in installed
+        )
+        assert b"Quick triage returns 30, not approval" in installed
+        checkpoints = installed.count(b"wheels verified:")
+        assert checkpoints > 0
+        fixture = home / "Demo model"
+        fixture.mkdir()
+        artifact = fixture / "inert.gguf"
+        artifact.write_bytes(b"GGUF")
+        quick, seconds = check(
+            [home / ".local/bin/mavris", "--quick", "--model", fixture], 30
+        )
+        assert b"Inspect now: 1" in quick and artifact.read_bytes() == b"GGUF"
+        state = (
+            "Library/Application Support"
+            if sys.platform == "darwin"
+            else ".local/share"
+        )
+        report = home / state / "mavris/reports/1.html"
+        assert (
+            str(report).encode() in quick and b"Inspect now: 1" in report.read_bytes()
+        )
+        print(
+            json.dumps(
+                dict(
+                    commands=2,
+                    confirmations=1,
+                    wheel_checkpoints=checkpoints,
+                    setup_seconds=setup_seconds,
+                    quick_seconds=seconds,
+                    quick_exit=30,
+                    report_priority_verified=True,
+                )
+            )
+        )
+
+
 parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
 initial_mode = parser.add_mutually_exclusive_group()
 initial_mode.add_argument(
@@ -21,9 +94,23 @@ initial_mode.add_argument(
 initial_mode.add_argument(
     "--previous", nargs=2, type=Path, metavar=("REVIEWED_CHECKOUT", "PREVIOUS_WHEEL")
 )
-parser.add_argument("wheel", type=Path)
-parser.add_argument("sources", nargs="+")
+initial_mode.add_argument(
+    "--first-use-online",
+    action="store_true",
+    help="Download pinned wheels and test just the two README commands in a temporary home",
+)
+parser.add_argument("wheel", type=Path, nargs="?")
+parser.add_argument("sources", nargs="*")
 args = parser.parse_args()
+if not __debug__:
+    parser.error("Tests require assertions")
+if args.first_use_online:
+    if args.wheel or args.sources:
+        parser.error("--first-use-online takes no wheel arguments")
+    first_use()
+    sys.exit(0)
+if not args.wheel or not args.sources:
+    parser.error("Supply a wheel and at least one dependency directory")
 wheel = args.wheel.resolve(strict=True)
 sources = [
     arg

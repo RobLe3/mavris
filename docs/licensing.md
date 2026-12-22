@@ -1450,3 +1450,36 @@ surrounded five rejected inputs: altered marker, missing native member,
 wrong platform wheel, missing package and modified vendor page. Each
 returned 30 without a partial result. The release suite passed 29 tests.
 Result SHA-256: `b6156519e7d8edf51ba373860a833f5c0b67612d2f7f3ee908d13891687e9bfc`.
+
+### YARA module observation on ARM64
+
+The [OpenSSL comparison](#openssl-advisory-comparison) asks which versions
+appear in the wheels. A different question is whether YARA rules request
+optional modules when scanning. The [module control](../tests/test_yara_review.py)
+uses the installed [YARA callback](https://yara.readthedocs.io/en/stable/yarapython.html)
+inside the scanner sandbox to count those requests.
+
+On 22 December 2026 the dev26 wheel passed all seven YARA review tests
+on Apple Silicon (macOS 27.3, Homebrew Python 3.12.16) and in a Debian 13
+ARM64 container (Python 3.12.13). Both used the locked yara-python 4.5.4.
+Each run required a working isolation probe and matching dependencies.
+
+| Inert control | Rule hit | Module callback |
+|---|---|---|
+| Test-only math rule, before and after | Yes both times | math both times |
+| Bundled Radar rules, plain input | No | None |
+| Bundled Radar rules, two text markers | One template rule | None |
+| Restricted literal rule, one of two markers | No | None |
+| Restricted literal rule, both markers | One fixture rule | None |
+
+The production profile rejected an added module import before compilation.
+No third-party rule was approved or activated in these tests. To repeat with
+a reviewed installed wheel, from the checkout run:
+
+    MAVRIS_TEST_WHEEL=1 /path/to/venv/bin/python -IB tests/test_yara_review.py
+
+This test compiles the digest-checked Radar rules and one representative
+literal rule in a dedicated probe. It does not instrument every production
+scan. A YARA module callback is **not** a trace of dynamic library loads
+or OpenSSL calls. These results do not clear any advisory or establish
+whether the vulnerable code is present or reachable.

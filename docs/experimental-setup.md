@@ -897,3 +897,44 @@ unmanaged file. No existing user installation was upgraded.
 
 Mac test results: 158/158 audit, 19/19 setup, 25/25 release and 28/29
 evidence checks passed, with one Linux-only libseccomp test skipped.
+
+### Dev26 first use and upgrade
+
+22 December 2026 · macOS 27.3, Apple Silicon. To test the two commands
+in [Install](../README.md#install) after reviewing the checkout, use
+a standalone Python 3.12 with no MAVRIS command in its directory:
+
+    python3.12 -IB tests/setup_cli.py --first-use-online
+
+This option **downloads the pinned dependency wheels**. It uses a fresh
+temporary home, a restricted PATH, a scripted confirmation and one
+deliberately truncated four-byte GGUF file. It checks the suggested next
+command, the exit-30 explanation, the terminal priority, the HTML report
+and the original fixture bytes. The temporary installation and report go
+away when the test ends. Running without this option still requires a wheel
+and local dependency directories for the lifecycle test.
+
+| Apple Silicon first use, CPython 3.12.16 | Setup | Quick | Result |
+|---|---:|---:|---|
+| Anonymous public clone of 755f82a | 32.77 s | 0.10 s | Expected priority in terminal and HTML; clean checkout |
+| Repeat using the first-use test | 36.29 s | 0.11 s | Same priority; 12 wheel verification checkpoints |
+
+Both runs took two commands and one confirmation after checkout, without
+a PATH edit or retry. Quick returned 30 as expected. The anonymous clone
+took another 0.82 s. These are individual timings, not throughput, typical
+download times or evidence that a new user understands the result.
+
+The [lifecycle test](#reproduce-the-lifecycle-test) exercised different
+starting points in separate temporary homes:
+
+| Starting build | Python | Outcome |
+|---|---|---|
+| dev23 (5fada9a) | Homebrew 3.12.16 | Initial dev23 Doctor failed, exit 40. No upgrade attempted. See [framework compatibility](platform-support.md#dev24-framework-python). |
+| dev23 (5fada9a) | 3.12.8 | Upgrade to dev26, repair and removal passed |
+| dev24 (e4b14ae) | Homebrew 3.12.16 | Upgrade to dev26, repair and removal passed |
+
+In the two successful cases an active lock prevented changes. Invalid
+configuration and cancellation during staging kept the previous release
+usable. Both launchers retained history. Default removal left the fixture,
+configuration, registry, reports and an unmanaged marker intact. This
+does not exercise migration of a legacy source installation.
