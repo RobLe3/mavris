@@ -76,7 +76,50 @@ class HostIdentity(unittest.TestCase):
                 return_value={"os": family, "architecture": "x86_64"},
             ):
                 self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
-        self.assertEqual(audit.dependency_status()["state"], "matched")
+        # A recognized but unapproved host must not inherit the review host's lock.
+        info = audit.host.environment()
+        target = info["os"], info["architecture"]
+        if target in {("macos", "arm64"), ("linux", "arm64")}:
+            self.assertEqual(audit.dependency_status()["state"], "matched")
+        else:
+            self.assertIsNotNone(audit.host.unsupported(info))
+            self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
+
+    def test_linux_lock_selection_and_drift(self):
+        # Synthetic profiles exercise selection without authorizing a real target.
+        arm, intel = ("linux", "arm64"), ("linux", "x86_64")
+        profiles = {arm: b"fixture==1\n", intel: b"fixture==2\n"}
+        locks = {k: (k[1] + ".lock", audit.sha(v)) for k, v in profiles.items()}
+        with (
+            tempfile.TemporaryDirectory() as work,
+            patch.object(audit, "CODE", Path(work)),
+            patch.dict(audit.host.RUNTIME_LOCKS, locks, clear=True),
+            patch.object(
+                audit.host,
+                "environment",
+                return_value=dict(os="linux", architecture="x86_64"),
+            ),
+            patch.object(audit.host, "yara_matches", return_value=True) as native,
+            patch.object(audit, "version", return_value="2") as version,
+        ):
+            (Path(work) / locks[arm][0]).write_bytes(profiles[arm])
+            path = Path(work) / locks[intel][0]
+            self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
+            for content in (profiles[arm], profiles[intel] + b" "):
+                path.write_bytes(content)
+                self.assertEqual(audit.dependency_status()["state"], "lock changed")
+            native.assert_not_called()
+            version.assert_not_called()
+            path.write_bytes(profiles[intel])
+            self.assertEqual(audit.dependency_status()["state"], "matched")
+            native.assert_called_once_with(intel)
+            version.return_value = "1"
+            self.assertEqual(audit.dependency_status()["mismatches"], ["fixture"])
+            version.return_value = "2"
+            native.return_value = False
+            result = audit.dependency_status()
+            self.assertEqual(result["state"], "drift")
+            self.assertEqual(result["yara_native"], "unverified")
 
     def test_yara_native_identity(self):
         from types import SimpleNamespace

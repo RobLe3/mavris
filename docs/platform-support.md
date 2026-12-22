@@ -11,7 +11,7 @@ second test matrix.
 | macOS arm64, 1.1 development | 27.2.1 and [27.3](#dev16-regression), CPython 3.12.8 and [Homebrew 3.12.16](#dev24-framework-python) | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
 | Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, source preview |
-| Linux x86-64 | Candidate wheels only | Unverified | NOT_TESTED |
+| Linux x86-64 | [Candidate wheel checks](#linux-x86-64-candidate-recheck) only | Unverified | NOT_TESTED |
 | Windows x86-64 and arm64 | No native result, no approved target locks | No qualified provider | NOT_TESTED; ARM64 conditional |
 
 Unknown platforms and architectures are UNSUPPORTED. Recognition does not
@@ -1358,3 +1358,36 @@ read or acted on it. For valid maps, MAVRIS now checks every reference,
 reports each kind of coverage gap once and gives one reproducible example
 of a tensor mismatch. A BLOCK takes precedence (exit 20) without erasing
 coverage gaps. See [regressions 180–182](../tests/test_audit.py).
+
+## Linux x86-64 candidate recheck
+
+22 December 2026 · dev40, d904a33 · review host macOS ARM64, CPython
+3.12.8, pip 24.3.1. **Not a native installation.** The offline
+[wheel selection rehearsal](#portable-wheel-layout-and-offline-selection)
+selected the expected 90 files for Linux x86-64: the current checkout
+wheel plus 89 dependencies. All 89 cached dependency digests matched
+the [lock](../requirements/cp312-linux-x86_64.lock), and their versions,
+filenames and tags matched the candidate inventory and target profile.
+65 files came from the shared cache and 24 from the x86-64 cache.
+
+All 162 native member digests matched the dev40 candidate inventory.
+160 were ELF files; two were static archives containing nine object
+files. The ELF headers identified little-endian 64-bit x86 objects.
+This checks architecture, not runtime linkage. In particular, the
+yara-python 4.5.4 wheel contains both of these files:
+
+| Candidate member | Bytes | SHA-256 |
+|---|---:|---|
+| yara.cpython-312-x86_64-linux-gnu.so | 2570385 | b2bd1fa69b19aea3d80dea6e235eb1a767a060d27f3007839096df74a0e73ee4 |
+| yara_python.libs/libcrypto-0ec7d250.so.1.1 | 3481265 | 9e60dabfe281b78e463d0f6a0811320a0f9dcc16db927567b9fc54fa14cd4c76 |
+
+The [native advisory review](licensing.md#openssl-advisory-comparison)
+still applies. Neither member is authorized for production by this check.
+Run the native lock rehearsal with `--native` on a non-root x86-64
+host, then verify the installed files and combined confinement before
+crediting any Full result.
+
+`python3.12 -IB tests/test_evidence.py -v` on the Mac: 33 passed, one
+Linux-only libseccomp test skipped. The new synthetic test distinguishes
+a missing x86-64 lock from a substituted ARM64 lock, modified bytes,
+version drift and a wrong native scanner. It does not enable the target.
