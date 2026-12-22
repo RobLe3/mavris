@@ -1646,6 +1646,38 @@ All 12 restricted calls returned a permission error without delivery.
 The controls test inheritance in separate processes, not whether pip
 or a scanner attempted a connection. C05 remains open.
 
+#### Live provisioning observation
+
+On the test Mac, querying the log after a known denial missed it.
+For live observation, run the same nonfatal test with a temporary
+per-stage sandbox message. This does not change installed code,
+sandbox permissions or system logging settings.
+
+    python3.12 -IB tests/mac_offline_controls.py --observe-provisioning "$ARCHIVE" "$SHA256"
+
+On 22 December 2026 the [offline Mac build](#apple-silicon-managed-installer)
+with SHA-256 `c1355e7a11faec378624400e9f1c076991146df635982bb27362b6cd985675af`
+ran on macOS 27.3 ARM64 with CPython 3.12.16. The installer audit hook
+checked the actual sandbox arguments, then added a random message to
+the existing network denial. The live log predicate selected only
+kernel records with this run's tag. No administrator access was used.
+
+| Tagged process trees | Observed network denials |
+|---|---|
+| Before and after controls | 12/12 outbound denials across IPv4/IPv6 TCP connect, UDP sendto and sendmsg |
+| venv including pip bootstrap | One local bind to port 0 |
+| pip install | One local bind to port 0 |
+| pip check | None observed |
+
+The binds are consistent with the [IPv6 checks](#mac-bootstrap-and-import-checks).
+A bind is not an outbound transfer. The control listeners also received
+all unrestricted test messages. The test rejects missing control events,
+unexpected bind patterns and any observed provisioning outbound denial.
+It cannot exclude dropped log events, and the absence of a pip check event
+is not a positive observation of that process. The setup parent, doctor
+processes and system services are outside the tagged profiles. C05 remains
+open. Do not use the historical crash test to fill those gaps.
+
 #### Historical strict test on a dedicated host
 
 The [provisioning test](../tests/mac_provision_tree.py) checks whether

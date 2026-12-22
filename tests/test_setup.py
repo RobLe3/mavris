@@ -54,6 +54,27 @@ class SetupTests(unittest.TestCase):
                     if case:
                         self.assertIn(b"AssertionError", result.stderr)
 
+    def test_mac_live_provisioning_controls(self):
+        from mac_offline_controls import check_events
+
+        outbound = "Sandbox: Python({}) deny(1) network-outbound remote:*:1234\nmarker"
+        bind = "Sandbox: Python(21) deny(1) network-bind local:*:0\nmarker"
+        before = [outbound.format(i) + "before" for i in range(1, 7)]
+        after = [outbound.format(i) + "after" for i in range(7, 13)]
+        events = before + [bind + "venv", bind + "install"] + after
+        check_events(events, "marker")
+        for changed in (
+            events[:-1],
+            [events[1]] + events[1:],
+            events[:6] + events[7:],
+            before + [outbound.format(22) + "venv"] + events[7:],
+            before + [bind.replace("*:0", "*:443") + "venv"] + events[7:],
+            events[:8] + [outbound.format(23) + "check"] + after,
+            events + ["unknown"],
+        ):
+            with self.assertRaises(AssertionError):
+                check_events(changed, "marker")
+
     def test_strict_provisioning_needs_explicit_consent(self):
         import io
         import mac_provision_tree as probe
