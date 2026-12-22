@@ -138,15 +138,78 @@ def notice_evidence(name, version, notices):
     )
 
 
+# Separate upstream notices shipped by MAVRIS, not dependency wheel members.
+SOURCE_NOTICES = {
+    "packageurl-python": (
+        "0.17.6",
+        "MIT",
+        "packageurl-python-MIT.txt",
+        "8e442c79545ac0c0a1a2cf0cf213312a45826acd6cdc6af223447dd5f708ee5d",
+        "package-url/packageurl-python/blob/04b755ccc388d6a53bb5277d1f95de4baa727deb/mit.LICENSE",
+        "MIT",
+        "the purl authors",
+        "Tagged project notice named in setup.cfg",
+    ),
+    "modelaudit-picklescan": (
+        "0.2.0",
+        "MIT",
+        "Promptfoo-MIT.txt",
+        "883be3f9d75f3b746d26eae419c112faf79cd17f7ca3bd5c446fd32939ee973c",
+        "promptfoo/modelaudit/blob/aaad67c694abd203dc678f7b84212634da48d345/LICENSE",
+        "MIT",
+        "Promptfoo, Inc.",
+        "Repository notice at companion tag; native dependencies unresolved",
+    ),
+    "yara-python": (
+        "4.5.4",
+        "Apache-2.0",
+        "YARA-COPYING.txt",
+        "efdabc1c1f655528b8c3a59b03668d446746d87273fab76f8af800b6e8891bd2",
+        "VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/COPYING",
+        "BSD-3-Clause",
+        "The YARA Authors",
+        "Engine source reference only; not binding terms or proof of linkage",
+    ),
+}
+
+
+def attach_source_notices(rows, app):
+    for name, pin in SOURCE_NOTICES.items():
+        version, declared, filename, checksum, ref, terms, author, scope = pin
+        package = rows.get(name)
+        path = "LICENSES/" + filename
+        require(
+            package
+            and package["version"] == version
+            and package["declared"] == declared,
+            "Repeat source notice review: " + name,
+        )
+        require(
+            app["notices"].get("mavris/" + path) == checksum
+            and not (ROOT / path).is_symlink()
+            and digest(ROOT / path) == checksum,
+            "Source notice absent or changed: " + name,
+        )
+        package["source_notice"] = dict(
+            path=path,
+            sha256=checksum,
+            source="https://github.com/" + ref,
+            terms=terms,
+            attribution=author,
+            scope=scope,
+            modification="unchanged",
+        )
+
+
 def notice_properties(row):
-    evidence = row.get("notice_evidence")
-    if not evidence:
-        return {}
-    return {
-        "mavris:notice:" + k: ", ".join(value) if isinstance(value, list) else value
-        for k, value in evidence.items()
-        if value is not None
-    }
+    props = {}
+    for key, prefix in (("notice_evidence", ""), ("source_notice", "external:")):
+        for field, value in (row.get(key) or {}).items():
+            if value is not None:
+                props["mavris:notice:" + prefix + field] = (
+                    ", ".join(value) if isinstance(value, list) else value
+                )
+    return props
 
 
 def declaration(meta):
@@ -369,7 +432,7 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
     if not declared:
         gaps.append("unresolved license expression")
     if not notices:
-        gaps.append("no notice file identified")
+        gaps.append("no notice file identified inside dependency wheel")
     if native:
         gaps.append("native linkage and embedded components unverified")
     return dict(
@@ -915,6 +978,7 @@ def generate(args, out):
             require(
                 not (set(rows) & (set(assets) | {"mavris"})), "Reserved release name"
             )
+            attach_source_notices(rows, app)
             check_closure(dict(rows, mavris=app, **assets), target, ("mavris",))
         if system in CANDIDATES:
             # Do not describe the application as installed on a candidate.

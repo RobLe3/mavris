@@ -491,6 +491,45 @@ class EvidenceTests(unittest.TestCase):
         )
         self.assertFalse(any(release.edges(rows, "darwin").values()))
 
+    def test_source_notices_are_not_wheel_declarations(self):
+        rows = {}
+        app = {"notices": {}}
+        for name, (
+            version,
+            declared,
+            filename,
+            checksum,
+            *_,
+        ) in release.SOURCE_NOTICES.items():
+            rows[name] = dict(version=version, declared=declared, notices={})
+            app["notices"]["mavris/LICENSES/" + filename] = checksum
+        release.attach_source_notices(rows, app)
+        self.assertEqual(rows["yara-python"]["declared"], "Apache-2.0")
+        self.assertEqual(rows["yara-python"]["source_notice"]["terms"], "BSD-3-Clause")
+        for name, package in rows.items():
+            self.assertEqual(package["notices"], {})
+            info = package["source_notice"]
+            self.assertEqual(
+                release.notice_properties(package)["mavris:notice:external:sha256"],
+                info["sha256"],
+            )
+            for field in ("version", "declared"):
+                with self.assertRaises(RuntimeError):
+                    release.attach_source_notices(
+                        {**rows, name: {**package, field: "unexpected"}}, app
+                    )
+            key = "mavris/" + info["path"]
+            for replacement in (None, "0" * 64):
+                notices = dict(app["notices"])
+                notices.pop(key)
+                if replacement:
+                    notices[key] = replacement
+                with self.assertRaises(RuntimeError):
+                    release.attach_source_notices(rows, {"notices": notices})
+        with patch.object(release, "digest", return_value="0" * 64):
+            with self.assertRaises(RuntimeError):
+                release.attach_source_notices(rows, app)
+
     def test_notice_review_is_scoped_and_digest_bound(self):
         for name, row in release.NOTICE_REVIEW.items():
             member = row["path"]

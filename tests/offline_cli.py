@@ -202,6 +202,26 @@ def exercise(archive, expected, root, removal):
             assert digest(base / "LICENSES" / (value + ".txt")) == value
     sbom = json.loads((base / "SBOM.cdx.json").read_bytes())
     assert sbom["bomFormat"] == "CycloneDX"
+    external = {
+        k: v["source_notice"] for k, v in inventory.items() if "source_notice" in v
+    }
+    assert set(external) == {
+        "packageurl-python",
+        "modelaudit-picklescan",
+        "yara-python",
+    }
+    for package, record in external.items():
+        path = Path(record["path"])
+        assert path.parent == Path("LICENSES") and path.suffix == ".txt"
+        assert digest(base / path) == record["sha256"]
+        assert inventory["mavris"]["notices"]["mavris/" + str(path)] == record["sha256"]
+        (component,) = (c for c in sbom["components"] if c["name"] == package)
+        prefix = "mavris:notice:external:"
+        assert {
+            item["name"][len(prefix) :]: item["value"]
+            for item in component["properties"]
+            if item["name"].startswith(prefix)
+        } == record
     assert len(inventory["yara-python"]["native_notices"]) == 1
     if sys.platform == "darwin":
         runtime = inventory["scipy"]["native_notices"]

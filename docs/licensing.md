@@ -855,3 +855,41 @@ On macOS ARM64 the new offline archive passed 216 checksum checks, all
 missing, altered and external wheels. Installation, both doctor calls, inert
 QUICK, inventory, full inspection, reuse and removal passed. This does not
 resolve independent observation of all network attempts during installation.
+
+### Dev17 separate source notices
+
+22 December 2026. Rechecked the [three source notices](../THIRD_PARTY_NOTICES.md#source-notice-provenance)
+against the immutable upstream revisions. All three downloads matched the
+tracked bytes. The release generator now requires the reviewed dependency
+version, declared license and exact notice hash in both the checkout and
+MAVRIS wheel. It maps each separate notice to its dependency as
+`source_notice` in inventory.json and `mavris:notice:external:*` in both
+CycloneDX serializations. Look for those properties separately from a
+wheel's own notice members and declared license.
+
+- packageurl-python 0.17.6 and modelaudit-picklescan 0.2.0 have no
+  standalone notice in their reviewed wheels. MAVRIS supplies their
+  respective project and repository notices, not evidence of terms for
+  every linked component.
+- YARA's engine source notice does not replace the declaration for the
+  yara-python 4.5.4 binding or identify the actual native build.
+
+All six profiles passed export validation. Each of the four runtime
+inventories includes all three mappings. Every wheel has at least one
+identified notice file or a separate source reference. This counts
+file evidence, not redistribution clearance. The source and wheel hashes
+remain unchanged. The new unsigned archives replace the earlier dev17
+archive hashes for private tests. The release suite passed 22/22 and the
+manifest verified 202/202 entries.
+
+    SHA256SUMS            9d1e1511e7564af2efae37491be7ffb283e4871a3c4b09c7f42d8384c452f1a8
+    macOS arm64 archive   c01e1e37092e2e3bde00da1387c9b79379df1aefe224446e657271776ccd2f45
+    Linux arm64 archive   7e575664bee2d51f60ac2b5cc3ba2606ca33993d60128091b19776e1c2819baa
+
+Both ARM64 rehearsals (macOS and a local Debian container) verified 216
+archive entries, 90 wheels, all three external notice mappings and 141
+installed notice files each. Native member checks passed for 159 Mac and
+160 Linux files. Both passed damaged input refusal, installation, doctor,
+inert QUICK, inventory, full, reuse and default removal. Linux observed
+the positive and denial controls and no covered egress during setup. This
+does not extend process-wide network observation to macOS.
