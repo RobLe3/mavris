@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="460" viewBox="0 0 1040 460" role="img" aria-labelledby="title description">
+  <title id="title">Same weights. Different instructions.</title>
+  <desc id="description">An inert example. The weight file matches in all three full scans. A changed template with a reference causes BLOCK. Without the reference, the same suspicious text causes REVIEW.</desc>
+  <rect width="1040" height="460" rx="24" fill="#071424"/>
+  <g font-family="Arial, Helvetica, sans-serif" fill="#f3f9ff">
+    <g font-size="21" fill="#62f4d0" font-weight="bold" letter-spacing="3">
+      <text x="40" y="46">MAVRIS</text>
+      <text x="1000" y="46" text-anchor="end">SYNTHETIC TEST</text>
+    </g>
+    <text x="40" y="104" font-size="42" font-weight="bold">Same weights. Different instructions.</text>
+    <g fill="#a5cbdf" font-size="23">
+      <text x="42" y="163">Full scan</text>
+      <text x="314" y="163">Weights</text>
+      <text x="531" y="163">Template</text>
+      <text x="827" y="163">Decision</text>
+    </g>
+    <g fill="#102c43">
+      <rect x="22" y="180" width="996" height="63" rx="12"/>
+      <rect x="22" y="251" width="996" height="63" rx="12"/>
+      <rect x="22" y="322" width="996" height="63" rx="12"/>
+    </g>
+    <g font-size="25">
+      <text x="42" y="220">Original</text>
+      <text x="42" y="291">After edit</text>
+      <text x="42" y="362">Same edit</text>
+      <g fill="#62f4d0">
+        <text x="314" y="220">Match</text>
+        <text x="314" y="291">Match</text>
+        <text x="314" y="362">Match</text>
+        <text x="531" y="220">Match</text>
+        <text x="827" y="220" font-weight="bold">PASS</text>
+      </g>
+      <g fill="#ff9a9f">
+        <text x="531" y="291">Mismatch</text>
+        <text x="827" y="291" font-weight="bold">BLOCK</text>
+      </g>
+      <g fill="#ffd385">
+        <text x="531" y="362">No reference</text>
+        <text x="827" y="362" font-weight="bold">REVIEW</text>
+      </g>
+    </g>
+    <text x="40" y="428" font-size="22" fill="#c6dce9">The text raised a concern. Only the reference established a mismatch.</text>
+  </g>
+</svg>
