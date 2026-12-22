@@ -1,5 +1,6 @@
 """Inert negative controls for setup pins, network choice and removal boundaries."""
 
+import os
 from pathlib import Path
 import sys
 import subprocess
@@ -429,6 +430,82 @@ with socket.socket() as sock:
             )
             self.assertEqual(dest.read_bytes(), b"inert")
 
+    def test_uninstall_validates_previous_release_before_removal(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            state = base / "state"
+            state.mkdir()
+            current = base / "current"
+            releases = [base / "release-active", base / "release-old"]
+            current.symlink_to(releases[0].name)
+            for release in releases:
+                release.mkdir(mode=0o700)
+                marker = release / ".mavris-state"
+                marker.write_text(str(state))
+                marker.chmod(0o600)
+                (release / "component").write_text("installed")
+                manifest = release / ".mavris-files.json"
+                manifest.write_text(json.dumps(setup.contents(release)))
+                manifest.chmod(0o600)
+
+            def refused():
+                with self.assertRaises((RuntimeError, ValueError)):
+                    setup.remove(base, current, {}, state)
+                self.assertTrue(current.is_symlink())
+                for folder in releases:
+                    self.assertEqual((folder / "component").read_text(), "installed")
+
+            for record in (marker, manifest):
+                alias = base / "alias"
+                record.rename(alias)
+                record.symlink_to(alias)
+                refused()
+                record.unlink()
+                os.link(alias, record)
+                refused()
+                alias.unlink()
+                record.chmod(0o644)
+                refused()
+                record.chmod(0o600)
+            original = manifest.read_bytes()
+            manifest.write_bytes(b'{"other":[],"other":[],' + original[1:])
+            refused()
+            manifest.write_text("{}")
+            refused()
+            manifest.write_bytes(original)
+            with patch.object(setup, "MANIFEST_LIMIT", len(original) - 1):
+                refused()
+            setup.remove(base, current, {}, state)
+            self.assertFalse(os.path.lexists(current))
+            self.assertTrue(all(not path.exists() for path in releases))
+
+    def test_uninstall_rechecks_manifest_after_confirmation(self):
+        with tempfile.TemporaryDirectory() as d:
+            base = Path(d).resolve()
+            state = base / "state"
+            state.mkdir()
+            (state / "audit.lock").touch(mode=0o600)
+            release = base / "release-active"
+            release.mkdir(mode=0o700)
+            current = base / "current"
+            current.symlink_to(release.name)
+            marker = release / ".mavris-state"
+            marker.write_text(str(state))
+            marker.chmod(0o600)
+            manifest = release / ".mavris-files.json"
+            manifest.write_text(json.dumps(setup.contents(release)))
+            manifest.chmod(0o600)
+
+            def change(*args):
+                manifest.write_text("{}")
+                return {}, None
+
+            with patch.object(setup, "confirm_removal", side_effect=change):
+                with self.assertRaisesRegex(RuntimeError, "changed"):
+                    setup.remove(base, current, {}, state, "reset")
+            self.assertTrue(current.is_symlink())
+            self.assertTrue(marker.exists())
+
     def test_remove_owned_only(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d).resolve()
@@ -442,6 +519,7 @@ with socket.socket() as sock:
                 release.mkdir(mode=0o700)
                 current.symlink_to(release.name)
                 (release / ".mavris-state").write_text(str(state))
+                (release / ".mavris-state").chmod(0o600)
                 owned = release / "bin"
                 owned.mkdir()
                 (owned / "tool").write_text("installed")
@@ -451,6 +529,7 @@ with socket.socket() as sock:
                 entries = setup.contents(release)
                 entries["../example.gguf"] = ["file", setup.digest(user_file)]
                 (release / ".mavris-files.json").write_text(json.dumps(entries))
+                (release / ".mavris-files.json").chmod(0o600)
                 modified.write_text("keep")
                 (release / "extra").mkdir()
                 setup.remove(base, current, {}, state)

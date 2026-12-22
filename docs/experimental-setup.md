@@ -204,6 +204,16 @@ interruption or I/O failure once removal starts can leave a partial
 installation or partially removed history. There is no automatic backup
 or undo. Preserve any records you still need before proceeding.
 
+Before deleting anything, the revised dev18 installer checks the active
+release and older releases that still have a file manifest. Each state
+marker and manifest must be a private, single-link regular file owned by
+the installing user. The manifest must record the marker's digest. Setup
+checks for changes again after any confirmation prompt. If an old record
+fails these checks, stop and inspect the installation rather than editing
+the manifest to force removal. A dry run alone does not check every record.
+These local records are not signed and cannot protect against someone
+who controls the same account.
+
 Reset and purge require a matching managed registry identity recorded
 by the new installer. Old unbound releases, replaced registries, state
 outside HOME and nonprivate files are not eligible. Purge additionally
@@ -743,3 +753,9 @@ A local GitHub-flavored Markdown rendering in Chrome loaded the SVG,
 resolved internal anchors and opened and closed all eleven disclosure
 sections at 375 and 920 CSS pixels without overflowing the page. This was
 a local rendering check, not a test of GitHub's image proxy or mobile app.
+
+The revised dev18 uninstaller passed a staged dev17 upgrade, interrupted
+upgrade recovery, repair and removal with history retained. Both rebuilt
+archives passed the checks above in disposable environments. The Apple
+Silicon run also tested settings reset, reinstall with history retained,
+refusal of unsafe deletion and confirmed removal of synthetic state.

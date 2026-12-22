@@ -938,6 +938,23 @@ The sdist and offline installers include the workflow diagram. The wheel
 is for command-line use; viewing the diagram needs the archive or repository.
 Earlier dev17 archives have different contents, not interchangeable hashes.
 
+**Current private test build.** Use these SHA-256 values for the revised
+uninstaller. The source distribution and application wheel are unchanged.
+
+    source                e9d4133f9383f7ec5f4ea6448fc06f8c2e94ce76a176d8024d752e8bedd0248f
+    wheel                 541f36cc9fec81f066e0fcb5a51d49fdd0ff7f3fbe3373ea48375f54c3f76e50
+    setup.py              5c305e8602c69d469b0c08719569ecc897c607ed5c5f04317137f6837a9f83b7
+    SHA256SUMS            a2d90a074284d24409a911f70ded3a30a2276b11113858dde4828205f383dc18
+    macOS arm64 archive   867efdb327fe39431a3c98241b056d7f2005dd22d946a092340f98bc0999b245
+    Linux arm64 archive   f444f89fdf64c266e00ac8737d86cb3d498bf189fe7d5ffe00ce28e54b25604c
+
+All 203 manifest entries verified. Setup passed 18/18 controls and
+release tooling passed 22/22. Rechecking the six inventories against
+the same December snapshot reproduced the results for all 97 pins.
+
+**Superseded dev18 build.** Retained for earlier test evidence only.
+The archive names did not change. Do not use these digests for installation.
+
     source                e9d4133f9383f7ec5f4ea6448fc06f8c2e94ce76a176d8024d752e8bedd0248f
     wheel                 541f36cc9fec81f066e0fcb5a51d49fdd0ff7f3fbe3373ea48375f54c3f76e50
     setup.py              10fc58db9f3ec29e06b3271ae23e06c2631d6de24b9ec1d49b7d1f02c31355b5

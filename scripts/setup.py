@@ -739,11 +739,56 @@ def clear_state(state, files, defaults):
     print("Managed configuration, registry, reports and active rules removed.")
 
 
+MANIFEST_LIMIT = 16 << 20
+
+
+def release_records(release, state, identities):
+    """Read only bounded, private enrollment records, including older releases."""
+
+    def read(name, limit):
+        path = release / name
+        before = private_file(path)
+        require(before[2] <= limit, "Oversized release record")
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW)
+        with os.fdopen(fd, "rb") as stream:
+            info = os.fstat(fd)
+            require((info.st_dev, info.st_ino) == before[:2], "Release record replaced")
+            data = stream.read(limit + 1)
+        require(
+            len(data) == before[2] and before == private_file(path),
+            "Release record changed",
+        )
+        identities[path] = before
+        return data
+
+    def unique(pairs):
+        values = dict(pairs)
+        require(len(values) == len(pairs), "Duplicate release manifest key")
+        return values
+
+    marker = read(".mavris-state", 16384)
+    require(
+        marker == str(state).encode(), "Unknown release directory; refusing removal"
+    )
+    entries = json.loads(
+        read(".mavris-files.json", MANIFEST_LIMIT), object_pairs_hook=unique
+    )
+    require(
+        isinstance(entries, dict)
+        and ".mavris-files.json" not in entries
+        and entries.get(".mavris-state")
+        == ["file", hashlib.sha256(marker).hexdigest()],
+        "Invalid release manifest",
+    )
+    return entries
+
+
 def remove(lib, current, commands, state, mode="keep"):
     if mode != "keep":
         private_file(state / "audit.lock")
     with lock(state / "audit.lock"):
         owned = []
+        identities = {}
         directories = []
         for release in lib.glob("release-*"):
             safe_dir(release)
@@ -751,14 +796,7 @@ def remove(lib, current, commands, state, mode="keep"):
             if not os.path.lexists(manifest) and release != current.resolve():
                 continue  # Unmanaged leftovers or an interrupted staging directory
             directories.append(release)
-            require(
-                manifest.is_file()
-                and not manifest.is_symlink()
-                and (release / ".mavris-state").read_text() == str(state),
-                "Unknown release directory; refusing removal",
-            )
-            entries = json.loads(manifest.read_text())
-            require(isinstance(entries, dict), "Invalid release manifest")
+            entries = release_records(release, state, identities)
             # Verify paths by walking the actual tree rather than accepting
             # arbitrary filesystem paths from a manifest.
             for path in release.rglob("*"):
@@ -779,6 +817,10 @@ def remove(lib, current, commands, state, mode="keep"):
             owned.append(manifest)
         if mode != "keep":
             removal = confirm_removal(state, current.resolve(strict=True), mode)
+        for record, identity in identities.items():
+            require(
+                private_file(record) == identity, "Release record changed; cancelled"
+            )
         for path, dest in commands.items():
             if path.is_symlink() and path.readlink() == dest:
                 path.unlink()
@@ -887,9 +929,9 @@ def install(args):
             if expected == "initialize":
                 expected = registry_binding(state)
                 binding.write_text(expected)
-            (release / ".mavris-files.json").write_text(
-                json.dumps(contents(release), sort_keys=True)
-            )
+            manifest = json.dumps(contents(release), sort_keys=True).encode()
+            require(len(manifest) <= MANIFEST_LIMIT, "Oversized release record")
+            (release / ".mavris-files.json").write_bytes(manifest)
             with lock(state / "audit.lock"):
                 require(
                     expected == registry_binding(state),
@@ -1078,6 +1120,7 @@ if __name__ == "__main__":
         subprocess.SubprocessError,
         EOFError,
         http.client.HTTPException,
+        RecursionError,
         KeyboardInterrupt,
     ) as exc:
         print(
