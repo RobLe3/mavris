@@ -402,6 +402,7 @@ Never use setup to change a model or bypass an isolation failure.
 | Unsupported interpreter, architecture or native prerequisite | Run `./install.sh --dry-run` and follow [prerequisite diagnostics](#source-checkout). A supported host must pass preflight before installation. Windows and Intel are not tested targets. |
 | Unsafe directory permissions or owner | Stop. Setup refuses linked, shared-writable or differently owned installation directories. If you have the original Mac installation, leave its commands and registry alone. For a first preview use a clean non-administrator account, then retry `./install.sh --dry-run`. Do not change permissions recursively. |
 | Missing wheel or digest mismatch | Stop. Reacquire the approved set through a trusted channel. Check the [release record](licensing.md#dev35-packaging). Retry only with a verified set. Do not edit pins. |
+| Doctor reports `yara-python native files` | A scanner file is missing or differs from the reviewed build. This is an installation problem, not a finding about the model. [Check and recover the installation](#recover-a-damaged-scanner) before relying on a previous PASS. |
 | Command conflict or missing command | Check `command -v mavris` and `command -v model-audit`. Do not overwrite another program. Use the absolute managed path printed by setup. For a missing managed launcher run `./install.sh --repair` then `mavris --doctor`. |
 | Active audit or failed upgrade | Let the audit finish. Never remove the lock. After a rejected activation verify the previous command and history. For invalid TOML restore your own last known valid configuration, check `mavris --history`, then retry `./install.sh --upgrade`. Verify doctor and compare prior reports. |
 | Homebrew Python and “Scanner controls control failed” on older Mac previews | Use dev24 or later from a reviewed checkout. A failed fresh install needs a fresh install retry, not an upgrade. If the error persists, stop. Do not remove the sandbox. See [framework Python](platform-support.md#dev24-framework-python). |
@@ -410,6 +411,36 @@ Never use setup to change a model or bypass an isolation failure.
 | Unreadable model, unsupported mount or missing shards | Check the selected local root and package manifest. Use an authorized complete local package, not a redirected network root. Retry `mavris --full --model "/path/to/package"` only on the affected package. |
 | Unexpected memory use, timeout or interruption | Stop competing work and inspect recorded limits. Retry an interrupted run with `mavris --new` and the same scope. Completed eligible groups may be reused; unfinished groups need fresh work. A repeated timeout remains incomplete. |
 | Missing trusted digest | Obtain an independent, revision-specific reference. Do not paste the locally calculated digest into the trust list to clear the finding. |
+
+### Recover a damaged scanner
+
+If a change is unexplained, stop using the installation. Preserve the
+reports and installation for investigation before making changes.
+Repair is for known damage, not for establishing that the host is clean.
+
+For a **managed preview** with a known missing library, use a separately
+verified copy of the same offline test archive. Extract it into a fresh
+directory, then run these commands from that directory. Use the same
+account and prefix as before. Do not apply this procedure to the legacy
+Mac installation.
+
+    ./install.sh --repair
+    mavris --doctor
+    mavris --history
+    mavris --new --model "/path/to/affected/package"
+
+Stop if doctor fails or the expected history is missing. To require a
+fresh assessment regardless of earlier results, use `--full` instead of
+`--new` on that package. No workstation-wide rescan is necessary.
+
+In the [dev35 offline test](../tests/offline_cli.py), a trusted GGUF
+fixture had a cached PASS. Removing YARA's bundled libcrypto in the
+disposable installation made `--new` return INCOMPLETE (30) with zero
+reused assessments. Repair restored both pinned native files in a new
+installation directory. Doctor passed and the next `--new` hashed all
+68 bytes of the fixture. The input, prior PASS report and INCOMPLETE
+report stayed byte-identical. This passed on Apple Silicon and in the
+Debian 13 ARM64 container with the [dev35 builds](licensing.md#dev35-packaging).
 
 ### Recovery controls
 
@@ -1247,10 +1278,30 @@ The new check reads 5,349,216 bytes from two installed Mac libraries,
 separate from the input. Total process I/O and peak memory were not
 measured. No model collection or prior registry was involved.
 
-The separate [upgrade exercise](../tests/setup_cli.py) used a temporary
-Mac home, dev34 from 0e344c0 and [dev35](licensing.md#dev35-packaging).
+### Dev35 installation and recovery
+
+The [upgrade exercise](../tests/setup_cli.py) used temporary homes on
+macOS 27.3 (CPython 3.12.16) and Debian 13 (CPython 3.12.13, network
+disabled container), both ARM64. Each upgraded dev34 from 0e344c0 to
+[dev35](licensing.md#dev35-packaging).
 An active lock prevented replacement. Failed activation and interrupted
 staging preserved the previous release. The successful upgrade, repair
 of a missing launcher and default uninstall preserved recorded history,
 configuration, reports and the synthetic input. No existing deployment
 was changed.
+
+The [scanner repair exercise](#recover-a-damaged-scanner) separately
+tested loss of a required library after installation. On Linux the
+network observer detected its grandchild controls before and after the
+exercise, with no covered notifications during the run. The Mac test
+did not observe the whole process tree. Setup case 19 remains open.
+
+Both dev35 archives passed the separate `--test-removal` run. Reset and
+reinstall kept the synthetic history and pinned test key. The installer
+refused unconfirmed deletion, an active lock, an unknown database view,
+a substituted registry and unexpected files or links. Confirmed purge
+removed only the managed test state and commands; the model fixture
+remained. This exercised 235 archive checksums on Mac and 232 on Linux,
+including 90 wheels each. Installed bytes matched 141 notices on each
+and 159 Mac or 160 Linux native members. Matching the inventory does
+not settle whether all required notices are present (setup case 20).

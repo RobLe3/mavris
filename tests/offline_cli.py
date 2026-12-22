@@ -540,6 +540,46 @@ def exercise(archive, expected, root, removal, *, observe=None):
         assert model.read_bytes() == raw
         if current_ui:
             template_demo(run, home, state, config, defaults)
+            if not dev or int(dev[1]) >= 35:
+                # The GGUF package above has a reusable PASS. Exercise the
+                # installed scanner gate and real repair, not just doctor.
+                new = ["mavris", "--new", "--model", store]
+                run(new)
+                previous = state / "reports/9.json"
+                assert json.loads(previous.read_bytes())["summary"]["unchanged"] == 1
+                saved = digest(previous)
+                members = inventory["yara-python"]["native"]
+                (library,) = (key for key in members if "libcrypto" in key)
+                missing = site / library
+                assert missing.resolve(strict=True) == missing
+                assert missing.is_relative_to(home) and digest(missing) == members[library]
+                missing.unlink()
+                run(new, 30)
+                failed = state / "reports/10.json"
+                result = json.loads(failed.read_bytes())
+                (affected,) = result["models"]
+                assert affected["decision"] == "INCOMPLETE"
+                assert result["summary"]["unchanged"] == result["summary"]["PASS"] == 0
+                assert any(
+                    "YARA native" in f["explanation"] for f in affected["findings"]
+                )
+                failure_hash = digest(failed)
+                before = run(["mavris", "--history"])
+                run([script, "--yes", "--repair"])
+                assert run(["mavris", "--history"]) == before
+                restored = (home / ".local/lib/mavris-wheels/current").resolve(strict=True)
+                assert restored.parent == release.parent and restored != release
+                for member, expected in members.items():
+                    assert digest(restored / site.relative_to(release) / member) == expected
+                run(["mavris", "--doctor"])
+                run(new)
+                result = json.loads((state / "reports/11.json").read_bytes())
+                assert result["summary"]["PASS"] == 1
+                assert result["summary"]["unchanged"] == 0
+                assert result["summary"]["hashed_bytes"] == len(raw)
+                assert digest(previous) == saved and digest(failed) == failure_hash
+                assert model.read_bytes() == raw
+                print("Missing native library stopped reuse; offline repair and fresh verification passed")
         print(len(actual), "options, defaults, scope, inventory, full and reuse passed")
     if removal:
         import fcntl
