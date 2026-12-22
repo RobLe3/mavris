@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#dev16-managed-installations)
+The two [reviewed ARM64 archives](licensing.md#dev17-separate-source-notices)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev16-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev16-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev17-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev17-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -86,8 +86,10 @@ These unsigned test artifacts are not cleared for distribution.
 
 From the reviewed checkout, pass the archive and the separately trusted
 hex digest to `python3.12 -IB tests/offline_cli.py ARCHIVE SHA256`.
-On macOS 27.2.1 ARM64 and Debian 13 ARM64 in a network-disabled container,
-both archives passed 212/212 internal hash checks each. Missing, changed
+For dev17 the [current archive checks](licensing.md#dev17-separate-source-notices)
+cover 216 manifest entries each on macOS and a local Debian ARM64 container.
+In the earlier macOS 27.2.1 ARM64 and Debian 13 ARM64 rehearsals, the
+then-current archives passed 212/212 internal hash checks each. Missing, changed
 and external wheels were refused before installation. Both fresh installs
 worked from outside the checkout, passed doctor via both commands and
 had empty history before an explicitly requested synthetic QUICK scan.
@@ -108,7 +110,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev16-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev17-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -215,11 +217,23 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev16-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev17-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
 and temporary staging. Use only a reviewed candidate and approved wheel set.
+
+To test a **live download** from the pinned wheel URLs, explicitly pass
+`--download-source` instead of `--previous`:
+
+    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev17-py3-none-any.whl /path/to/wheels
+
+Only the initial interactive install uses the network. The test answers
+the confirmation prompt and supplies no wheel, wheelhouse or offline flag
+for that step. It verifies the source build against the application pin
+and checks that audit history is empty. The local wheel and dependencies
+are still required for the subsequent offline maintenance tests. Without
+this option, the lifecycle test uses only local wheels.
 
 ## Test record · 992449b
 
@@ -694,3 +708,23 @@ Evidence against the existing [setup scenarios](qualification-plan.md#setup-regr
   control rejected missing, changed and symlinked files in both categories.
   This verifies delivery of inventoried bytes, not whether all required
   notices were present in the input wheels. See C13 and C14.
+
+### Live source installation on Apple Silicon
+
+22 December 2026 · bfb5da2 · 1.1.0.dev17 · macOS 27.3 arm64 ·
+CPython 3.12.8. The opt-in lifecycle test ran from an exported source
+tree with a temporary non-root home, an explicit prefix containing a
+space, and a Unicode home path. No dependency directory or application
+wheel was passed to the initial install. After confirmation, setup
+retrieved and verified the locked inputs (8 build pins and 89 runtime
+pins, 96 distinct pins across both lists). The build matched the approved
+application wheel digest. Doctor passed and history was empty before
+the harness requested a synthetic QUICK check.
+
+Subsequent steps used local wheels. Recovery after failed activation and
+interrupted staging, same-version replacement, repair, refusal of state
+drift and default uninstall all passed. The previous-version upgrade is a
+[separate rehearsal](#dev17-rehearsal). The setup unit suite passed
+16/16. The harness rejected abbreviated download consent and the conflicting
+previous-version option before setup. This result is for one live Mac
+installation, not independent network tracing or a claim about other hosts.

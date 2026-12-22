@@ -11,8 +11,14 @@ import tempfile
 import time
 
 repo = Path(__file__).resolve().parents[1]
-parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument(
+parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+initial_mode = parser.add_mutually_exclusive_group()
+initial_mode.add_argument(
+    "--download-source",
+    action="store_true",
+    help="Opt in to pinned HTTPS dependency downloads for the initial source install only",
+)
+initial_mode.add_argument(
     "--previous", nargs=2, type=Path, metavar=("REVIEWED_CHECKOUT", "PREVIOUS_WHEEL")
 )
 parser.add_argument("wheel", type=Path)
@@ -53,14 +59,14 @@ with tempfile.TemporaryDirectory() as tmp:
         *sources,
     ]
 
-    def run(cmd, code=0):
+    def run(cmd, code=0, *, answer=b""):
         proc = subprocess.run(
             cmd,
             cwd=home,
             env=env,
             timeout=420,
             capture_output=True,
-            stdin=subprocess.DEVNULL,
+            input=answer,
         )
         assert proc.returncode == code, (
             proc.returncode,
@@ -86,7 +92,23 @@ with tempfile.TemporaryDirectory() as tmp:
         previous, old_wheel = args.previous
         initial[0] = (previous / "install.sh").resolve(strict=True)
         initial[initial.index(wheel)] = old_wheel.resolve(strict=True)
-    run(initial)
+    if args.download_source:
+        # No --wheel, --wheelhouse or --offline: use the real source path.
+        # All subsequent upgrade and repair checks still use local wheels.
+        result = run([repo / "install.sh", "--prefix", prefix], answer=b"y\n")
+        for message in (
+            b"pinned PyPI wheels",
+            b"source",
+            b"Application wheel verified",
+            b"Runtime wheels verified",
+            b"Isolated doctor passed",
+            b"MAVRIS installed. No models scanned.",
+        ):
+            assert message in result, message
+        assert not run(["mavris", "--history"]).strip()
+        print("Interactive pinned source install passed; empty history", flush=True)
+    else:
+        run(initial)
     assert current.is_symlink()
     original = current.readlink()
     startup = run(["mavris", "--doctor"])

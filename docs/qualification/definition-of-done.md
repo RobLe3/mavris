@@ -70,7 +70,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B13 | Verify TARGETED freshness and stale/unverified property labels | 7b72793 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at a8505c1; repeat on other targets |
 | B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
 | C01 | Validate prerequisites and diagnose failures without escalation | 7c33717 [prerequisite controls](../experimental-setup.md#prerequisite-verification--7c33717) | SATISFIED | Current ARM64 installer targets only; wider qualification under C11 |
-| C02 | Install per-user from pinned artifacts automatically | 992449b [setup_cli.py](../experimental-setup.md#test-record--992449b) | SATISFIED | Offline private installs on both arm64 test targets; online path unqualified |
+| C02 | Install per-user from pinned artifacts automatically | 992449b [setup_cli.py](../experimental-setup.md#test-record--992449b) | SATISFIED | Offline private installs on both arm64 test targets; [live Mac source install](../experimental-setup.md#live-source-installation-on-apple-silicon) passed, Linux live path untested |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
 | C05 | Install complete verified bundle without network attempts | 1389c06 [provisioning controls](../experimental-setup.md#mac-build-step-network-restriction) | IN_PROGRESS | No covered Linux attempts observed; Mac build steps restricted, not all attempts traced; additional targets untested |
