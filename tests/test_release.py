@@ -51,6 +51,34 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "Unreachable"):
             release.check_closure(rows, "linux-x86_64", ("mavris",))
 
+    def test_scipy_mac_runtime_notice_scope(self):
+        libs = release.SCIPY_MAC_LIBS
+        wheel = release.SCIPY_MAC_WHEEL
+        notices = {release.SCIPY_MAC_LICENSE: release.SCIPY_MAC_NOTICE}
+        records = release.scipy_mac_evidence(wheel, libs, notices)
+        self.assertEqual(set(records), set(libs))
+        for name, row in records.items():
+            applies = Path(name).match(row["notice_pattern"])
+            self.assertEqual(applies, "terms" in row)
+            self.assertEqual(applies, "libquadmath" not in name)
+            if not applies:
+                self.assertIn("UNRESOLVED", row["scope"])
+
+    def test_scipy_mac_rejects_substitutions(self):
+        libs = release.SCIPY_MAC_LIBS
+        wheel = release.SCIPY_MAC_WHEEL
+        notices = {release.SCIPY_MAC_LICENSE: release.SCIPY_MAC_NOTICE}
+        for args in (
+            ("0" * 64, libs, notices),
+            (wheel, libs, {}),
+            (wheel, libs, {release.SCIPY_MAC_LICENSE: "0" * 64}),
+            (wheel, {}, notices),
+            (wheel, {**libs, next(iter(libs)): "0" * 64}, notices),
+            (wheel, {**libs, "extra.dylib": "0" * 64}, notices),
+        ):
+            with self.assertRaises(RuntimeError):
+                release.scipy_mac_evidence(*args)
+
     def test_native_notices_require_exact_wheel_member_and_marker(self):
         with tempfile.TemporaryDirectory() as work:
             out = Path(work)

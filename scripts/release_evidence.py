@@ -357,8 +357,15 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
                 # No archive-controlled output paths, and no rewritten attribution.
                 (out / "LICENSES" / (checksum + ".txt")).write_bytes(data)
                 notices[member] = checksum
+    native_notices = {}
+    if name == "yara-python":
+        native_notices = crypto_evidence(expected, crypto, out)
+    elif name == "scipy" and target == "darwin":
+        native_notices = scipy_mac_evidence(expected, native, notices)
     declared = declaration(meta)
     gaps = ["redistribution review pending"]
+    if name == "scipy" and native_notices:
+        gaps.append("libquadmath notice names .so, not the bundled .dylib; scope unresolved")
     if not declared:
         gaps.append("unresolved license expression")
     if not notices:
@@ -378,9 +385,7 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
         notices=notices,
         notice_evidence=notice_evidence(name, str(v), notices),
         native=native,
-        native_notices=crypto_evidence(expected, crypto, out)
-        if name == "yara-python"
-        else {},
+        native_notices=native_notices,
         modified=False,
         review=gaps,
         requires=meta.get_all("Requires-Dist", []),
@@ -421,6 +426,45 @@ CRYPTO_NOTICES = {
         "Apache-2.0",
     ),
 }
+
+
+# File patterns in the pinned macOS wheel notice, not inferred library licenses.
+SCIPY_MAC_WHEEL = "7bbf207c4453ce1ad2e00b17313852b33310b83090c2311bdaf97f93c0380d12"
+SCIPY_MAC_LICENSE = "scipy-1.18.1.dist-info/LICENSE.txt"
+SCIPY_MAC_NOTICE = "09a1b9e19573045b0784a181cc4bef677039d4f2111631c747bf72b7f19017d4"
+SCIPY_MAC_LIBS = {
+    "scipy/.dylibs/libgcc_s.1.1.dylib": "76ef5f8847dbf656bc2b2cb91f8a08f47589259151e809b11fb30334485503a9",
+    "scipy/.dylibs/libgfortran.5.dylib": "309aa581ea231790ecd99932f5be4b77e99e3fb820d2b127ab8ec3993160095f",
+    "scipy/.dylibs/libquadmath.0.dylib": "240cd8c9bc65a7f61f8f0c69db2699eb1fdb7f5dc226ebfce01559f9a33ade6d",
+}
+
+
+def scipy_mac_evidence(wheel_digest, native, notices):
+    require(wheel_digest == SCIPY_MAC_WHEEL, "Unreviewed macOS SciPy wheel")
+    require(notices.get(SCIPY_MAC_LICENSE) == SCIPY_MAC_NOTICE, "SciPy notice changed")
+    libs = {k: v for k, v in native.items() if k.endswith(".dylib")}
+    require(libs == SCIPY_MAC_LIBS, "SciPy runtime library set changed")
+    evidence = {}
+    for member in libs:
+        quad = member.endswith("/libquadmath.0.dylib")
+        evidence[member] = dict(
+            source=SCIPY_MAC_LICENSE + (":917-921" if quad else ":132-136"),
+            notice_sha256=SCIPY_MAC_NOTICE,
+            scope="UNRESOLVED: notice glob libquadmath*.so does not cover .dylib"
+            if quad
+            else "Notice glob matches; build provenance and redistribution unresolved",
+            notice_pattern="scipy/.dylibs/"
+            + (
+                "libquadmath*.so"
+                if quad
+                else "libgcc*"
+                if "/libgcc" in member
+                else "libgfortran*"
+            ),
+        )
+        if not quad:
+            evidence[member]["terms"] = "GPL-3.0-or-later WITH GCC-exception-3.1"
+    return evidence
 
 
 def crypto_evidence(wheel_digest, observed, out):

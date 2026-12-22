@@ -816,3 +816,42 @@ On macOS arm64, tests/offline_cli.py verified the archive digest, license,
 were rejected. Disposable installation, both doctor checks, no automatic
 audit, inert QUICK, CLI checks and removal passed. This does not independently
 trace all network attempts. No Linux dev17 installer test is claimed.
+
+### SciPy runtime notices on Apple Silicon
+
+22 December 2026 · SciPy 1.18.1, CPython 3.12 macOS arm64 wheel pinned
+in [requirements.lock](../requirements.lock). The release generator checks
+the wheel digest, exact three dylib names and digests, and the digest of
+`scipy-1.18.1.dist-info/LICENSE.txt`. A changed input stops generation.
+The inventory and CycloneDX component properties distinguish a matching
+file pattern from evidence about a similarly named library.
+
+| Bundled file under scipy/.dylibs | Wheel notice | What that establishes |
+|---|---|---|
+| libgfortran.5.dylib | lines 132–136 | Matches libgfortran*; declared GPL-3.0-or-later WITH GCC-exception-3.1 |
+| libgcc_s.1.1.dylib | lines 132–136 | Matches libgcc*; same declaration |
+| libquadmath.0.dylib | lines 917–921 | Pattern ends in .so. No matching declaration assigned to the dylib. |
+
+All 109 native member hashes matched the previous LLVM import inventory.
+The ODR extension imports libgfortran, which imports both other libraries.
+This is direct Mach-O import evidence, not proof of execution or build
+provenance. Nor does an OpenBLAS entry in the text establish that the wheel
+ships the named shared object. Keep binary redistribution open pending
+corresponding source, build and notice review, particularly for libquadmath.
+
+The unsigned dev17 evidence rebuild below supersedes the earlier archive
+hashes, not the application wheel, sdist or installer. All 202 manifest
+entries verified. The three XML component hashes and notice properties
+matched inventory. The release suite passed 21/21, including changed
+wheel, library, notice and file set controls. Linux packaging was regenerated,
+not requalified.
+
+    SHA256SUMS            329ca22f911e7941043caa85b5a769ba75f86ff57199be7b4300e8ca294dfa1e
+    macOS arm64 archive   81375281939c94829ec58de333e24f1dd476907e9cd26cfe9891dc061cb666f5
+    Linux arm64 archive   b5c5145f825cdb06faa2d24ac65478ad0e01f24b5093684420e597b9f5910eaa
+
+On macOS ARM64 the new offline archive passed 216 checksum checks, all
+90 wheel checks and nested JSON notice comparisons. The rehearsal rejected
+missing, altered and external wheels. Installation, both doctor calls, inert
+QUICK, inventory, full inspection, reuse and removal passed. This does not
+resolve independent observation of all network attempts during installation.

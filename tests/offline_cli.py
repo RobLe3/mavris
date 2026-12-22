@@ -176,22 +176,27 @@ def exercise(archive, expected, root, removal):
             assert digest(base / "LICENSES" / (value + ".txt")) == value
     sbom = json.loads((base / "SBOM.cdx.json").read_bytes())
     assert sbom["bomFormat"] == "CycloneDX"
-    yara = inventory["yara-python"]
-    (member,) = yara["native_notices"]
-    notice = yara["native_notices"][member]
-    checksum = notice["notice_sha256"]
-    assert digest(base / "LICENSES" / (checksum + ".txt")) == checksum
-    (lib,) = (
-        child
-        for component in sbom["components"]
-        if component["name"] == "yara-python"
-        for child in component["components"]
-        if child["name"] == member
-    )
-    assert lib["hashes"][0]["content"] == yara["native"][member]
-    assert {p["name"]: p["value"] for p in lib["properties"]} == {
-        "mavris:native:" + key: value for key, value in notice.items()
-    }
+    assert len(inventory["yara-python"]["native_notices"]) == 1
+    if sys.platform == "darwin":
+        runtime = inventory["scipy"]["native_notices"]
+        assert len(runtime) == 3
+        assert sum("terms" in record for record in runtime.values()) == 2
+        assert "terms" not in runtime["scipy/.dylibs/libquadmath.0.dylib"]
+    for package, row in inventory.items():
+        for member, notice in row.get("native_notices", {}).items():
+            checksum = notice["notice_sha256"]
+            assert digest(base / "LICENSES" / (checksum + ".txt")) == checksum
+            (lib,) = (
+                child
+                for component in sbom["components"]
+                if component["name"] == package
+                for child in component["components"]
+                if child["name"] == member
+            )
+            assert lib["hashes"][0]["content"] == row["native"][member]
+            assert {p["name"]: p["value"] for p in lib["properties"]} == {
+                "mavris:native:" + key: value for key, value in notice.items()
+            }
     print(
         len(manifest),
         "checksums;",
