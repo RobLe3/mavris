@@ -2985,7 +2985,7 @@ Linux dev35 records.
 
 ### Reproducing the dev39 comparison wheels
 
-The [offline reproduction test](../tests/mac_yara_build.py) can now
+At checkout `4f28a85` the [offline reproduction test](../tests/mac_yara_build.py) can
 rebuild the standard and [private trial](#dev39-mac-yara-replacement-trial)
 application wheels from the same dev39 source distribution. Supply the
 two YARA build inputs described above, the original dev39 source archive
@@ -3112,3 +3112,49 @@ In the local Debian container the network observer saw no covered
 attempt during installation. It caught the ignored error control and
 all six loopback operations before and after the exercise. That
 observation does not extend to the Mac.
+
+### Dev40 private Mac installer
+
+**Candidate for Mac release testing, not redistribution.** The private
+`1.1.0.dev40+yara15opt` installer omits YARA's bundled libcrypto,
+optional hash module and PE Authenticode parser. The standard preview
+has not changed. The trial's worker snapshots still showed Homebrew
+libcrypto 3.5.10, and the pack verifier loaded the cryptography
+extension. Those dependencies require separate review.
+
+On macOS 27.3 ARM64 with CPython 3.12.16 the replacement passed 182
+audit tests and 33 pack tests, including inert positive and negative
+controls for all four bundled Radar rules. Its 30 normalized CLI results
+matched [dev40](../results/STATUS.md#dev40-shard-index-recheck).
+These controls support the current rules, not arbitrary YARA modules.
+A same-name wheel with the wrong digest was refused. Switching to
+the replacement and back forced fresh verification, then allowed reuse.
+All eight test runs remained available after restoration.
+
+To reproduce the private build, use a locked Mac review environment
+with the [build inputs](#reproducing-the-dev39-comparison-wheels)
+but the dev40 sdist and [dev40 review directory](#dev40-packaging).
+The [builder](../tests/mac_yara_build.py) requires that exact review
+manifest. It uses the existing release exporter. No production lock or
+installed application is modified.
+
+    python3.12 -IB tests/mac_yara_build.py /path/to/inputs \
+        --application /path/to/mavris-1.1.0.dev40.tar.gz /path/to/build-wheels \
+        --bundle /path/to/review /path/to/runtime-wheels \
+        evidence/mavris-1.1.0.dev40+yara15opt-macos-arm64-experimental.tar.gz
+
+The trial wheel SHA-256 is
+`97c02b4dc56b3a5092c606692ec477fdf6371c15bae2abcfb4015c296aa22550`.
+The CycloneDX export has 92 components, 165 dependency edges and 158
+native files. Two local archives differed only in the SBOM serial number
+and timestamp and the resulting checksum manifest. Verify the digest
+for the exact archive under test.
+
+The [offline rehearsal](../tests/mac_offline_controls.py) on archive
+`d989ae4d78ca9c2d186275fbf6a9c5a52c8495557d9f640c3c8bc1a79732f2af`
+verified 235 manifest entries, 90 wheels, 141 installed notice files
+and ten supplemental notices. Installation, doctor, synthetic scans,
+refusal to reuse a result after the scanner was removed, offline repair
+and uninstallation passed. The entire rehearsal took 53.96 seconds,
+not an installation-only time. The [Mac network observation limit](experimental-setup.md#mac-provisioning-descendants)
+still applies.

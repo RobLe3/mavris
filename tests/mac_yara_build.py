@@ -163,8 +163,8 @@ def restricted_runner(root, marker, *, epoch="1780000000"):
             log.seek(0)
             return log.read()
 
-    run(sys.executable, "-c", PROBE, marker)
-    run(sys.executable, "-m", "venv", "--without-pip", root / "venv")
+    run(Path(sys.executable).resolve(), "-c", PROBE, marker)
+    run(Path(sys.executable).resolve(), "-m", "venv", "--without-pip", root / "venv")
     return run
 
 
@@ -210,9 +210,9 @@ def build(root, marker, source, tools):
     return raw.getvalue()
 
 
-SDIST = "8fd9d1c212dc8f5cbbc6a3111c2d190a02e0540cc175afbc2c320d2f1eea2433"
-STANDARD = "eba26e94583516c0f431298dff624ab795e5f39102d05f01b7fa1356e3a9e380"
-TRIAL = "83cfac417d2ab33b516022b19dd5a05b7f42748c28379aae3d9fd54b586c5678"
+SDIST = "2c8cf16a149a546d45e1f24fb7af6a6c2735db481ec80fae803d9ef715c11978"
+STANDARD = "d08072023bf442d5b0ce333d39a2cce8f9056dc0140ef6c51ca98158736a3458"
+TRIAL = "97c02b4dc56b3a5092c606692ec477fdf6371c15bae2abcfb4015c296aa22550"
 
 
 def application(root, marker, sdist, wheelhouse, scanner):
@@ -226,7 +226,7 @@ def application(root, marker, sdist, wheelhouse, scanner):
     run = restricted_runner(root, marker, epoch="1580601600")
     with tarfile.open(fileobj=source, mode="r:gz") as archive:
         archive.extractall(root, filter="data")
-    work = root / "mavris-1.1.0.dev39"
+    work = root / "mavris-1.1.0.dev40"
     locks = work / "requirements"
     names = dict(
         csv.reader(
@@ -249,7 +249,7 @@ def application(root, marker, sdist, wheelhouse, scanner):
             "from hatchling.build import build_wheel; build_wheel('dist')",
             cwd=work,
         )
-        checked(work / "dist" / f"mavris-1.1.0.dev39{tag}-py3-none-any.whl", expected)
+        checked(work / "dist" / f"mavris-1.1.0.dev40{tag}-py3-none-any.whl", expected)
 
     (work / "dist").mkdir()
     reproduce("", STANDARD)
@@ -282,24 +282,24 @@ def application(root, marker, sdist, wheelhouse, scanner):
     )
     for path in (work / "app/audit.py", work / "pyproject.toml"):
         path.write_text(
-            path.read_text().replace("1.1.0.dev39", "1.1.0.dev39+yara15opt")
+            path.read_text().replace("1.1.0.dev40", "1.1.0.dev40+yara15opt")
         )
     reproduce("+yara15opt", TRIAL)
     return work
 
 
-def restore_test(work, runtime, scanner):
-    """Only the disposable dev39 copy accepts the independently pinned trial."""
+def stage_trial(work, scanner):
+    """Only the disposable dev40 copy accepts the independently pinned trial."""
     checkout = Path(__file__).resolve().parents[1]
     script = (
         checked(
             checkout / "scripts/setup.py",
-            "95d5be61a18f3e0b319708aced07bb7421af20be341b0d250a44cffd75542d9b",
+            "73443ae8f1939915bef9d996d06f2323506006299fe9a222b7aea88072732a22",
         )
         .read()
         .decode()
     )
-    script = script.replace("1.1.0.dev39", "1.1.0.dev39+yara15opt").replace(
+    script = script.replace("1.1.0.dev40", "1.1.0.dev40+yara15opt").replace(
         STANDARD, TRIAL
     )
     for name in ("sources.tsv", "requirements.lock"):
@@ -331,7 +331,7 @@ def restore_test(work, runtime, scanner):
     installer = work / "scripts/setup.py"
     installer.write_bytes(script.encode())
     checked(
-        installer, "13f39400483d819101ea0fbcbc04cdec87b2cb0a06ef6004b38243748a496190"
+        installer, "357f9f48ca88104fd0fd1d955c9b5a42ab889c9e132dcbc5296e079672b2fffa"
     )
     shutil.copy2(checkout / "install.sh", work)
     shutil.copytree(checkout / "LICENSES", work / "LICENSES", dirs_exist_ok=True)
@@ -341,6 +341,13 @@ def restore_test(work, runtime, scanner):
     wheels = work / "dist"
     (wheels / filename).write_bytes(scanner)
     checked(wheels / filename, WHEEL)
+
+
+def restore_test(work, runtime):
+    checkout = Path(__file__).resolve().parents[1]
+    test = work / "tests/setup_cli.py"
+    wheels = work / "dist"
+    filename = NAME + "-cp312-cp312-macosx_15_0_arm64.whl"
     subprocess.run(
         [
             sys.executable,
@@ -349,10 +356,10 @@ def restore_test(work, runtime, scanner):
             "--restore-previous",
             "--previous",
             checkout,
-            wheels / "mavris-1.1.0.dev39-py3-none-any.whl",
+            wheels / "mavris-1.1.0.dev40-py3-none-any.whl",
             "--previous-yara",
             runtime / filename,
-            wheels / "mavris-1.1.0.dev39+yara15opt-py3-none-any.whl",
+            wheels / "mavris-1.1.0.dev40+yara15opt-py3-none-any.whl",
             wheels,
             runtime,
         ],
@@ -360,6 +367,131 @@ def restore_test(work, runtime, scanner):
         check=True,
         timeout=1200,
     )
+
+
+def bundle(work, review, runtime, output):
+    """Reuse the release builder on a private copy. Never change the installer's pins."""
+    import email
+    import json
+
+    checkout = Path(__file__).resolve().parents[1]
+    assert output.parent.resolve(strict=True) == checkout / "evidence"
+    manifest = checked(
+        review / "SHA256SUMS",
+        "3c51de972434c1d95896fe4927368203fadc77c8d601883e8692a3a035a721b4",
+    )
+    scripts = work / "scripts"
+    shutil.copyfile(
+        checkout / "scripts/notice_review.json", scripts / "notice_review.json"
+    )
+    # Local, hash-checked installer from stage_trial, not a module from the archive.
+    sys.path.insert(0, str(scripts))
+    import setup
+
+    sys.path.insert(0, str(checkout / "scripts"))
+    import release_evidence as release
+
+    assert release.setup is setup and setup.ROOT == work
+    assert all(release.version(k) == v for k, v in release.TOOLS.items())
+
+    out = work / "review"
+    out.mkdir()
+    for line in manifest.read().decode().splitlines():
+        digest, name = line.split("  ")
+        if name.startswith(("docs/assets/", "LICENSES/")) or name in (
+            "README.md",
+            "install.sh",
+            "SECURITY.md",
+            "LICENSE",
+            "NOTICE.md",
+            "THIRD_PARTY_NOTICES.md",
+            "REVIEW.txt",
+            "macos-arm64/inventory.json",
+        ):
+            target = out / name
+            target.parent.mkdir(exist_ok=True, parents=True)
+            target.write_bytes(checked(review / name, digest).read())
+    rows = json.loads((out / "macos-arm64/inventory.json").read_bytes())
+    # Export into a fresh path, leaving the reviewed inventory untouched.
+    (out / "macos-arm64").rename(out / "baseline")
+    guide = out / "README.md"
+    guide.write_text(
+        "> **Private Mac trial only.** Not for distribution. Use only the bundled offline installer in a disposable account. The YARA hash module and PE Authenticode parser are absent. Do not use the standard build checksums or checkout installer for this trial.\n\n"
+        + guide.read_text()
+        .replace("1.1.0.dev40-macos", "1.1.0.dev40+yara15opt-macos")
+        .replace("1.1.0.dev40-py3", "1.1.0.dev40+yara15opt-py3")
+    )
+    for name in ("sources.tsv", "requirements.lock"):
+        shutil.copyfile(work / name, out / name)
+    (out / "scripts").mkdir()
+    script = (
+        (scripts / "setup.py")
+        .read_text()
+        .replace(
+            'require(args.offline, "Disposable',
+            'require(BUNDLE_ONLY or args.offline, "Disposable',
+        )
+    )
+    parser = setup.COMMON_NOTICES.pop(release.YARA_PARSER_NOTICE)
+    installer = out / "scripts/setup.py"
+    installer.write_text("".join(i for i in script.splitlines(True) if parser not in i))
+    checked(
+        installer, "5e74f6d5fb145ae13e62f9e5a73e9b21f57c97cdb8134ff26a4c0ec6485a2ebb"
+    )
+    wheels = work / "dist"
+    dst = out / setup.WHEEL
+    shutil.copyfile(wheels / setup.WHEEL, dst)
+    app = release.wheel(
+        dst,
+        TRIAL,
+        rows["mavris"]["source"],
+        out,
+        target="darwin",
+        allowed=release.target_tags("darwin"),
+    )
+    assert app["requires"] == rows["mavris"]["requires"]
+    rows["mavris"] = app
+    y = rows["yara-python"]
+    member = "yara.cpython-312-darwin.so"
+    with zipfile.ZipFile(checked(wheels / y["wheel"], WHEEL)) as z:
+        md = email.message_from_bytes(z.read("yara_python-4.5.4.dist-info/METADATA"))
+        assert (
+            md["Name"] == y["name"]
+            and md["Version"] == y["version"]
+            and release.declaration(md) == y["declared"]
+        )
+        assert not md.get_all("Requires-Dist") and not y["requires"]
+        assert all(
+            hashlib.sha256(z.read(m)).hexdigest() == v for m, v in y["notices"].items()
+        )
+        assert [m for m in z.namelist() if release.NATIVE.search(m)] == [member]
+        assert hashlib.sha256(z.read(member)).hexdigest() == EXTENSION
+    # Keep shared engine credits, not the omitted parser or libcrypto attribution.
+    attrs = {
+        k: v
+        for k, v in y["native_notices"][member].items()
+        if any(k.startswith(key + "_") for key in release.YARA_ENGINE_NOTICES)
+    }
+    attrs["engine_authors_scope"] = (
+        "87 engine headers in trial build inputs; credits include six other files"
+    )
+    attrs["source_sha256"] = SOURCE
+    attrs["scope"] = "macOS ARM64 trial without optional YARA OpenSSL features"
+    y.update(
+        source="local-review-only:" + y["wheel"],
+        sha256=WHEEL,
+        native={member: EXTENSION},
+        native_notices={member: attrs},
+        modified=True,
+    )
+    release.attach_source_notices(rows, app)
+    release.export(rows, "darwin", "macos-arm64", out)
+    release.bundle("darwin", [wheels, runtime], out)
+    (archive,) = out.glob("*.tar.gz")
+    assert output.name == archive.name
+    with archive.open("rb") as src, output.open("xb") as dest:
+        shutil.copyfileobj(src, dest)
+    print("Private trial SHA-256:", release.digest(output))
 
 
 if __name__ == "__main__":
@@ -370,7 +502,7 @@ if __name__ == "__main__":
         nargs=2,
         type=Path,
         metavar=("SDIST", "BUILD_WHEELS"),
-        help="Also reproduce the two pinned dev39 MAVRIS wheels",
+        help="Also reproduce the two pinned dev40 MAVRIS wheels",
     )
     parser.add_argument(
         "--restore-test",
@@ -378,7 +510,16 @@ if __name__ == "__main__":
         metavar="MAC_RUNTIME_WHEELS",
         help="With --application, install, replace and restore in a disposable home",
     )
+    parser.add_argument(
+        "--bundle",
+        nargs=3,
+        type=Path,
+        metavar=("REVIEW", "MAC_RUNTIME_WHEELS", "OUTPUT"),
+        help="Create a private offline trial with the reviewed dev40 inputs",
+    )
     args = parser.parse_args()
+    if args.bundle and not args.application:
+        parser.error("--bundle requires --application")
     if args.restore_test and not args.application:
         parser.error("--restore-test requires --application")
     folder = args.inputs
@@ -410,6 +551,10 @@ if __name__ == "__main__":
         print("Two matching local builds:", len(first), "bytes", WHEEL)
         if args.application:
             work = application(base / "app build", marker, *args.application, first)
-            print("Matched dev39 standard and trial wheels:", STANDARD, TRIAL)
+            print("Matched dev40 standard and trial wheels:", STANDARD, TRIAL)
+            if args.restore_test or args.bundle:
+                stage_trial(work, first)
             if args.restore_test:
-                restore_test(work, args.restore_test.resolve(strict=True), first)
+                restore_test(work, args.restore_test.resolve(strict=True))
+            if args.bundle:
+                bundle(work, *args.bundle)

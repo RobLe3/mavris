@@ -146,6 +146,7 @@ def negative_controls():
 # Standard inventory -> private wheel's package files and METADATA. A shared
 # YARA lock alone cannot distinguish different MAVRIS versions.
 TRIAL_PAYLOADS = {
+    "a5da48f8fe24b0d3c03d8023efd79d6ee81f6737e5915bf1b16623455ef11a6a": "d0f0c9657ebbe94026e0acddb0509910b6f493aefef615cdc81976db7229d4a1",
     "daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece": "458e96675b417e958857ea795073f3916c0b783c41ab3bc66057ed6d1e083449",
     "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b": "9e4ecee4eef7939a03701352e7968001f2ae76a7c2fab5af50379dcd6b1248a6",
 }

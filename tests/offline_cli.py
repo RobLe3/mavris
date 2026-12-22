@@ -438,15 +438,32 @@ def exercise(archive, expected, root, removal, *, observe=None):
         )
         assert records == reference["crates"]
     yara = inventory["yara-python"]["native_notices"]
-    (crypto,) = (key for key in yara if "libcrypto" in key)
-    assert yara[crypto]["marker"].startswith("OpenSSL ")
-    if not dev or int(dev[1]) >= 34:
-        assert len(yara) == 2
-        (extension,) = (key for key in yara if key.startswith("yara.cpython-"))
-        assert yara[extension]["terms"] == "MIT"
-        assert yara[extension]["notice_sha256"] == (
-            "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe"
+    trial = inventory["mavris"]["version"] == "1.1.0.dev40+yara15opt"
+    if trial:
+        assert sys.platform == "darwin"
+        assert inventory["mavris"]["sha256"] == (
+            "97c02b4dc56b3a5092c606692ec477fdf6371c15bae2abcfb4015c296aa22550"
         )
+        assert inventory["yara-python"]["sha256"] == (
+            "8137e8ea42b266798d52358e3ea514b15be25474a368d71abb20e988f408ba63"
+        )
+        assert inventory["yara-python"]["native"] == {
+            "yara.cpython-312-darwin.so":
+            "bd55ddbd3487ac8ce367d4712517c62f2bed546f881e0aec620091028960e2e8"
+        }
+    else:
+        (crypto,) = (key for key in yara if "libcrypto" in key)
+        assert yara[crypto]["marker"].startswith("OpenSSL ")
+    if not dev or int(dev[1]) >= 34:
+        assert len(yara) == (1 if trial else 2)
+        (extension,) = (key for key in yara if key.startswith("yara.cpython-"))
+        if trial:
+            assert "notice_sha256" not in yara[extension]  # no Authenticode parser
+        else:
+            assert yara[extension]["terms"] == "MIT"
+            assert yara[extension]["notice_sha256"] == (
+                "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe"
+            )
         assert yara[extension]["tlshc_notice_sha256"] == (
             "ad18f3db3225882e03535e586402699684c744115a667dbbc240ef02b16fdbfc"
         )
@@ -516,8 +533,9 @@ def exercise(archive, expected, root, removal, *, observe=None):
             assert not notice_file.exists()
     for package, row in inventory.items():
         for member, notice in row.get("native_notices", {}).items():
-            checksum = notice["notice_sha256"]
-            assert digest(base / "LICENSES" / (checksum + ".txt")) == checksum
+            if not (trial and package == "yara-python"):
+                checksum = notice["notice_sha256"]
+                assert digest(base / "LICENSES" / (checksum + ".txt")) == checksum
             for key, value in notice.items():
                 if key.endswith("_notice_sha256"):
                     assert digest(base / "LICENSES" / (value + ".txt")) == value
@@ -724,7 +742,10 @@ def exercise(archive, expected, root, removal, *, observe=None):
                 assert json.loads(previous.read_bytes())["summary"]["unchanged"] == 1
                 saved = digest(previous)
                 members = inventory["yara-python"]["native"]
-                (library,) = (key for key in members if "libcrypto" in key)
+                if trial:
+                    (library,) = members
+                else:
+                    (library,) = (key for key in members if "libcrypto" in key)
                 missing = site / library
                 assert missing.resolve(strict=True) == missing
                 assert missing.is_relative_to(home) and digest(missing) == members[library]
