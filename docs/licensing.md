@@ -1825,3 +1825,27 @@ as a file named after the crate. Compare each returned registry record,
 including its yanked flag, with the snapshot. Entry hashes exclude line endings.
 A reported withdrawal requires review even if the command succeeds.
 These checks do not assess unknown vulnerabilities or establish binary contents.
+
+## Dev34 packaging
+
+22 December 2026 · Unsigned test builds only. The runtime and installer now
+apply the same macOS and glibc version checks. Source and wheel contents passed
+their allowlists, six XML SBOMs validated and all 214 manifest entries
+matched. The [native advisory review](#openssl-advisory-comparison)
+remains open. No scanner dependency changed.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `1f50b0a0bc6700dff86f5e6d7e650d229312ab26c4dba7ef1a2eba34a008e12d` |
+| Wheel | `97c0a0b896a44392858e6419b90e246921a3bd1cd1ebe8b0ea4f96a31d950fce` |
+| Setup script (checkout) | `b12a77c1b06481b59587f119f479e9684cd9705ad0a73d91e2b9446af5612d69` |
+| macOS ARM64 experimental archive | `f183966f8b51024a288480e1ad2191dc03da1e598e861e9d9f9601f740bfdc3e` |
+| Linux ARM64 experimental archive | `79af2eebea141d17248b78aad70644373ebc77015c7278b3902e59f274d79962` |
+| Review SHA256SUMS | `d78bc53a367503fb2b1123f6637a696c10f92b5295d5baa426ab5f8bab8d6b72` |
+
+A second network-denied build in the same environment produced identical
+wheel and source archive bytes. This does not establish cross-host
+reproducibility. The artifact privacy check covered 214 manifest entries
+and 573 text records; external dependency wheels were checked by lock.
+The native advisory comparison returned 20 and reproduced the dev26
+result byte for byte. No binary distribution clearance.

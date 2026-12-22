@@ -18,9 +18,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev33"
+VERSION = "1.1.0.dev34"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "35a288fc03050874df51bd409fe1994cb538c7401d0f02407db570dc023d857d"
+DIGEST = "97c0a0b896a44392858e6419b90e246921a3bd1cd1ebe8b0ea4f96a31d950fce"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -295,9 +295,10 @@ def prepare(args, scratch):
 
 def mac_requirements():
     # The approved yara-python wheel targets macosx_15_0_arm64.
-    major = platform.mac_ver()[0].split(".")[0]
+    release = platform.mac_ver()[0]
     require(
-        major.isdecimal() and int(major) >= 15,
+        re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,4}){0,2}", release)
+        and int(release.split(".")[0]) >= 15,
         "The pinned YARA wheel requires macOS 15 or newer",
     )
     for tool in ("/usr/bin/sandbox-exec", "/bin/ps"):
@@ -314,8 +315,7 @@ def linux_requirements():
     numbers = version.split(".")[:2]
     require(
         libc == "glibc"
-        and len(numbers) == 2
-        and all(n.isdecimal() for n in numbers)
+        and re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,4}(?:\.[0-9]{1,4})?", version)
         and tuple(map(int, numbers)) >= (2, 28),
         "Use a Linux ARM64 host with glibc >= 2.28; musl wheels are not approved",
     )

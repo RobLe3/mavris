@@ -260,9 +260,10 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
                     setup.preflight()
 
     def test_mac_controls_and_wheel_floor(self):
-        with patch.object(setup.platform, "mac_ver", return_value=("14.7",)):
-            with self.assertRaisesRegex(RuntimeError, "YARA"):
-                setup.mac_requirements()
+        for version in ("14.7", "", "15.invalid"):
+            with patch.object(setup.platform, "mac_ver", return_value=(version,)):
+                with self.assertRaisesRegex(RuntimeError, "YARA"):
+                    setup.mac_requirements()
         with (
             patch.object(setup.platform, "mac_ver", return_value=("15.0",)),
             patch.object(Path, "is_file", return_value=True),
@@ -278,7 +279,13 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
                         setup.mac_requirements()
 
     def test_linux_missing_prerequisites(self):
-        for libc in (("musl", "1.2"), ("glibc", "2.27"), ("glibc", "unknown")):
+        for libc in (
+            ("musl", "1.2"),
+            ("glibc", "2.27"),
+            ("glibc", "unknown"),
+            ("glibc", "3"),
+            ("glibc", "2.28.invalid"),
+        ):
             with patch.object(setup.platform, "libc_ver", return_value=libc):
                 with self.assertRaisesRegex(RuntimeError, "glibc"):
                     setup.linux_requirements()

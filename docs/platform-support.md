@@ -1065,3 +1065,28 @@ wheel_cli.py cases matched across hosts and retained the dev32 digest
 above. Both offline rehearsals passed two doctor runs, template change
 detection, QUICK and removal. The Linux observer saw both controls and
 no covered egress attempt. Mac child network attempts remain unmeasured.
+
+## Dev34 startup and setup
+
+The pinned Mac YARA wheel targets macOS 15 or newer. Before dev34,
+the installer checked that minimum but a direct CLI launch did not.
+The runtime also accepted an incomplete glibc version when the major
+number alone exceeded 2. Setup and the CLI now reject unsupported or
+malformed versions before taking the audit lock. Existing scanner and
+dependency requirements still apply.
+
+The [host tests](../tests/test_evidence.py) allow simulated macOS 15.0,
+27.3.1 and glibc 2.28. They check that unsupported cases stop before
+locking state, opening SQLite or probing scanners. In a separate dev34
+wheel test, overriding Python’s macOS version with 14.7, an empty string
+or 15.invalid caused Doctor, Inventory, Quick and signature listing to
+return 40 in all 12 combinations. The disposable home stayed empty.
+These are boundary tests, not runs on macOS 14 or 15.
+
+On Apple Silicon, macOS 27.3, the source suite passed 171/171 with
+CPython 3.12.8. The evidence suite passed 31 applicable tests with
+the Linux seccomp resolver skipped. Setup passed 21/21 and release
+controls 34/34. With CPython 3.12.16, the wheel passed 33 signature
+tests and the CLI exercise. A managed dev33 to dev34 upgrade in a
+temporary home preserved history. Interrupted staging, failed activation,
+repair and removal passed. No existing deployment was upgraded.

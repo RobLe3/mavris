@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev34 · source preview
+
+- Apply the installer’s macOS 15 minimum at startup. Reject missing or
+  malformed macOS and glibc versions before opening audit state.
+- Keep the existing dependency locks and registry format.
+
 ## 1.1.0.dev33 · source preview
 
 - Count embedded header candidates once across read boundaries. Keep

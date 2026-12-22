@@ -21,7 +21,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev33** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev34** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
@@ -179,7 +179,9 @@ There is no public package. Do not install an unverified namesake.
 For the **Apple Silicon preview**, use a clean, non-administrator account
 with CPython 3.12, `venv`, `ensurepip`, macOS 15 or later, `sandbox-exec`
 and `/bin/ps`. Allow at least 700 MiB of free space plus room for upgrades.
-These are prerequisites, not a claim that every macOS version was tested.
+Setup and the CLI both check the macOS version. If MAVRIS can’t verify
+it, run `sw_vers -productVersion` to check the Mac before retrying.
+See [tested systems](docs/platform-support.md) for the versions we’ve verified.
 
 Get the source with Git, then review the checkout before running setup:
 
@@ -221,13 +223,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev33-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev34-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev33-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev34-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev33-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev34-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -249,7 +251,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev33-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev34-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or

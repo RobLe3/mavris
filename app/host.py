@@ -2,6 +2,7 @@
 
 import contextlib
 import os
+import re
 import stat
 import signal
 import tempfile
@@ -54,18 +55,26 @@ def environment():
 def unsupported(info):
     if info["implementation"] != "CPython" or not info["python"].startswith("3.12."):
         return "CPython 3.12 required"
-    if (info["os"], info["architecture"]) == ("linux", "arm64"):
+    target_id = info["os"], info["architecture"]
+    if target_id == ("macos", "arm64"):
+        release = info.get("os_version", "")
+        if (
+            not re.fullmatch(r"[0-9]{1,3}(?:\.[0-9]{1,4}){0,2}", release)
+            or int(release.split(".")[0]) < 15
+        ):
+            return "The pinned YARA wheel requires macOS 15 or newer"
+    elif target_id == ("linux", "arm64"):
         libc, version = info.get("libc", ("", ""))
         numbers = version.split(".")[:2]
         if (
             libc != "glibc"
-            or not all(n.isdecimal() for n in numbers)
+            or not re.fullmatch(r"[0-9]{1,3}\.[0-9]{1,4}(?:\.[0-9]{1,4})?", version)
             or tuple(map(int, numbers)) < (2, 28)
         ):
             return "Linux requires glibc 2.28 or newer"
         if info["rss_provider"] != "procfs":
             return "Linux requires procfs supervision"
-    elif (info["os"], info["architecture"]) != ("macos", "arm64"):
+    else:
         return "no approved dependency lock and scanner isolation for this target"
     if not (
         info["pread"] and info["nofollow"] and info["nonblock"] and info["rss_provider"]

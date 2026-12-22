@@ -268,9 +268,32 @@ class HostIdentity(unittest.TestCase):
             with self.assertRaises(OSError):
                 audit.host.read_pack_files(Path("."), {})
 
+    def test_platform_version_boundaries(self):
+        host = audit.host
+        native = dict(host.environment(), architecture="arm64")
+        for family, provider, ver in (
+            ("macos", "ps", "15.0"),
+            ("macos", "ps", "27.3.1"),
+            ("linux", "procfs", "2.28"),
+        ):
+            info = dict(
+                native,
+                os=family,
+                rss_provider=provider,
+                os_version=ver,
+                libc=["glibc", ver],
+            )
+            with self.subTest(family=family, version=ver):
+                self.assertIsNone(host.unsupported(info))
+
     def test_unqualified_targets_stop_before_state_or_scanners(self):
         native = audit.host.environment()
         for change in (
+            dict(os="macos", os_version="14.7", rss_provider="ps"),
+            dict(os="macos", os_version="", rss_provider="ps"),
+            dict(os="macos", os_version="15.invalid", rss_provider="ps"),
+            dict(os="linux", libc=["glibc", "3"], rss_provider="procfs"),
+            dict(os="linux", libc=["glibc", "2.28.invalid"], rss_provider="procfs"),
             dict(os="linux", libc=["musl", "1.2"]),
             dict(os="linux", libc=["glibc", "2.27"]),
             dict(os="windows"),
@@ -288,12 +311,18 @@ class HostIdentity(unittest.TestCase):
                 ),
                 patch.object(sys, "argv", ["mavris", "--doctor"]),
                 patch.object(audit, "dbopen") as db,
+                patch.object(
+                    audit.host,
+                    "audit_lock",
+                    side_effect=AssertionError("unexpected state access"),
+                ) as lock,
                 patch.object(audit.isolation, "capabilities") as probe,
                 contextlib.redirect_stdout(io.StringIO()) as output,
             ):
                 self.assertEqual(audit.main(), 40)
                 self.assertIn("Unsupported host", output.getvalue())
                 db.assert_not_called()
+                lock.assert_not_called()
                 probe.assert_not_called()
 
     def test_closed_pipe_keeps_resource_and_time_controls(self):
