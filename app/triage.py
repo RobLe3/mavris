@@ -47,11 +47,16 @@ def probe(a, identity):
     kind = a["format"]
     text = kind in ("text", "manifest", "index", "source")
     header = TEXT if text else WINDOW
-    spans = [(0, min(total, header))]
-    if total > header:
-        spans.append((max(header, total - WINDOW), min(WINDOW, total - header)))
+    # Inspect one continuous region whenever the two windows touch. Never
+    # match a pattern across a gap in the sampled bytes of a larger file.
+    spans = (
+        [(0, total)]
+        if total <= header + WINDOW
+        else [(0, header), (total - WINDOW, WINDOW)]
+    )
     digest = hashlib.sha256()
     leads = []
+    header_end = 0
     with host.read_file(a["physical"]) as f:
         if host.stream_identity(f) != before:
             raise OSError()
@@ -73,16 +78,24 @@ def probe(a, identity):
                     or not 2 <= int.from_bytes(buf[:8], "little") <= total - 8
                 ):
                     leads.append(("STR-102", "invalid Safetensors header span", 0))
-            if text or kind == "gguf":
+                elif kind == "safetensors":
+                    header_end = 8 + int.from_bytes(buf[:8], "little")
+            # Only the sampled portion of a plausible Safetensors JSON header
+            # is text. Keep offsets relative to the file, including in the tail.
+            base, region = start, buf
+            if kind == "safetensors":
+                base = max(start, 8)
+                region = buf[base - start : max(0, header_end - start)]
+            if text or kind == "gguf" or (kind == "safetensors" and region):
                 for code, pattern, why in SIGNALS:
-                    for m in re.finditer(pattern, buf, re.I | re.S):
+                    for m in re.finditer(pattern, region, re.I | re.S):
                         if (
                             Path(a["path"]).name == "tokenizer.json"
                             and code.startswith("TPL")
                             and re.search(rb'"\s*:\s*[0-9]+\s*,', m.group())
                         ):
                             continue
-                        leads.append((code, why, start + m.start()))
+                        leads.append((code, why, base + m.start()))
                         break
             for m in re.finditer(
                 rb"\x7fELF|\xcf\xfa\xed\xfe|MZ|#!/bin/|#!/usr/bin/", buf

@@ -21,7 +21,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev36** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev37** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
@@ -223,13 +223,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev36-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev37-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev36-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev37-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev36-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev37-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -251,7 +251,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev36-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev37-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -333,6 +333,12 @@ explains how evidence becomes a decision.
 ## Choose the inspection depth
 
 Start with `mavris --quick` for triage. It searches known application stores and configured roots, not all of home. For a single package use `mavris --quick --model "/path/to/package"`. The fast path reads the first and last 64 KiB of a weight file; for text the prefix expands to 512 KiB. It checks simple file and executable signatures, selected instruction patterns, known full-file digests only when every byte fits, and compares metadata and window hashes when available. It cannot see interior changes outside those windows or replace structural analysis. Sampled fingerprints are not trusted reference hashes.
+
+Quick checks adjacent windows together, so a marker crossing their boundary
+can still be found. It never joins text across an unread gap. For Safetensors,
+it checks instruction patterns only in sampled bytes inside the declared JSON
+header. A match can come from a tensor name or other text. It does not show
+that a runtime treats the text as instructions.
 
 * **NOW**: prioritize full inspection of a changed window, suspicious pattern, source, unsafe format, inaccessible artifact, or previously blocked package. A lead is not a diagnosis.
 * **BEFORE_USE**: new or changed package without a signature alert. Run a full audit before first use or reuse after changes.

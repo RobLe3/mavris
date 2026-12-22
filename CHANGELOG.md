@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev37 · source preview
+
+- Detect Quick leads across adjacent windows. Never treat a gap as contiguous.
+- Look for instruction markers in sampled Safetensors header text, excluding
+  declared tensor data. Keep Quick separate from full approval.
+
 ## 1.1.0.dev36 · source preview
 
 - Keep managed Mac installations on their enrolled registry. Stop an

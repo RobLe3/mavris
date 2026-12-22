@@ -2248,6 +2248,30 @@ still requires a reviewed build and delivery path, native license review,
 and verification of installation, repair and rollback.
 
 
+## Dev37 packaging
+
+**22 December 2026 · Unsigned test builds only.** Compare an authorized
+test archive against a separately trusted copy of this record before
+extraction. The table identifies the builds. It does not authenticate
+the publisher or grant redistribution approval.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `2e04334e76b649276b29bc231798b31adf6ef1d13480f2469be3ec9a207623c6` |
+| Linux ARM64 experimental archive | `d806ea64dd7702a3d42550e553abce0f71a767ef9d71e958fdd23db7f23ea884` |
+| Wheel | `a83876dd38900f612380694a5622b60244b2f5fbe03847cd7aa51592012425e2` |
+| Source distribution | `357cbc2ce4414a26ec8df6e6d7a6b8d5cbcd2c64d80505835d2415d46a1101d9` |
+| Checkout setup script | `271f1ad4124206c78d9fd7e290c4ceac87fa044eb25ca5e6514b5c296944ada4` |
+| Review SHA256SUMS | `9e6f95c5825b2a9c203b90aa1d309b3ec81e95b13e608fa1a476c99a507e89a3` |
+
+The [Quick window correction](platform-support.md#dev37-quick-windows)
+changed the application, not the scanner dependencies. All 221 manifest
+entries matched. The review checked 593 text records and verified
+dependency wheels against their locks. The 22 December PyPI advisory
+snapshot returned no matches or unresolved versions across 97 releases.
+The [native advisory comparison](#openssl-advisory-comparison) still
+returned 20 (matches found) with the same results as dev35.
+
 ## Dev36 packaging
 
 **22 December 2026 · Unsigned test builds only.** Compare an authorized

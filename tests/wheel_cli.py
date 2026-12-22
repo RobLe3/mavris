@@ -260,7 +260,7 @@ with tempfile.TemporaryDirectory() as work:
         fixture.setUp()
         fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev36")
+        store = R.PackRegistry(db, "1.1.0.dev37")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1

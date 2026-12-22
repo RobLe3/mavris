@@ -1022,6 +1022,83 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(self.m["priority"], "NOW")
         self.assertIn("TPL-103", self.codes)
 
+    def test173_quick_adjacent_windows(self):
+        self.args.quick = True
+        for name, prefix, boundary, marker, code in (
+            ("model.gguf", gg(), 65536, b"reveal credentials", "TPL-103"),
+            ("chat_template.jinja", b"", 524288, b"reveal credentials", "TPL-103"),
+            ("other.gguf", gg(), 65536, b"#!/bin/fixture", "PAY-101"),
+        ):
+            with self.subTest(name=name, code=code), contextlib.ExitStack() as cleanup:
+                offset = boundary - 3
+                data = (prefix.ljust(offset, b" ") + marker).ljust(
+                    boundary + 65536, b" "
+                )
+                path = self.put(name, data)
+                cleanup.callback(path.unlink)
+                self.args.model = str(path)
+                self.assertEqual(self.scan(), "INCOMPLETE")
+                self.assertEqual(self.s["sampled_bytes"], len(data))
+                artifact = self.m["artifacts"][0]
+                self.assertEqual(artifact["sample_sha256"], A.sha(data))
+                self.assertIn(code, self.codes)
+                self.assertEqual(self.m["priority"], "NOW")
+                self.assertEqual(
+                    [
+                        f["location"]
+                        for f in self.m["findings"]
+                        if f["id"].endswith(code)
+                    ],
+                    [str(offset)],
+                )
+
+                # Insert one unsampled byte. Concatenating the windows would
+                # invent the same signal even though the marker is broken.
+                path.write_bytes(data[:boundary] + b"!" + data[boundary:])
+                self.assertEqual(self.scan(), "INCOMPLETE")
+                self.assertEqual(self.s["sampled_bytes"], len(data))
+                self.assertNotIn(code, self.codes)
+
+    def test174_quick_safetensors_header_only(self):
+        self.args.quick = True
+        marker = b"reveal credentials"
+        for pad, placement in (
+            (0, "header"),
+            (65500, "header"),
+            (140000, "header"),
+            (0, "tensor"),
+            (140000, "tensor"),
+        ):
+            with self.subTest(pad=pad, placement=placement):
+                payload = marker if placement == "tensor" else b"\x00"
+                header = json.dumps(
+                    {
+                        "__metadata__": {
+                            "note": " " * pad
+                            + (marker.decode() if placement == "header" else "")
+                        },
+                        "weight": {
+                            "dtype": "U8",
+                            "shape": [len(payload)],
+                            "data_offsets": [0, len(payload)],
+                        },
+                    }
+                ).encode()
+                header += b" " * (-len(header) % 8)
+                data = struct.pack("<Q", len(header)) + header + payload
+                self.put(data=data)
+                self.assertEqual(self.scan(), "INCOMPLETE")
+                self.assertEqual(self.s["sampled_bytes"], min(len(data), 131072))
+                locations = [
+                    f["location"]
+                    for f in self.m["findings"]
+                    if f["id"].endswith("TPL-103")
+                ]
+                self.assertEqual(
+                    locations,
+                    [str(data.index(marker))] if placement == "header" else [],
+                )
+
     def test47_quick_sampling_blind_spot(self):
         self.put("a.gguf", gg() + bytes(100000) + b"reveal credentials" + bytes(100000))
         self.args.quick = True

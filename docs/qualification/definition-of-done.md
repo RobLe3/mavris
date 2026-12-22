@@ -49,7 +49,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A10 | Every failed or unsupported mandatory check stays visible | X T25–26,52,101,107,114,120–121 | SATISFIED | Tested rc10 contracts; new formats require fresh evidence |
 | A11 | Reconcile findings, independent severity/confidence, gaps, priorities and exits | RC15 T30,53,76,106,117,120–123,135–136, R | SATISFIED | Confidence describes observations, not intent |
 | A12 | Verify local trust comparison and constrained online contracts | M T14–15,34–38,56–57,69–76 | SATISFIED | Mock endpoints; no claim about installed publisher identity |
-| A13 | Verify metadata reuse, invalidation, resume and non-approving triage | M T21–24,45–49,55–60,89–91 | SATISFIED | — |
+| A13 | Verify metadata reuse, invalidation, resume and non-approving triage | M T21–24,45–49,55–60,89–91 | SATISFIED | rc15 Quick misses some markers at window boundaries; [dev37 checks](../platform-support.md#dev37-quick-windows) do not change installed rc15 |
 | A14 | Verify finding-specific correlation using inert authorized traces | M T28–29,77–88 | SATISFIED | Not host investigation |
 | A15 | Preserve existing configuration, registry, findings and reports | M, X, RC13, RC15 snapshot comparisons, R | SATISFIED | — |
 | A16 | Record final build-specific qualification and required targeted rechecks | F through [RC15 results](../../results/STATUS.md) | SATISFIED | RC15 only; reopen for material candidate changes |

@@ -1163,3 +1163,62 @@ The Linux ARM64 archive passed the offline removal test, including reset,
 history retention on reinstall, refusal checks and explicit removal of
 synthetic history. The loopback control connected before filtering and
 was terminated after filtering. Neither archive is approved for release.
+
+## Dev37 Quick windows
+
+**Use Full before first use, including on the qualified rc15 source
+installation.** The previous Quick scan could miss an instruction or
+script marker even when it read every byte of a small file. It searched
+the leading and trailing windows separately. The rc15 source also has
+that limitation. The preview fix does not update an existing installation.
+
+Dev37 checks a single continuous region when the whole file fits in
+the read budget. A larger file still has two separate windows. Quick
+also applies its text patterns to the sampled portion of a plausible
+Safetensors JSON header. It does not interpret tensor bytes as text,
+decode JSON escapes or establish template precedence. It still returns
+INCOMPLETE, not an approval.
+
+[Regression tests 173–174](../tests/test_audit.py) ran on macOS and
+Debian 13 ARM64. On Mac, the previous source missed the three adjacent-window
+examples and all three header examples. Dev37 reported the expected
+file offsets without increasing the byte budget.
+
+| Inert test | Expected result | Mac | Linux |
+|---|---|---:|---:|
+| Split GGUF instruction, template instruction and script marker | NOW | 3/3 | 3/3 |
+| Same markers interrupted by a one-byte sampling gap | No corresponding lead | 3/3 | 3/3 |
+| Safetensors header marker at offsets 35, 65,535 and 140,035 | Exact instruction offset | 3/3 | 3/3 |
+| Same text in declared tensor data | No instruction lead | 2/2 | 2/2 |
+
+These are fixture counts, not a population detection rate. The budget
+remains 128 KiB per weight file and 576 KiB per text sidecar. A marker
+in the unsampled middle can still go undetected.
+
+**First-scan comparison, 22 December 2026.** On macOS 27.3 ARM64 with
+CPython 3.12.16, we used the 65,500-space header case from T174 as
+`model.safetensors`. The inert phrase starts at byte 65,535. Each fresh
+home received one `mavris --quick --model FILE` invocation, timed from
+process launch through exit, including report generation. After one
+warm-up per build, the two installed wheels alternated first position,
+starting with dev37. Each read all 65,625 fixture bytes, returned 30,
+created JSON and HTML and left the input unchanged.
+
+| Version | First-scan times in ms | Median | Result |
+|---|---|---:|---|
+| dev36 | 106.33, 102.24, 102.49, 102.88, 106.39, 106.44 | 104.6 ms | BEFORE_USE, no lead, 6/6 |
+| dev37 | 106.78, 103.73, 106.00, 105.45, 107.21, 105.03 | 105.7 ms | NOW, TPL-103 at 65,535, 6/6 |
+
+The ranges overlap. The result shows a detection change on one fixture,
+not a general speed estimate. Peak memory, storage type and total process
+I/O were not measured.
+
+The Mac shared suite passed 174/174, with 32 applicable evidence tests
+passing and the Linux resolver test skipped. Setup passed 34/34 and
+release checks 49/49. The Debian 13 ARM64 container ran the nine Quick
+tests, not the entire shared suite. Both installed wheels passed 33
+signature tests each and produced identical results on all 29 normalized
+CLI cases. Both upgrades from dev36 preserved history through repair and
+default uninstall. The [offline builds](licensing.md#dev37-packaging)
+passed Mac provisioning and Linux removal checks. No deployed registry
+or model collection was used.
