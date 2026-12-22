@@ -1127,3 +1127,21 @@ notice. It is specific to these files, not a general executable verifier.
 The 3.5.0 reference makes the [patch review](#bundled-native-libraries)
 more important. It does not show that affected functionality is reachable
 through MAVRIS, or resolve the other native dependencies.
+
+### Dev20 packaging
+
+22 December 2026 · unsigned private preview. Verify the SHA-256 for
+the archive matching the host before extracting. The change concerns
+worker supervision, not a scanner or dependency upgrade.
+
+    source                c5ec60c51133c91fa2c23b6f3928e316e3965d0b7b55d600d4ee49d696d5ecfc
+    wheel                 6bb0d663cd670ab0e8e96a2e3a555c7a01a81817d15874062fc51f4ae4b7c67a
+    setup.py              9e88501ff8f1c6f52fd04b6b3bf13b6793ee52a964adf7f84edf642cdcac5fab
+    SHA256SUMS            85647020a8887e2de09cf37d37a05d84aae3e4df54be504b95ded7c9be95a2d3
+    macOS arm64 archive   3c5ad19f4923bf901ddeea46f1e51e657f24ee325a0713597fc77305c55255a9
+    Linux arm64 archive   f48ef7b461ec798cdef6983e61ae8126dec10dd3e39d8c9a6cba25abc5769175
+
+The source and wheel passed the package content checks. All 211 manifest
+entries verified. The same December advisory snapshot reproduced the
+dev19 results for 97 pins. This does not resolve native patch status
+or redistribution rights.

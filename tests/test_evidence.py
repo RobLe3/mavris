@@ -293,6 +293,82 @@ class HostIdentity(unittest.TestCase):
             self.assertEqual(status["termination"], "memory limit")
             self.assertLess(status["returncode"], 0)
 
+    def test_timeout_releases_descendant_holding_pipe(self):
+        """A child can exit while its helper keeps stdout and a file lock."""
+        import fcntl
+        import os
+        import time
+
+        helper = """
+import fcntl, os, time
+with open('lease', 'wb') as lock:
+    fcntl.flock(lock, fcntl.LOCK_EX)
+    with open('ready', 'w') as f:
+        f.write(str(os.getpgrp()))
+    time.sleep(4)
+"""
+        launcher = (
+            "import subprocess,sys;"
+            f"subprocess.Popen([sys.executable,'-IB','-c',{helper!r}])"
+        )
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            status = {}
+            with self.assertRaises(TimeoutError):
+                with audit.host.supervised_output(
+                    [sys.executable, "-IB", "-c", launcher],
+                    {"PATH": "/usr/bin:/bin"},
+                    root,
+                    None,
+                    1.2,
+                    status,
+                ):
+                    self.fail("Incomplete pipe accepted")
+            self.assertEqual(status["termination"], "timeout")
+            with (root / "lease").open("rb") as lock:
+                until = time.monotonic() + 0.6
+                while True:
+                    try:
+                        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        if time.monotonic() >= until:
+                            self.fail("Timed-out helper still holds the lease")
+                        time.sleep(0.02)
+            self.assertNotEqual(int((root / "ready").read_text()), os.getpgrp())
+            self.assertEqual(status["group_cleanup"], "signalled")
+            self.assertEqual(status["returncode"], 0)
+
+    def test_group_cleanup_ownership(self):
+        import signal
+
+        host = audit.host
+        cmd = [sys.executable, "-IB", "-c", "print('done')"]
+        with tempfile.TemporaryDirectory() as tmp:
+
+            def invoke(status):
+                return host.supervised_output(
+                    cmd, {"PATH": "/usr/bin:/bin"}, Path(tmp), None, 4, status
+                )
+
+            with (
+                patch.object(host.signal, "getsignal", return_value=signal.SIG_IGN),
+                patch.object(host.subprocess, "Popen") as start,
+            ):
+                with self.assertRaises(RuntimeError), invoke({}):
+                    self.fail("launched without child ownership")
+                start.assert_not_called()
+            # Result validation happens after reap. Never send a group signal
+            # to a PID which could now have been assigned to a different job.
+            status = {}
+            with patch.object(host.os, "killpg") as terminate:
+                with self.assertRaises(ValueError), invoke(status) as output:
+                    self.assertEqual(bytes(output), b"done\n")
+                    raise ValueError("synthetic result rejection")
+                terminate.assert_not_called()
+            self.assertEqual(status["returncode"], 0)
+            self.assertEqual(status["termination"], "worker or result failure")
+
     def test_file_identity_and_no_follow(self):
         import stat
         from types import SimpleNamespace
@@ -362,6 +438,7 @@ class InstallationBinding(unittest.TestCase):
             current = release.parent / "current"
             db = state / "registry.sqlite3"
             with patch.object(sys, "prefix", str(release)):
+
                 def refused():
                     with self.assertRaises(audit.host.BindingError):
                         audit.host.managed_binding(state)

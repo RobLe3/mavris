@@ -12,7 +12,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Private preview · 1.1.0.dev19** — Apple Silicon first. Use a disposable
+> **Private preview · 1.1.0.dev20** — Apple Silicon first. Use a disposable
 > account for preview builds. No public installer or package is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
 
@@ -194,13 +194,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline archive.** Select the matching file below. Compare the output
-with the independently obtained [private checksum record](docs/licensing.md#dev19-packaging)
+with the independently obtained [private checksum record](docs/licensing.md#dev20-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev19-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev20-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev19-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev20-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -223,7 +223,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev19-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev20-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -820,7 +820,10 @@ checks are not credited. A structural parse alone cannot approve that model.
 
 Per artifact, the supervisor uses a timeout, a 1 GiB worker RSS watchdog (not a hard
 cap), best-effort data limits, a 32 MiB result ceiling and a configurable header
-budget. The parent holds discovery and report records in memory. The macOS
+budget. If a helper keeps the output pipe open after the supervised command
+exits, the timeout applies to its process group. This cannot stop helpers
+that leave the group. Memory sampling covers the direct child, not the group.
+The parent holds discovery and report records in memory. The macOS
 [sandbox-exec utility is deprecated](https://keith.github.io/xcode-man-pages/sandbox-exec.1.html).
 The scanner profile denies network, writes and forks. It restricts file data
 reads to the selected artifact, worker, rules, interpreter, virtual environment,

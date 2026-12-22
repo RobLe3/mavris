@@ -796,3 +796,53 @@ delivery. The setup, release and history-review unit suites passed 15, 19
 and 2 tests respectively. Both installed rc15 commands also returned zero
 for doctor from outside the checkout. This does not extend rc15's original
 qualification to a different OS version or replace that installation.
+
+### Timeout cleanup for helpers holding a pipe
+
+1.1.0.dev20 · [Supervisor](../app/host.py) · [Regression controls](../tests/test_evidence.py)
+
+A supervised command could exit successfully while a helper held the
+output pipe open. The supervisor timed out but had already reaped the
+original child. The helper retained its file lock. The inert reproduction
+failed on the previous Mac implementation: the lock was still held
+600 ms after a 1.2 second timeout. The helper had its own four-second
+exit timer.
+
+On the supported POSIX paths the command now starts a separate session.
+The supervisor keeps the original process ID reserved while reading
+stdout. If supervision fails before the leader is reaped, it signals
+the process group and waits for the leader. A custom or ignored child
+signal handler prevents launch. After reap, result validation cannot
+signal a potentially reused process ID. The supervision record distinguishes
+a requested group signal from the direct child's return code: timeout
+can coexist with a zero exit from the original command.
+
+The regression uses an actual helper and confirms release of its file
+lock, separate group identity, timeout status and the original zero
+exit. A separate control rejects launch without exclusive child handling
+and rejects a synthetic invalid result without signalling after reap.
+
+This is not process-tree containment. A helper can move to another
+group or close the pipe and outlive a normally completed command.
+RSS is sampled for the direct child. The worker's separate restrictions
+on process creation remain necessary. The inventory command does not
+inherit the scanner sandbox.
+
+22 December 2026 · dev20 · local synthetic fixtures. Both targets passed
+the first 30 acceptance scenarios within the same 156-test audit suite.
+
+| ARM64 environment | Audit suite | Host and evidence suite |
+|---|---:|---:|
+| macOS 27.3, CPython 3.12.8 | 156/156 | 28 passed, one Linux-only libseccomp vocabulary test skipped |
+| Debian 13 container, CPython 3.12.13 | 156/156 | 29/29 |
+
+The Mac isolation controls confirmed permitted input reads, denied
+unrelated reads, writes and forks, and no restricted TCP or UDP delivery
+on either loopback family. Unrestricted delivery worked before and after.
+The network-disabled Linux container ran the standard controls without
+the additional delivery test. These results concern worker supervision,
+not installer-wide network observation. Only the Mac offline archive
+was exercised in this dev20 run; the Linux tests used the source tree
+and pinned local wheels.
+
+    app/host.py SHA-256  9b182c436442cec16a56f1a96e98344b5d57799e8ca9af389acbd71d65b5b5ca

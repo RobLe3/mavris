@@ -3,6 +3,7 @@
 import contextlib
 import os
 import stat
+import signal
 import tempfile
 import time
 from pathlib import Path
@@ -82,18 +83,14 @@ def rss_kib(process):
             pages = Path(f"/proc/{process.pid}/statm").read_text().split()
             rss = int(pages[1]) * os.sysconf("SC_PAGE_SIZE") // 1024
         except (OSError, ValueError, IndexError) as exc:
-            if process.poll() is not None:
-                return None
             raise OSError("worker RSS unavailable") from exc
-        return rss if process.poll() is None else None
+        return rss
     sample = subprocess.run(
         ["/bin/ps", "-o", "rss=", "-p", str(process.pid)],
         timeout=3,
         env={"PATH": "/usr/bin:/bin"},
         capture_output=True,
     )
-    if process.poll() is not None:
-        return None
     if sample.returncode or not sample.stdout.strip().isdigit():
         raise OSError("worker RSS unavailable")
     return int(sample.stdout)
@@ -577,7 +574,11 @@ def sample_rss(p, status):
 
 @contextlib.contextmanager
 def supervised_output(cmd, env, base, payload, timeout, status):
-    """Bound output, sampled RSS and lifetime, including waits after pipe EOF."""
+    """Bound output, sampled leader RSS and lifetime, including waits after EOF."""
+    # The single-threaded supervisor must be the sole reaper. An unreaped
+    # leader reserves its PID while a helper can still hold the pipe open.
+    if signal.getsignal(signal.SIGCHLD) != signal.SIG_DFL:
+        raise RuntimeError("Exclusive child supervision unavailable")
     with (
         packing_input(payload, base) as source,
         subprocess.Popen(
@@ -588,11 +589,17 @@ def supervised_output(cmd, env, base, payload, timeout, status):
             env=env,
             cwd=base,
             preexec_fn=limits,
+            start_new_session=True,
         ) as p,
     ):
         import selectors
 
-        status.update(termination="started", rss_samples=0, peak_observed_kib=None)
+        status.update(
+            termination="started",
+            rss_samples=0,
+            peak_observed_kib=None,
+            group_cleanup="not needed",
+        )
 
         buf = bytearray()
         until = time.monotonic() + timeout
@@ -605,7 +612,8 @@ def supervised_output(cmd, env, base, payload, timeout, status):
                     if left <= 0:
                         raise TimeoutError()
                     readable = sel.select(min(0.5, left))
-                    if time.monotonic() >= next_sample and p.poll() is None:
+                    # Do not poll/reap here, even if the group leader exited.
+                    if time.monotonic() >= next_sample:
                         sample_rss(p, status)
                         next_sample = time.monotonic() + 0.5
                     if not readable:
@@ -642,9 +650,19 @@ def supervised_output(cmd, env, base, payload, timeout, status):
             )
             raise
         finally:
-            if p.poll() is None:
-                p.kill()
-                p.wait()
+            if p.returncode is None:
+                # Never signal a group by a PID that we have already reaped.
+                try:
+                    os.killpg(p.pid, signal.SIGKILL)
+                    status["group_cleanup"] = "signalled"
+                except ProcessLookupError:
+                    status["group_cleanup"] = "absent"
+                except OSError:
+                    status["group_cleanup"] = "failed"
+                    p.kill()
+                    raise
+                finally:
+                    p.wait()
             status["returncode"] = p.returncode
 
 

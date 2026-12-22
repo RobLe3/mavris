@@ -4,6 +4,12 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev20 · experimental
+
+- Stop same-group helpers on a supervised output timeout, including when
+  the original process has exited but its output pipe remains open.
+  Keep process group cleanup separate from assessment and scanner isolation.
+
 ## 1.1.0.dev19 · experimental
 
 - Explain when to scan a model, how package checks complement conventional

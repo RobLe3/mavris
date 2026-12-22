@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [reviewed ARM64 archives](licensing.md#dev19-packaging)
+The two [reviewed ARM64 archives](licensing.md#dev20-packaging)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev19-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev19-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev20-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev20-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -110,7 +110,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev19-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev20-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -227,7 +227,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev19-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev20-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -236,7 +236,7 @@ and temporary staging. Use only a reviewed candidate and approved wheel set.
 To test a **live download** from the pinned wheel URLs, explicitly pass
 `--download-source` instead of `--previous`:
 
-    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev19-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev20-py3-none-any.whl /path/to/wheels
 
 Only the initial interactive install uses the network. The test answers
 the confirmation prompt and supplies no wheel, wheelhouse or offline flag
@@ -771,3 +771,19 @@ container observer recorded both controls and no covered network attempts.
 This does not establish equivalent macOS network observation. Setup passed
 18/18 controls and release tooling passed 22/22. The browser-only desktop
 concept is separate from both installers.
+
+### Dev20 Apple Silicon checks
+
+22 December 2026 · macOS ARM64 · [Dev20 hashes](licensing.md#dev20-packaging).
+An isolated offline installation verified 225 checksums, 90 wheels, 141
+notice files and 159 native files. The archive test exercised both commands,
+empty history, synthetic quick and full checks, inventory, reuse, removal
+and agreement between the guide and the 17 CLI options.
+
+A separate disposable installation upgraded from the dev19 wheel with
+the previous installer from 0948cf5. Lock refusal, failed activation,
+interrupted staging, state substitution, integrity checks, repair and
+history preservation passed. Default uninstall kept the sample model,
+registry, settings, reports and unmanaged marker. No installed model
+or live registry was used. Setup passed 18/18 controls and release
+tooling passed 22/22. Full installer network observation is still open.
