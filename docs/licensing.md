@@ -2257,6 +2257,21 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `f164e7f0ba368e0041bcf783636660235d492a6abb849cd9c501d96d91e9434f` |
+| Linux ARM64 experimental archive | `57d95ab0f5edae12c61543afe6b0f53644d6001d1ea36b0a063cd8c80de249d9` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `7d41a4664284b10c67826c9fe374548357bbc663b911d64e28d4d51fd0682bd3` |
+| Review SHA256SUMS | `6c34c5188381b6a8097ea5cbc321b0e07b791400e5d7fe2d94731622379df878` |
+
+The [checkout preflight](experimental-setup.md#offline-preflight-results)
+changed the setup script shared with both offline bundles. Application
+and dependency wheels are unchanged.
+
+### Dev35 Rust reference build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `fed02d5040becab39846ca6602ee42a425bdf5f41702ec1368f0e7da4e80debb` |
 | Linux ARM64 experimental archive | `445d441d4956a06a92db9234e11c2191cdcc6079090d43b2a82d0cac11c3f59c` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |

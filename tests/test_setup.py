@@ -268,6 +268,7 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
             for binary, choice, message in (
                 (str(home / "missing"), "", "Install CPython"),
                 (sys.executable, "n\n", "Cancelled"),
+                (sys.executable, "y\n", "Offline wheels missing"),
                 (sys.executable, "", "EOFError"),
             ):
                 proc = subprocess.run(
@@ -283,6 +284,32 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
                 )
                 self.assertEqual(proc.returncode, 40)
                 self.assertIn(message, proc.stderr)
+                self.assertEqual(list(home.iterdir()), [])
+
+    def test_checkout_dry_run_counts_without_installing(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            args = [setup.ROOT / "install.sh", "--dry-run", "--wheelhouse", home]
+            for flags, code, message in (
+                ([], 0, "Local wheels verified: 0. Downloads needed: 96."),
+                (["--offline"], 40, "Offline wheels missing: 96 of 96"),
+            ):
+                proc = subprocess.run(
+                    [*args, *flags],
+                    input="",
+                    capture_output=True,
+                    text=True,
+                    cwd=home,
+                    timeout=30,
+                    env=dict(
+                        HOME=str(home),
+                        MAVRIS_PYTHON=sys.executable,
+                        PATH="/usr/bin:/bin",
+                    ),
+                )
+                self.assertEqual(proc.returncode, code)
+                self.assertIn(message, proc.stdout + proc.stderr)
+                self.assertNotIn("[y/N]", proc.stdout)
                 self.assertEqual(list(home.iterdir()), [])
 
     def test_require_non_root_and_complete_python(self):
@@ -374,6 +401,7 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
                 prefix=None,
                 offline=True,
                 wheel=None,
+                wheelhouse=[],
                 dry_run=True,
             )
             with patch.object(
@@ -384,9 +412,55 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
             with patch.object(setup, "ROOT", Path(d)):
                 with self.assertRaisesRegex(RuntimeError, "dependency lock"):
                     setup.install(args)
+            with self.assertRaisesRegex(RuntimeError, "Offline wheels missing"):
+                setup.install(args)
+            args.offline = False
             setup.install(args)
             fetch.assert_not_called()
             self.assertEqual(list(Path(d).iterdir()), [])
+
+    def test_wheel_preflight_obeys_staging_order(self):
+        import hashlib
+
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(setup.http.client, "HTTPSConnection") as https,
+        ):
+            root = Path(d)
+            first, second = root / "first", root / "second"
+            first.mkdir()
+            second.mkdir()
+            args = SimpleNamespace(
+                offline=True,
+                dry_run=True,
+                wheel=root / setup.WHEEL,
+                wheelhouse=[first, second],
+            )
+            args.wheel.write_bytes(b"app")
+            data = b"fixture"
+            pin = hashlib.sha256(data).hexdigest()
+            required = {
+                setup.WHEEL: setup.digest(args.wheel),
+                "a.whl": pin,
+                "b.whl": pin,
+            }
+            with self.assertRaisesRegex(RuntimeError, "2 of 3"):
+                setup.check_inputs(args, required)
+            (first / "a.whl").write_bytes(data)
+            (second / "b.whl").write_bytes(data)
+            setup.check_inputs(args, required)
+            (first / "b.whl").write_bytes(b"other")
+            with self.assertRaisesRegex(RuntimeError, "Integrity failure: b.whl"):
+                setup.check_inputs(args, required)
+            (first / "b.whl").unlink()
+            (first / "b.whl").symlink_to(second / "b.whl")
+            with self.assertRaisesRegex(RuntimeError, "invalid local wheel"):
+                setup.check_inputs(args, required)
+            (first / "b.whl").unlink()
+            args.wheel.write_bytes(b"bad")
+            with self.assertRaisesRegex(RuntimeError, "Integrity failure: mavris"):
+                setup.check_inputs(args, required)
+            https.assert_not_called()
 
     def test_pip_uses_verified_snapshot(self):
         for profile in (setup.BUILD, *setup.LOCKS.values()):

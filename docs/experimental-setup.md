@@ -26,10 +26,11 @@ From the checkout root, check the target without installing:
     ./install.sh --dry-run
 
 Set MAVRIS_PYTHON to the absolute path of a trusted CPython 3.12 interpreter
-if python3.12 is not on PATH. The dry run does not download or validate the
-wheel set, execute scanner probes or certify installation. It verifies
-the selected lock and source list against pins and checks native
-prerequisites. On Linux the distribution ID is informational. A kernel
+if python3.12 is not on PATH. A dry run checks native prerequisites,
+dependency locks, source lists and supplemental notices. It verifies
+local wheel hashes and counts the downloads still needed. It does not
+download files, test access to the package host, build the application
+or run scanner probes. On Linux the distribution ID is informational. A kernel
 or library version alone does not demonstrate enforced isolation.
 
 If setup stops before staging:
@@ -109,8 +110,19 @@ network-attempt test. Offline qualification remains open.
 
 ## Offline or prebuilt from the checkout
 
-With approved local dependency wheels and a matching private application
-wheel, from the checkout root:
+To check an offline source build before you start, point setup at your
+local build and runtime wheels. These can be in the same directory.
+
+    ./install.sh --dry-run --offline --wheelhouse /path/to/build-wheels \
+        --wheelhouse /path/to/runtime-wheels
+
+Exit 40 means setup could not verify the inputs or prerequisites.
+For missing wheels, it reports how many and lists up to three examples.
+Use the same arguments without `--dry-run` to install. Setup rechecks
+the files it actually stages; a prior dry run never grants approval.
+
+If you already have the matching private application wheel, you only
+need the runtime dependencies. Add `--dry-run` to check without installing:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
         --wheel /path/to/mavris-1.1.0.dev35-py3-none-any.whl
@@ -1518,7 +1530,7 @@ test artifact, supply its independently verified path:
 
 ```sh
 python3.12 -IB tests/mac_provision_tree.py "$ARCHIVE" \
-  fed02d5040becab39846ca6602ee42a425bdf5f41702ec1368f0e7da4e80debb
+  f164e7f0ba368e0041bcf783636660235d492a6abb849cd9c501d96d91e9434f
 ```
 
 This tests inherited denial, not a complete log of network attempts.
@@ -1571,3 +1583,37 @@ with its checkout copy. Repair restored a deliberately removed YARA
 authors file and launcher. Uninstall removed the managed notice directory
 and left the synthetic registry, reports, configuration and model intact.
 Neither run touched a deployed installation.
+
+### Offline preflight results
+
+The earlier checkout returned zero for an offline dry run with an
+empty wheel directory: it checked the locks but not wheel availability.
+The revised checkout returns 40 for that case. An actual offline install
+checks for missing inputs before creating a build environment, then
+verifies the staged copies. It does not rely on an earlier dry run.
+
+Single runs on Apple Silicon, macOS 27.3 and CPython 3.12.16, from a
+temporary home outside the checkout:
+
+| Dry run | Result | Seconds |
+|---|---|---:|
+| Online mode, no local inputs | 96 downloads needed, no install | 0.077 |
+| Offline, empty directory | 96 of 96 missing | 0.074 |
+| Offline, build wheels only | 88 of 96 missing | 0.080 |
+| Offline source build, both sets | 96 unique wheel hashes verified | 0.111 |
+| Offline with application wheel | 90 wheel hashes verified | 0.111 |
+
+One dependency appears in both source-build lists. Neither successful
+offline preflight wrote to the temporary home. Both counts also matched
+in a network-disabled Debian 13 ARM64 container with CPython 3.12.13.
+A separate offline source install took 20.30 seconds on the Mac.
+Both commands returned identical doctor output. Default uninstall kept
+one registry. These are local observations, not estimates of network
+speed or a user's time to prepare a wheel directory.
+
+Setup regressions passed on the Mac (33/33) and Debian (32/32
+applicable, one Mac-only skip). All 46 release checks passed. The
+[rebuilt archives](licensing.md#dev35-packaging) passed the Mac
+provisioning and Debian offline removal exercises. All 221 review
+checksums matched. The private-content check covered 593 text records
+and checked dependency wheels by lock only.

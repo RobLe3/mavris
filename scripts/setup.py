@@ -224,6 +224,57 @@ def download(url, dest, client):
         response.close()
 
 
+def local_wheel(folders, name):
+    for base in folders:
+        path = base / name
+        try:
+            path.lstat()
+        except FileNotFoundError:
+            continue
+        return path
+    return None
+
+
+def check_inputs(args, required):
+    # Archives already hash every member against the approved wheel set.
+    # A checkout can combine multiple local directories with pinned downloads.
+    if args.wheel:
+        require(args.wheel.name == WHEEL, "Expected " + WHEEL)
+    missing = []
+    verified = 0
+    for name, checksum in required.items():
+        source = args.wheel if name == WHEEL else local_wheel(args.wheelhouse, name)
+        if source is None:
+            missing.append(name)
+            continue
+        limit = (4 << 20) - 1 if name == WHEEL else 128 << 20
+        if not args.dry_run:
+            info = source.lstat()
+            require(
+                stat.S_ISREG(info.st_mode) and info.st_size <= limit,
+                "Invalid local wheel: " + name,
+            )
+        else:
+            hasher = hashlib.sha256()
+            try:
+                for chunk in local_chunks(source, limit):
+                    hasher.update(chunk)
+            except (OSError, RuntimeError) as exc:
+                raise RuntimeError("Missing or invalid local wheel: " + name) from exc
+            require(hasher.hexdigest() == checksum, "Integrity failure: " + name)
+            verified += 1
+    if missing and args.offline:
+        examples = ", ".join(missing[:3])
+        raise RuntimeError(
+            f"Offline wheels missing: {len(missing)} of {len(required)}. "
+            f"Examples: {examples}. Supply the reviewed files with --wheelhouse."
+        )
+    if args.dry_run:
+        print(f"Local wheels verified: {verified}. Downloads needed: {len(missing)}.")
+        if not args.wheel:
+            print("The MAVRIS wheel will be built and verified during installation.")
+
+
 def collect(profile, args, folder):
     items = list(pins(profile))
     stage = "Build" if profile == BUILD else "Runtime"
@@ -233,14 +284,7 @@ def collect(profile, args, folder):
         for index, (name, checksum, url) in enumerate(items, 1):
             dest = folder / name
             if not dest.exists():
-                source = next(
-                    (
-                        base / name
-                        for base in args.wheelhouse
-                        if os.path.lexists(base / name)
-                    ),
-                    None,
-                )
+                source = local_wheel(args.wheelhouse, name)
                 if source:
                     stage_wheel(source, dest, 128 << 20)
                 else:
@@ -1099,17 +1143,26 @@ def install(args):
         "·",
         "wheel" if args.wheel else "source",
     )
+    required = {WHEEL: DIGEST} if args.wheel else {}
     for profile in (
         [LOCKS[sys.platform]] if args.wheel else [BUILD, LOCKS[sys.platform]]
     ):
         try:
-            require(list(pins(profile)), "Empty dependency profile")
+            items = list(pins(profile))
+            require(items, "Empty dependency profile")
+            for name, checksum, _ in items:
+                require(
+                    required.setdefault(name, checksum) == checksum,
+                    "Conflicting wheel pins",
+                )
         except OSError as exc:
             raise RuntimeError(
                 "Missing or unreadable dependency lock or source list; restore the reviewed checkout"
             ) from exc
     notices = native_notices(sys.platform)
     if args.dry_run:
+        if not BUNDLE_ONLY:
+            check_inputs(args, required)
         print("Prerequisites checked only. No installation or scanner verification.")
         return
     if not args.yes:
@@ -1120,6 +1173,8 @@ def install(args):
             in ("y", "yes"),
             "Cancelled",
         )
+    if not BUNDLE_ONLY and args.offline:
+        check_inputs(args, required)
     lib.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock(lib / "setup.lock"), tempfile.TemporaryDirectory() as tmp:
         plan(args)
@@ -1318,7 +1373,11 @@ def main():
         help="Never download wheels; require local files",
     )
     parser.add_argument("--yes", action="store_true")
-    parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Check prerequisites and local wheel hashes without downloads or installation",
+    )
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--upgrade", action="store_true")
     group.add_argument("--repair", action="store_true")
