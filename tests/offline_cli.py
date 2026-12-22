@@ -56,7 +56,7 @@ def deny_notification(sec, fd):
         sec.seccomp_notify_free(req, resp)
 
 
-def loopback_controls(sec, monitor=None, fd=None):
+def loopback_controls(sec, monitor=None, fd=None, *, sandbox=(), env=None, cwd=None):
     """Same six grandchild operations with and without the inherited filter."""
     import select
     import socket
@@ -81,7 +81,8 @@ with socket.socket(family, kind) as s:
         assert mode == "allow"
 print(os.getpid())
 """
-    mode = "deny" if monitor is not None else "allow"
+    assert not (sandbox and monitor is not None)
+    mode = "deny" if sandbox or monitor is not None else "allow"
     for host, family in (("127.0.0.1", socket.AF_INET), ("::1", socket.AF_INET6)):
         for op in ("connect", "sendto", "sendmsg"):
             tcp = op == "connect"
@@ -94,6 +95,7 @@ print(os.getpid())
                     receiver.listen(1)
                 python = [sys.executable, "-IB", "-c"]
                 nested = [
+                    *sandbox,
                     *python,
                     "import subprocess,sys; subprocess.run(sys.argv[1:], check=True, timeout=10)",
                     *python,
@@ -103,7 +105,9 @@ print(os.getpid())
                     op,
                     mode,
                 ]
-                with subprocess.Popen(nested, stdout=subprocess.PIPE) as child:
+                with subprocess.Popen(
+                    nested, stdout=subprocess.PIPE, env=env, cwd=cwd
+                ) as child:
                     if monitor is not None:
                         assert monitor.poll(5000) == [(fd, select.POLLIN)]
                         pid, nr = deny_notification(sec, fd)
@@ -113,6 +117,8 @@ print(os.getpid())
                     if monitor is not None:
                         assert int(output) == pid != child.pid
                         assert not monitor.poll(50)
+                    if mode == "deny":
+                        assert int(output) > 0 and int(output) != child.pid
                         assert not select.select([receiver], [], [], 0.05)[0]
                     elif tcp:
                         receiver.accept()[0].close()

@@ -18,6 +18,42 @@ import offline_cli
 
 
 class SetupTests(unittest.TestCase):
+    def test_mac_provisioning_event_sequence(self):
+        # Replay synthetic audit events only. No installer or sandbox is started.
+        from mac_offline_controls import DRIVER, SANDBOX
+
+        prefix = [*SANDBOX, "/fixture/python", "-IB", "-m"]
+        create = [*prefix, "venv", "fixture"]
+        pip = [*prefix, "pip", "--isolated", "--disable-pip-version-check", "--no-cache-dir"]
+        install = [*pip, "install", "--no-index", "--only-binary=:all:", "--require-hashes"]
+        check = [*pip, "check"]
+        doctor = ["/fixture/bin/mavris", "--doctor"]
+        valid = [create, install, check, doctor, doctor]
+        with tempfile.TemporaryDirectory() as tmp:
+            fixture = Path(tmp) / "events.py"
+            for case, events in enumerate((
+                valid,
+                [create[3:], *valid[1:]],
+                [create, install[:-1], *valid[2:]],
+                [create, install, check[3:], doctor, doctor],
+                [create, check, install, doctor, doctor],
+                valid[:-1],
+                [*valid, doctor],
+            )):
+                with self.subTest(case=case):
+                    fixture.write_text(
+                        f"import sys\nfor cmd in {events!r}:\n"
+                        "    sys.audit('subprocess.Popen', cmd[0], cmd, None, None)\n"
+                    )
+                    driver = f"profile={SANDBOX!r}\n" + DRIVER
+                    result = subprocess.run(
+                        [sys.executable, "-IB", "-c", driver, fixture],
+                        capture_output=True, timeout=5,
+                    )
+                    self.assertEqual(result.returncode == 0, case == 0)
+                    if case:
+                        self.assertIn(b"AssertionError", result.stderr)
+
     def test_strict_provisioning_needs_explicit_consent(self):
         import io
         import mac_provision_tree as probe

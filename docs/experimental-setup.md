@@ -590,7 +590,7 @@ See [platform results](platform-support.md#discovery-and-setup--77f99f2).
 
 ### Linux offline observer controls
 
-Use the [dev39 offline archive and separately verified digest](licensing.md#dev39-preflight-revision)
+Use the [dev40 offline archive and separately verified digest](licensing.md#dev40-packaging)
 in a disposable, unprivileged Debian ARM64 container with networking
 disabled and both loopback families available. This test is not part
 of normal setup. It requires libseccomp notification support.
@@ -607,7 +607,7 @@ The observer must still report that call. In a separate synthetic
 rehearsal a caller ignored a refused UDP send and exited zero; the
 observer failed the rehearsal and identified `sendto`.
 
-22 December 2026 · dev39 preflight archive, local Debian ARM64 container.
+22 December 2026 · dev39 preflight and dev40 archives, local Debian ARM64 container.
 The unfiltered grandchildren delivered all six controls (TCP connect,
 UDP sendto and UDP sendmsg over IPv4 and IPv6). The observer refused
 all six before and all six after the rehearsal. It saw the intentionally
@@ -1622,6 +1622,31 @@ configuration. Repair restored the missing extension and launcher.
 Uninstallation preserved all six runs and the unrelated marker.
 
 ### Mac provisioning descendants
+
+**For a desktop Mac, use the [nonfatal test](../tests/mac_offline_controls.py).**
+It runs the offline installer in temporary storage and tests network
+denial without asking macOS to terminate Python. Use the [reviewed
+dev40 archive](licensing.md#dev40-packaging) and verify its digest first.
+
+    python3.12 -IB tests/mac_offline_controls.py "$ARCHIVE" "$SHA256"
+
+On Apple Silicon, macOS 27.3 and CPython 3.12.16, an audit hook in the
+installer process confirmed that environment creation, pip installation
+and pip check used the tested sandbox profile. The hook checked argument
+lists without replacing the commands. Both doctor launches were separate
+from those three stages. The offline lifecycle passed, including damaged
+library repair and removal. A separate [event replay](../tests/test_setup.py)
+accepted the expected sequence and rejected all six incorrect sequences.
+
+Before and after installation, grandchildren tried TCP connect, UDP
+sendto and UDP sendmsg over IPv4 and IPv6 against temporary local
+listeners. Each restricted batch ran between two unrestricted batches.
+Across both rounds, 24/24 unrestricted operations reached the listener.
+All 12 restricted calls returned a permission error without delivery.
+The controls test inheritance in separate processes, not whether pip
+or a scanner attempted a connection. C05 remains open.
+
+#### Historical strict test on a dedicated host
 
 The [provisioning test](../tests/mac_provision_tree.py) checks whether
 the installer's network restriction reaches subprocesses such as the pip
