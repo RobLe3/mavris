@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [internal ARM64 archives](licensing.md#dev22-packaging)
+The two [internal ARM64 archives](licensing.md#dev23-packaging)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev22-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev22-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev23-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev23-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -110,7 +110,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev22-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev23-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -227,7 +227,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev22-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev23-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -236,7 +236,7 @@ and temporary staging. Use only a reviewed candidate and approved wheel set.
 To test a **live download** from the pinned wheel URLs, explicitly pass
 `--download-source` instead of `--previous`:
 
-    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev22-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev23-py3-none-any.whl /path/to/wheels
 
 Only the initial interactive install uses the network. The test answers
 the confirmation prompt and supplies no wheel, wheelhouse or offline flag
@@ -870,3 +870,29 @@ whether the report opens and whether the next action is clear. Automated
 checks cover the guidance, report contents and exit code. They do not measure
 human comprehension or adoption. For voluntary feedback, tell us where you
 stopped or which instruction you had to look up. Omit local paths and reports.
+
+### Dev23 Apple Silicon check
+
+22 December 2026 · [Exact build identifiers](licensing.md#dev23-packaging).
+The same two-command test took 60.20 s for online setup and 0.11 s for
+Quick in one disposable home. The installer reported 12 wheel verification
+checkpoints. The test recorded exit 30 and an HTML report path, not a
+human assessment of the interface.
+
+The separate offline rehearsal verified 226 manifest entries, 90 wheels
+including MAVRIS, 141 installed notice members and 159 native members. It
+checked both launchers, no automatic model scan and removal with retained
+state. The [template example](preview/README.md) returned PASS, targeted
+BLOCK, full BLOCK and REVIEW in that order. The Linux archive was checked
+as data only for this build. No new Linux execution result is claimed.
+
+The separate dev22 → dev23 lifecycle rehearsal used the previous installer
+from 62d7d97 in a disposable home. An active audit lock prevented replacement
+and removal. Invalid configuration and cancellation of a staged upgrade left
+the previous release usable. A subsequent upgrade and repair retained the
+history and custom configuration. The CLI and module rejected substituted
+state. Default removal kept the test model, reports, registry, settings and
+unmanaged file. No existing user installation was upgraded.
+
+Mac test results: 158/158 audit, 19/19 setup, 25/25 release and 28/29
+evidence checks passed, with one Linux-only libseccomp test skipped.

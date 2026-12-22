@@ -47,7 +47,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "06d500746b2b78ca1e00c8cc3497c150bcab7505761014bcab05274b081a8eec"
+SDIST_HASH = "47d426851b1c788a738bb8039939ebd49eb7cc8a1c5a8ea8c3594b0af71e33e1"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (
@@ -402,7 +402,9 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
             basename = member.rsplit("/", 1)[-1]
             if NATIVE.search(basename):
                 with archive.open(i) as stream:
-                    if name == "yara-python" and "libcrypto" in basename.lower():
+                    if name == "cryptography" or (
+                        name == "yara-python" and "libcrypto" in basename.lower()
+                    ):
                         crypto[member] = read_markers(stream)
                         native[member] = crypto[member][0]
                     else:
@@ -423,6 +425,8 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
     native_notices = {}
     if name == "yara-python":
         native_notices = crypto_evidence(expected, crypto, out)
+    elif name == "cryptography":
+        native_notices = crypto_evidence(expected, crypto, out, package=name)
     elif name == "scipy" and target == "darwin":
         native_notices = scipy_mac_evidence(expected, native, notices)
         quadmath_notice(ROOT, out)
@@ -478,7 +482,36 @@ YARA_CRYPTO = {
         "3.5.0",
     ),
 }
+# Exact reviewed extension bytes; marker evidence, not proof of linkage.
+PYCA_CRYPTO = {
+    "bd30acaa76c9f3a0037cb2a9250558bf207b98b9fc97dc1322654986f8a789c2": (
+        "cryptography/hazmat/bindings/_rust.abi3.so",
+        "6d46b9ff26015da65d7433cb30bd0fd886ca24babd6cec147402f6f5eca31793",
+        "4.1.1",
+    ),
+    "ebbced27e4707c8871ba65533b3375a2686592f14a5e928d8006ecce8d548c95": (
+        "cryptography/hazmat/bindings/_rust.abi3.so",
+        "2108c3133e235f810be6fed3428a39a7e4dc9f8c2ed9a2ddf29fba8f774e7c26",
+        "4.1.1",
+    ),
+    "da039a0be9bf0d9f45d9993dc73335791f254049fb0acedf83b8af86d6dd99d4": (
+        "cryptography/hazmat/bindings/_rust.abi3.so",
+        "1d04660d43e287bafb1505f558e6d79e807a451a654c1c8a1c383a31ae4b6ba0",
+        "4.1.1",
+    ),
+    "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854": (
+        "cryptography/hazmat/bindings/_rust.pyd",
+        "2ae1a27cbab160132751b03aea62b83a397ba1c050e17e786204c1061dc3468b",
+        "4.1.1",
+    ),
+}
 CRYPTO_NOTICES = {
+    "4.1.1": (
+        "OpenSSL 4.1.1 1 Dec 2026",
+        "e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/LICENSE.txt",
+        "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+        "Apache-2.0",
+    ),
     "1.1.1w": (
         "OpenSSL 1.1.1w  11 Sep 2023",
         "e04bd3433fd84e1861bf258ea37928d9845e6a86/LICENSE",
@@ -559,16 +592,20 @@ def scipy_mac_evidence(wheel_digest, native, notices):
     return evidence
 
 
-def crypto_evidence(wheel_digest, observed, out):
-    pin = YARA_CRYPTO.get(wheel_digest)
-    require(pin is not None, "Unreviewed YARA wheel")
+def crypto_evidence(wheel_digest, observed, out, *, package="yara-python"):
+    tables = {"yara-python": YARA_CRYPTO, "cryptography": PYCA_CRYPTO}
+    require(package in tables, "Unknown OpenSSL component")
+    pin = tables[package].get(wheel_digest)
+    require(pin is not None, f"Unreviewed {package} wheel")
     if not pin:
         require(not observed, "Unexpected libcrypto member")
         return {}
     member, checksum, release = pin
     marker, source, notice, terms = CRYPTO_NOTICES[release]
-    require(observed == {member: (checksum, [marker])}, "YARA library evidence changed")
-    path = ROOT / "LICENSES" / f"OpenSSL-{release}.txt"
+    require(observed == {member: (checksum, [marker])}, "OpenSSL evidence changed")
+    # Both immutable upstream revisions have the same license Git blob.
+    copy = "3.5.0" if release == "4.1.1" else release
+    path = ROOT / "LICENSES" / f"OpenSSL-{copy}.txt"
     require(not path.is_symlink() and path.stat().st_size <= 32768, "Unsafe notice")
     data = path.read_bytes()
     require(hashlib.sha256(data).hexdigest() == notice, "Changed OpenSSL notice")
@@ -582,6 +619,21 @@ def crypto_evidence(wheel_digest, observed, out):
             scope="Unmodified source notice for observed marker only; binary provenance, patches and redistribution unresolved",
         )
     }
+
+
+def check_notice_copy(name, path, notices):
+    """Match the named wheel member, not just any digest in the inventory."""
+    members = []
+    if name in {"LICENSE", "NOTICE.md"}:
+        members.append(f"mavris-{setup.VERSION}.dist-info/licenses/{name}")
+    if name in {"NOTICE.md", "THIRD_PARTY_NOTICES.md"} or name.startswith("LICENSES/"):
+        members.append("mavris/" + name)
+    if members:
+        checksum = digest(path)
+        require(
+            all(notices.get(member) == checksum for member in members),
+            "Packaged notice mismatch: " + name,
+        )
 
 
 def library_properties(row, member):
@@ -1090,14 +1142,10 @@ def generate(args, out):
         "scripts/crypto_markers.py",
         *(p for profile in profiles.values() for p in profile[::2]),
     ):
-        if name == "LICENSE" or name.startswith("LICENSES/"):
-            require(
-                digest(ROOT / name) in app["notices"].values(),
-                "Packaged notice mismatch",
-            )
         dst = out / name
         dst.parent.mkdir(exist_ok=True, parents=True)
         shutil.copyfile(ROOT / name, dst)
+        check_notice_copy(name, dst, app["notices"])
     require(
         digest(out / setup.WHEEL) == setup.DIGEST
         and digest(out / sdist.name) == SDIST_HASH,

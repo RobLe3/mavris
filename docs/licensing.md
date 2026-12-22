@@ -1252,3 +1252,47 @@ These digests identify builds, not a publisher signature.
 | macOS ARM64 experimental archive | `b7e4d9c5f8547cea674ef5a72bc5c1c0dee61d23537fbc07c8dfea5c18e1714c` |
 | Linux ARM64 experimental archive | `a605aa28aa993bac28876163f7b10c2a06163bca3c9cef4b653b202e62404a7e` |
 | Review SHA256SUMS | `26784122688e935c5c28de0c75bdc6e72b043bff4af7090b635c8dae31b04798` |
+
+## Dev23 packaging
+
+22 December 2026 · Source preview. Private test builds, not signed downloads.
+
+### OpenSSL notice in cryptography
+
+Static inspection of the four locked cryptography 51.0.1 wheels found
+the same OpenSSL 4.1.1 marker in their native extensions. These are the
+macOS and Linux ARM64 targets and the Linux and Windows x86-64 candidates.
+The [review tool](../scripts/release_evidence.py) requires the exact wheel
+digest, member path, member digest and marker for each target.
+
+The [4.1.1 license](https://github.com/openssl/openssl/blob/e6d19b7ea82019f3b12f1dc6c291e4d7bda36e39/LICENSE.txt)
+matched the upstream Git blob `49cc83d2ee29d13453188217f0e4edd70c7f842f`.
+It has the same bytes as the [existing text](../LICENSES/OpenSSL-3.5.0.txt),
+SHA-256 `7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a`.
+The version-specific source link and digest are recorded against each
+extension in its inventory and CycloneDX reports. Both ARM64 archives
+contained that exact text. This comparison does not identify build options,
+patches, other linked components or binary redistribution rights.
+
+The exporter now compares the final copies of the application license and
+notices with **their own** wheel paths. This prevents a different notice
+from passing merely because its digest exists elsewhere in the package.
+The release suite passed 25 tests, including wrong member, marker, package
+and notice controls. The wheel and source allowlists passed. Six XML SBOMs
+validated and all 212 review manifest entries matched.
+
+The [December 22 OSV export](#dev17-advisory-comparison-against-release-inventories)
+was checked against all six new inventories and locks. Of 97 distinct
+Python package/version pairs, 27 had relevant records, none matched an
+affected range and none were ambiguous. The remaining 70 had no active
+record. This does **not** clear native libraries. Output SHA-256:
+`a58f3907b181cdbd737f2debdaec8a67ab060967ebe34de91855d983efde54e2`.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `47d426851b1c788a738bb8039939ebd49eb7cc8a1c5a8ea8c3594b0af71e33e1` |
+| Wheel | `8b2766e8573351632b43d1ddd823a03204f87c77a46472fed21d6dd309422cd7` |
+| Setup script (checkout) | `d02427d4016b10d54e019c5afa8f0d73a9bfb5714224365917a7f72006808fe7` |
+| macOS ARM64 experimental archive | `5069793885a6ec084d9f1bedce7e87f196fc46179460b612dba8c2802bfa3dc0` |
+| Linux ARM64 experimental archive | `4cccc47a60d856e5474ffbc481e947da62e85360464be42829fa8848144d9686` |
+| Review SHA256SUMS | `728adcb304c692849c63ae56734c94b8558fc0ed2911526554411eec8de804b4` |

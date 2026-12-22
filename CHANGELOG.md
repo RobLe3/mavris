@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev23 · source preview
+
+- Link to a worked example of unchanged weights and a changed template.
+- Bind OpenSSL notices to four reviewed cryptography extensions. Reject
+  exported notices that differ from their named application wheel members.
+
 ## 1.1.0.dev22 · source preview
 
 - Show verified wheel counts during setup. Read scan priorities and next steps

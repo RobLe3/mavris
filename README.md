@@ -12,12 +12,15 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev22** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev23** — Apple Silicon first. Use a disposable
 > account for preview builds. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
 
-**Just curious?** [Try the desktop mockup](docs/preview/README.md) from a local
-checkout. It uses simulated results. The command line runs real scans.
+**[See a real scan without installing anything →](docs/preview/README.md)**
+We changed one chat template in a synthetic package. The weights still
+matched. See why MAVRIS blocked the change and what it could tell without
+a trusted copy of the template. The [desktop mockup](docs/preview/README.md#try-the-desktop-mockup)
+is a separate simulation.
 
 ## Why scan a local model?
 
@@ -208,13 +211,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev22-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev23-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev22-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev23-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev22-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev23-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -236,7 +239,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev22-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev23-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or

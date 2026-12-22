@@ -138,6 +138,47 @@ class EvidenceTests(unittest.TestCase):
                 ):
                     release.crypto_evidence(wheel, valid, out)
 
+    def test_cryptography_notice_cannot_cross_packages_or_wheels(self):
+        with tempfile.TemporaryDirectory() as work:
+            out = Path(work)
+            (out / "LICENSES").mkdir()
+            for wheel, (member, checksum, release_id) in release.PYCA_CRYPTO.items():
+                marker, source, notice, _ = release.CRYPTO_NOTICES[release_id]
+                valid = {member: (checksum, [marker])}
+                result = release.crypto_evidence(
+                    wheel, valid, out, package="cryptography"
+                )
+                self.assertTrue(result[member]["source"].endswith(source))
+                self.assertEqual(result[member]["notice_sha256"], notice)
+                self.assertEqual(release.digest(out / "LICENSES" / (notice + ".txt")), notice)
+                with self.assertRaises(RuntimeError):
+                    release.crypto_evidence(wheel, valid, out)
+                for bad in (
+                    {},
+                    {"another": valid[member]},
+                    {member: ("0" * 64, [marker])},
+                    {member: (checksum, ["wrong"])},
+                    {**valid, "extra": valid[member]},
+                ):
+                    with self.assertRaises(RuntimeError):
+                        release.crypto_evidence(wheel, bad, out, package="cryptography")
+
+    def test_exported_notices_must_match_their_own_members(self):
+        with tempfile.TemporaryDirectory() as work:
+            copy = Path(work) / "copy"
+            copy.write_bytes(b"fixture")
+            checksum = release.digest(copy)
+            for name in ("THIRD_PARTY_NOTICES.md", "NOTICE.md", "LICENSE", "LICENSES/test.txt"):
+                meta = f"mavris-{release.setup.VERSION}.dist-info/licenses/{name}"
+                valid = {"mavris/" + name: checksum, meta: checksum}
+                release.check_notice_copy(name, copy, valid)
+                with self.assertRaises(RuntimeError):
+                    release.check_notice_copy(name, copy, {"other": checksum})
+                with self.assertRaises(RuntimeError):
+                    release.check_notice_copy(name, copy, {key: "0" * 64 for key in valid})
+            with self.assertRaises(RuntimeError):
+                release.check_notice_copy("NOTICE.md", copy, {"mavris/NOTICE.md": checksum})
+
     def test_portable_layout(self):
         layout = {}
         for path in ("toy/Café.py", "toy.data/scripts/mavris", "toy/regular.py"):

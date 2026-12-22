@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev22"
+APP = "1.1.0.dev23"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -62,7 +62,8 @@ def summary_lines(report):
     if "primary_decisions" not in c:
         yield "Earlier report format. See the recorded totals for coverage."
         return
-    yield f"{mode.upper()} · {c['discovered']} candidates · {c['elapsed_seconds']} s · exit {c['exit']}"
+    label = "candidate" if c["discovered"] == 1 else "candidates"
+    yield f"{mode.upper()} · {c['discovered']} {label} · {c['elapsed_seconds']} s · exit {c['exit']}"
     if not c["discovered"]:
         yield "No candidates found. Check the path and discovery scope. No approval."
     if c["coverage_errors"]:
