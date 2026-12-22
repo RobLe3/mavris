@@ -97,14 +97,14 @@ def check_inputs(work, link):
     assert all(counts[path] == count for path, count in expected.items())
 
 
-def build(root, marker, source, tools):
+def restricted_runner(root, marker, *, epoch="1780000000"):
     root.mkdir(mode=0o700)
     env = dict(
         HOME=str(root),
         TMPDIR=str(root),
         PATH=CLT + "/usr/bin:/usr/bin:/bin",
         LANG="en_US.UTF-8",
-        SOURCE_DATE_EPOCH="1780000000",
+        SOURCE_DATE_EPOCH=epoch,
         MACOSX_DEPLOYMENT_TARGET="15.0",
         ARCHFLAGS="-arch arm64",
         CFLAGS="-O2 -g0 -fstack-protector-strong -MMD",
@@ -153,6 +153,11 @@ def build(root, marker, source, tools):
 
     run(sys.executable, "-c", PROBE, marker)
     run(sys.executable, "-m", "venv", "--without-pip", root / "venv")
+    return run
+
+
+def build(root, marker, source, tools):
+    run = restricted_runner(root, marker)
     # Only the hash-pinned pure Python build wheel is unpacked, never a
     # dependency resolved by setup.py or a wheel selected by filename.
     with zipfile.ZipFile(tools) as wheel:
@@ -193,10 +198,95 @@ def build(root, marker, source, tools):
     return raw.getvalue()
 
 
+SDIST = "8fd9d1c212dc8f5cbbc6a3111c2d190a02e0540cc175afbc2c320d2f1eea2433"
+STANDARD = "eba26e94583516c0f431298dff624ab795e5f39102d05f01b7fa1356e3a9e380"
+TRIAL = "83cfac417d2ab33b516022b19dd5a05b7f42748c28379aae3d9fd54b586c5678"
+
+
+def application(root, marker, sdist, wheelhouse, scanner):
+    """Rebuild both Mac comparison inputs. Nothing leaves temporary storage."""
+    if hashlib.sha256(scanner).hexdigest() != WHEEL:
+        raise ValueError("unapproved scanner input")
+    with zipfile.ZipFile(io.BytesIO(scanner)) as wheel:
+        extension = wheel.read("yara.cpython-312-darwin.so")
+    source = checked(sdist, SDIST)
+    # Hatchling used its default 2020-02-02 UTC timestamp in both reference wheels.
+    run = restricted_runner(root, marker, epoch="1580601600")
+    with tarfile.open(fileobj=source, mode="r:gz") as archive:
+        archive.extractall(root, filter="data")
+    work = root / "mavris-1.1.0.dev39"
+    locks = work / "requirements"
+    names = dict(
+        csv.reader(
+            (locks / "build-sources.tsv").read_text().splitlines(), delimiter="\t"
+        )
+    )
+    lines = (locks / "build-cp312-macos-arm64.lock").read_text().splitlines()
+    assert len(lines) == len(names) == 8
+    for line in lines:
+        key, checksum = line.split(" --hash=sha256:")
+        filename = Path(names.pop(key.split("==")[0])).name
+        assert filename.endswith("-py3-none-any.whl")
+        with zipfile.ZipFile(checked(wheelhouse / filename, checksum)) as wheel:
+            wheel.extractall(root / "venv/lib/python3.12/site-packages")
+
+    def reproduce(tag, expected):
+        run(
+            root / "venv/bin/python",
+            "-c",
+            "from hatchling.build import build_wheel; build_wheel('dist')",
+            cwd=work,
+        )
+        checked(work / "dist" / f"mavris-1.1.0.dev39{tag}-py3-none-any.whl", expected)
+
+    (work / "dist").mkdir()
+    reproduce("", STANDARD)
+    lock = work / "requirements.lock"
+    old = hashlib.sha256(lock.read_bytes()).hexdigest()
+    lock.write_text(
+        lock.read_text().replace(
+            "92b233aae320ee9e59728ee23f9faf4a423ae407d4768b47c8f0e472a34dbae2", WHEEL
+        )
+    )
+    new = hashlib.sha256(lock.read_bytes()).hexdigest()
+    assert old != new
+    host = work / "app/host.py"
+    text = host.read_text().replace(old, new)
+    start = text.index("            631024,")
+    end = text.index('    ("linux", "arm64"):', start)
+    host.write_text(
+        text[:start] + f"            {len(extension)},\n"
+        f'            "{hashlib.sha256(extension).hexdigest()}",\n'
+        "        ),\n    ),\n" + text[end:]
+    )
+    sources = work / "sources.tsv"
+    sources.write_text(
+        "".join(
+            f"yara-python\tlocal-review-only:{NAME}-cp312-cp312-macosx_15_0_arm64.whl\n"
+            if line.startswith("yara-python\t")
+            else line
+            for line in sources.read_text().splitlines(True)
+        )
+    )
+    for path in (work / "app/audit.py", work / "pyproject.toml"):
+        path.write_text(
+            path.read_text().replace("1.1.0.dev39", "1.1.0.dev39+yara15opt")
+        )
+    reproduce("+yara15opt", TRIAL)
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inputs", type=Path)
-    folder = parser.parse_args().inputs
+    parser.add_argument(
+        "--application",
+        nargs=2,
+        type=Path,
+        metavar=("SDIST", "BUILD_WHEELS"),
+        help="Also reproduce the two pinned dev39 MAVRIS wheels",
+    )
+    args = parser.parse_args()
+    folder = args.inputs
     if not (
         __debug__
         and sys.flags.isolated
@@ -223,3 +313,6 @@ if __name__ == "__main__":
         second = build(base / "second build", marker, source, tools)
         assert first == second
         print("Two matching local builds:", len(first), "bytes", WHEEL)
+        if args.application:
+            application(base / "app build", marker, *args.application, first)
+            print("Matched dev39 standard and trial wheels:", STANDARD, TRIAL)

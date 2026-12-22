@@ -2978,3 +2978,37 @@ sandbox. The record retains the verifier snapshots and the SHA-256 of
 each complete probe output. Repeated outputs matched within each
 environment; scanner image lists matched the earlier Mac dev39 and
 Linux dev35 records.
+
+### Reproducing the dev39 comparison wheels
+
+The [offline reproduction test](../tests/mac_yara_build.py) can now
+rebuild the standard and [private trial](#dev39-mac-yara-replacement-trial)
+application wheels from the same dev39 source distribution. Supply the
+two YARA build inputs described above, the original dev39 source archive
+and the eight wheels listed in its Mac build lock:
+
+    /opt/homebrew/bin/python3.12 -IB tests/mac_yara_build.py /path/to/inputs \
+        --application /path/to/mavris-1.1.0.dev39.tar.gz /path/to/build-wheels
+
+The test verifies the source archive before extracting it. It checks each
+build wheel against the enclosed lock before unpacking it in a temporary
+environment. After reproducing the standard wheel, it changes only the
+temporary Mac scanner pins, source label and application version. No
+trial wheel is installed or exported. The application builds use the
+reference wheel timestamp (2020-02-02 UTC), not the compiler build epoch.
+Using the latter reproduced the individual files but not the ZIP digest.
+
+22 December 2026 · Apple Silicon, macOS 27.3, Homebrew CPython 3.12.16.
+Two fresh YARA builds matched each other and the original local candidate.
+Both application wheels matched their respective references byte for byte:
+
+| Artifact | SHA-256 |
+|---|---|
+| Input source distribution | `8fd9d1c212dc8f5cbbc6a3111c2d190a02e0540cc175afbc2c320d2f1eea2433` |
+| Standard wheel | `eba26e94583516c0f431298dff624ab795e5f39102d05f01b7fa1356e3a9e380` |
+| Trial wheel | `83cfac417d2ab33b516022b19dd5a05b7f42748c28379aae3d9fd54b586c5678` |
+
+Separate negative controls appended one byte to the candidate YARA wheel,
+the application archive and the Hatchling wheel in turn. All three inputs
+were refused. This demonstrates repeatability on the tested host, not
+independent build attestation, redistributability or a qualified installer.
