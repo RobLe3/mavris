@@ -1098,3 +1098,39 @@ ARM64 container with CPython 3.12.13. The installed Linux wheel passed
 with the Apple Silicon records and retained the [dev28 digest](#dev28-arm64-equivalence).
 These results cover the two ARM64 environments only. See the [build
 fingerprints](licensing.md#dev34-packaging) and [first-use observation](experimental-setup.md#dev34-first-use-and-upgrade).
+
+## Dev35 native scanner checks
+
+[Source 4fa1a09](https://github.com/RobLe3/mavris/commit/4fa1a09)
+checks the YARA extension and bundled libcrypto before starting a scanner
+or reusing an approval. Two builds can share a version number and wheel
+name. A mismatch now stops the affected worker even if package metadata
+still looks correct. This check covers the selected files at startup,
+not subsequent loader behavior, the whole environment or patch status.
+
+| Local ARM64 environment | Shared tests | Evidence tests | Installed signature tests |
+|---|---:|---:|---:|
+| macOS 27.3, CPython 3.12.8 (wheel: 3.12.16) | 172/172 | 32/32 applicable; Linux seccomp resolver skipped | 33/33 |
+| Debian 13 container, CPython 3.12.13 | 172/172 | 33/33 | 33/33 |
+
+The [offline installer test](../tests/offline_cli.py) replaced the two
+native files one at a time with inert files of equal size in disposable
+installations. Both platforms rejected both substitutions with doctor
+exit 40, and passed again after each restoration. The [audit regression](../tests/test_audit.py)
+simulated a mismatch after a trusted fixture passed. The next assessment
+was INCOMPLETE with no worker call or cached approval. The restored
+fixture passed again.
+
+The [wheel exercise](../tests/wheel_cli.py) produced 29 byte-identical
+normalized records across the two platforms, matching the
+[dev28 digest](#dev28-arm64-equivalence). The separate template example
+went from PASS to BLOCK after a change, both targeted and full. Without
+the reference, the same suspicious wording led to REVIEW. These are
+synthetic controls, not findings about installed models.
+
+Mac setup tests passed 21/21 and release controls 38/38, including a
+cross-check of the runtime digests against both locked wheel inventories.
+The Linux observer detected the grandchild control and no covered
+installation network attempts. That observation does not extend to
+macOS. See [build checksums](licensing.md#dev35-packaging). These tests
+do not qualify other architectures or native Windows.

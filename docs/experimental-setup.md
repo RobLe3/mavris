@@ -1223,3 +1223,34 @@ As a control, the same test without the replacement option passed the
 ordinary dev33 → dev34 offline upgrade, interrupted staging, repair and
 removal using the unmodified installer and standard dependency wheels.
 All 21 setup unit tests passed.
+
+## Dev35 first quick scan
+
+How much time did the scanner identity check add? On Apple Silicon
+(macOS 27.3, CPython 3.12.16), the first quick scan took about **119 ms**
+with dev35 versus **112 ms** with dev34. The medians differ by about
+7 ms and the ranges overlap. These six pairs do not isolate the cost of
+hashing or predict how long it takes to discover a large collection.
+
+| Installed wheel | Wall time in milliseconds, in run order | Median |
+|---|---|---:|
+| dev34 | 111.06, 110.43, 129.41, 121.18, 113.64, 109.05 | 112.35 |
+| dev35 | 111.83, 126.68, 129.33, 118.23, 118.59, 119.24 | 118.92 |
+
+After one warm-up per build, the two commands alternated first position,
+starting with dev35. Each ran once in a fresh temporary home:
+`mavris --quick --model inert.gguf` on four bytes (`GGUF`). Timing ran
+from process launch through exit, including state creation and reporting.
+All 12 measured runs returned 30, directed the user to inspect the file,
+produced JSON and HTML with no PASS, and left the input unchanged.
+The new check reads 5,349,216 bytes from two installed Mac libraries,
+separate from the input. Total process I/O and peak memory were not
+measured. No model collection or prior registry was involved.
+
+The separate [upgrade exercise](../tests/setup_cli.py) used a temporary
+Mac home, dev34 from 0e344c0 and [dev35](licensing.md#dev35-packaging).
+An active lock prevented replacement. Failed activation and interrupted
+staging preserved the previous release. The successful upgrade, repair
+of a missing launcher and default uninstall preserved recorded history,
+configuration, reports and the synthetic input. No existing deployment
+was changed.
