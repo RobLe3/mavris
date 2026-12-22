@@ -37,11 +37,10 @@ Refresh source and wheel pins after reviewing packaged README changes.
 
 ## Order and evidence
 
-1. **Reopened: macOS arm64 baseline.** [A16 rechecks](../results/STATUS.md#dev38-mac-candidate-recheck) cover the [metadata correction](platform-support.md#dev38-metadata-inspection). Complete A18 separately. See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),
-   preserve the original 30 cases and extensions, check installation and sandbox
-   positive and negative controls, reconcile full inventory and real read-only
-   reassessment, and record the precise revision and limitations. No changes
-   to deployed code during a run. Do not tag an unresolved candidate.
+1. **macOS arm64 engineering baseline.** The [private dev40+yara15opt
+   assessment](../results/COVERAGE.md#mac-engineering-baseline-dev40yara15opt)
+   closes A18 for that archive only. Reopen affected criteria on material
+   changes. Do not modify deployed code during a run.
 2. **Active: macOS release qualification first.** Inventory OS assumptions before
    adapting the smallest interfaces needed for paths, model locations, filesystem
    identity, process supervision, isolation, resource monitoring and local evidence.

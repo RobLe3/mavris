@@ -239,3 +239,48 @@ not verify these properties. No historical assessment has been changed.
 The [dev40 builds](../docs/licensing.md#dev40-packaging) retain the
 same scanner dependencies. Nothing in these checks resolves the
 native advisory review or installer network observation limits.
+
+## Mac engineering baseline: dev40+yara15opt
+
+**22 December 2026 · A18 satisfied for this private build only.**
+The [dev39 requirement review](#a18-review-of-dev39) and [dev40 index
+correction](#dev40-shard-index-correction) apply to the inspection code
+from ffef5f4. The [replacement installer](../docs/licensing.md#dev40-private-mac-installer)
+recorded at 484f8c0 removes the YARA library that kept that review open.
+This assessment is for archive SHA-256
+`d989ae4d78ca9c2d186275fbf6a9c5a52c8495557d9f640c3c8bc1a79732f2af`
+on macOS 27.3 Apple Silicon, Homebrew CPython 3.12.16. It does not cover
+stock dev40, deployed rc15, other interpreters or future builds.
+
+* **Scanner dependencies.** The [client and verifier review](../docs/licensing.md#openssl-advisory-comparison)
+  at 5a5b1a5 covers the remaining Low version matches for those paths.
+  In a separate local check using [the worker probe](../tests/native_images.py),
+  all 158 installed native files matched the trial inventory before and
+  after eight inert scans: GGUF, Safetensors, Python, NPY, NPZ, pickle,
+  PyTorch ZIP and ONNX. All eight loaded YARA and showed host libcrypto
+  3.5.10, not the bundled 3.5.0 or the pack verifier's cryptography extension.
+  A Python audit hook with before/after synthetic controls recorded only
+  socket creation and urllib3's IPv6 loopback availability check on six
+  inputs, no socket events for NPZ or Python. No DTLS or custom certificate
+  verification path was identified in the selected adapters. This resolves
+  applicability for the reviewed scanner paths, not all native library use.
+  Python events cannot prove the absence of native network attempts.
+* **Operation.** The trial passed 182 audit cases including T01–30, 33
+  pack cases, offline pack CLI controls and 10 report checks. A fresh
+  disposable install from the exact archive took 15.12 s. Both commands
+  produced identical doctor output from outside the checkout. Selected
+  file access succeeded; restricted writes, sibling reads, fork and
+  IPv4/IPv6 TCP and UDP controls were denied with working positive controls.
+  Removal retained the test registry.
+* **Real inputs.** Six runs on two packages reconciled SQLite, JSON and
+  HTML. Full matched the earlier six artifact hashes and both decisions:
+  GGUF REVIEW (missing independent provenance), sharded Safetensors
+  INCOMPLETE (including shard inconsistencies). Incremental reused only
+  the first by metadata and reread the second. Both Quick results remained
+  non-approving. The original 106 file digests were unchanged and the
+  original registry passed its integrity check.
+
+No unresolved v1 implementation blocker was identified for this scope.
+Previously recorded coverage limits still apply. Installer-wide observation,
+redistribution rights and exact release approval remain separate open
+[distribution gates](../docs/qualification/definition-of-done.md).
