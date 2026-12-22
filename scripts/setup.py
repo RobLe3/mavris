@@ -861,53 +861,134 @@ def release_records(release, state, identities):
     return entries
 
 
+def file_stamp(info):
+    return (
+        info.st_dev,
+        info.st_ino,
+        info.st_mode,
+        info.st_size,
+        info.st_ctime_ns,
+        info.st_mtime_ns,
+        info.st_nlink,
+    )
+
+
+def release_removal(release, entries, plan):
+    """Only descend through recorded directories; never follow directory links."""
+
+    device = release.lstat().st_dev
+
+    def visit(root, parent, original):
+        require(original == file_stamp(os.fstat(parent)), "Release directory changed")
+        matched = {}
+        plan[root] = (original, matched)
+        for name in os.listdir(parent):
+            path = root / name
+            key = str(path.relative_to(release))
+            manifest = key == ".mavris-files.json"
+            if not manifest and key not in entries:
+                continue
+            info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+            stamp = file_stamp(info)
+            if stat.S_ISDIR(info.st_mode):
+                if entries.get(key) == ["directory"]:
+                    require(
+                        info.st_dev == device and not path.is_mount(),
+                        "Mounted release directory",
+                    )
+                    child = os.open(name, flags_dir, dir_fd=parent)
+                    try:
+                        visit(path, child, stamp)
+                    finally:
+                        os.close(child)
+                continue
+            if info.st_nlink != 1 or info.st_dev != device:
+                continue
+            if stat.S_ISLNK(info.st_mode):
+                record = ["link", os.readlink(name, dir_fd=parent)]
+            elif stat.S_ISREG(info.st_mode):
+                flags = os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW
+                with os.fdopen(os.open(name, flags, dir_fd=parent), "rb") as stream:
+                    require(
+                        file_stamp(os.fstat(stream.fileno())) == stamp,
+                        "Release file replaced",
+                    )
+                    record = ["file", hashlib.file_digest(stream, "sha256").hexdigest()]
+            else:
+                continue
+            if manifest or entries[key] == record:
+                matched[name] = stamp
+
+    flags_dir = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW
+    root_fd = os.open(release, flags_dir)
+    try:
+        visit(release, root_fd, file_stamp(release.lstat()))
+    finally:
+        os.close(root_fd)
+    require(
+        release in plan and ".mavris-files.json" in plan[release][1],
+        "Incomplete release inspection",
+    )
+
+
+def check_release_files(plan, *, delete=False):
+    for folder, (original, matched) in plan.items():
+        parent = os.open(folder, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            require(
+                file_stamp(os.fstat(parent)) == original,
+                "Release directory changed; stopping removal",
+            )
+            for name, stamp in matched.items():
+                info = os.stat(name, dir_fd=parent, follow_symlinks=False)
+                require(
+                    file_stamp(info) == stamp, "Release file changed; stopping removal"
+                )
+                if delete:
+                    os.unlink(name, dir_fd=parent)
+        finally:
+            os.close(parent)
+
+
 def remove(lib, current, commands, state, mode="keep"):
     if mode != "keep":
         private_file(state / "audit.lock")
     with lock(state / "audit.lock"):
-        owned = []
         identities = {}
-        directories = []
+        plan = {}
+        active = file_stamp(current.lstat())
         for release in lib.glob("release-*"):
             safe_dir(release)
+            require(not release.is_mount(), "Mounted release directory")
             manifest = release / ".mavris-files.json"
             if not os.path.lexists(manifest) and release != current.resolve():
                 continue  # Unmanaged leftovers or an interrupted staging directory
-            directories.append(release)
             entries = release_records(release, state, identities)
-            # Verify paths by walking the actual tree rather than accepting
-            # arbitrary filesystem paths from a manifest.
-            for path in release.rglob("*"):
-                rel = str(path.relative_to(release))
-                if rel not in entries:
-                    continue
-                if path.is_symlink():
-                    record = ["link", str(path.readlink())]
-                elif path.is_dir() and entries[rel] == ["directory"]:
-                    directories.append(path)
-                    continue
-                elif path.is_file():
-                    record = ["file", digest(path)]
-                else:
-                    continue
-                if entries[rel] == record:
-                    owned.append(path)
-            owned.append(manifest)
+            release_removal(release, entries, plan)
         if mode != "keep":
             removal = confirm_removal(state, current.resolve(strict=True), mode)
         for record, identity in identities.items():
             require(
                 private_file(record) == identity, "Release record changed; cancelled"
             )
+        require(
+            current.is_symlink()
+            and file_stamp(current.lstat()) == active
+            and current.resolve() in plan,
+            "Active release changed; cancelled",
+        )
+        check_release_files(plan)
         for path, dest in commands.items():
             if path.is_symlink() and path.readlink() == dest:
                 path.unlink()
         current.unlink()
-        for path in owned:
-            path.unlink()
-        for path in sorted(directories, key=lambda p: len(p.parts), reverse=True):
-            with contextlib.suppress(OSError):
-                path.rmdir()
+        check_release_files(plan, delete=True)
+        for path in reversed(plan):
+            # Removing managed children changes directory times and link counts.
+            # Remove only empty directories with the original device and inode.
+            if file_stamp(path.lstat())[:3] == plan[path][0][:3]:
+                with contextlib.suppress(OSError):
+                    path.rmdir()
             if path.parent == lib and path.exists():
                 print("Modified or additional files retained in", path.name)
         if mode != "keep":

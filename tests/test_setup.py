@@ -805,6 +805,80 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             self.assertTrue(current.is_symlink())
             self.assertTrue(marker.exists())
 
+    def test_uninstall_rechecks_managed_files_after_confirmation(self):
+        for action in ("edit", "replace", "redirect", "switch"):
+            with self.subTest(action=action), tempfile.TemporaryDirectory() as d:
+                base = Path(d).resolve()
+                state = base / "state"
+                state.mkdir()
+                (state / "audit.lock").touch(mode=0o600)
+                release = base / "release-one"
+                folder = release / "bin"
+                folder.mkdir(parents=True)
+                target = folder / "component"
+                target.write_bytes(b"installed")
+                marker = release / ".mavris-state"
+                marker.write_text(str(state))
+                marker.chmod(0o600)
+                manifest = release / ".mavris-files.json"
+                manifest.write_text(json.dumps(setup.contents(release)))
+                manifest.chmod(0o600)
+                current = base / "current"
+                current.symlink_to(release.name)
+                cmd = base / "mavris"
+                cmd.symlink_to(current / "bin/component")
+                external = base / "external"
+                external.mkdir()
+                (external / "component").write_bytes(b"installed")
+
+                def change(*args):
+                    if action == "edit":
+                        target.write_bytes(b"new bytes")
+                    elif action == "replace":
+                        target.rename(base / "saved")
+                        target.write_bytes(b"installed")
+                    elif action == "redirect":
+                        folder.rename(base / "saved")
+                        folder.symlink_to(external)
+                    else:
+                        current.unlink()
+                        current.symlink_to(external)
+                    return {}, None
+
+                with (
+                    patch.object(setup, "confirm_removal", side_effect=change),
+                    patch.object(setup, "clear_state") as clear,
+                ):
+                    with self.assertRaises((RuntimeError, OSError)):
+                        setup.remove(
+                            base, current, {cmd: cmd.readlink()}, state, "reset"
+                        )
+                    clear.assert_not_called()
+                self.assertTrue(current.is_symlink() and cmd.is_symlink())
+                self.assertTrue(manifest.exists() and marker.exists())
+                self.assertEqual((external / "component").read_bytes(), b"installed")
+                self.assertEqual(
+                    target.read_bytes(),
+                    b"new bytes" if action == "edit" else b"installed",
+                )
+
+    def test_release_plan_rechecks_at_unlink(self):
+        with tempfile.TemporaryDirectory() as d:
+            folder = Path(d)
+            item = folder / "component"
+            item.write_bytes(b"old")
+            plan = {
+                folder: (
+                    setup.file_stamp(folder.lstat()),
+                    {item.name: setup.file_stamp(item.lstat())},
+                )
+            }
+            setup.check_release_files(plan)
+            item.write_bytes(b"updated")
+            with self.assertRaisesRegex(RuntimeError, "changed"):
+                setup.check_release_files(plan, delete=True)
+            self.assertEqual(item.read_bytes(), b"updated")
+
     def test_remove_owned_only(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d).resolve()
@@ -829,11 +903,19 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
                 entries["../example.gguf"] = ["file", setup.digest(user_file)]
                 (release / ".mavris-files.json").write_text(json.dumps(entries))
                 (release / ".mavris-files.json").chmod(0o600)
+                shared = release / "shared"
+                if n == 2:
+                    os.link(owned / "tool", shared)
                 modified.write_text("keep")
                 (release / "extra").mkdir()
                 setup.remove(base, current, {}, state)
                 self.assertEqual(user_file.read_bytes(), b"GGUF")
-                self.assertFalse(owned.exists())
+                self.assertFalse((owned / "link").is_symlink())
+                if n == 1:
+                    self.assertFalse(owned.exists())
+                else:
+                    self.assertEqual((owned / "tool").read_bytes(), b"installed")
+                    self.assertTrue(shared.samefile(owned / "tool"))
                 self.assertEqual(modified.read_text(), "keep")
                 self.assertTrue((release / "extra").is_dir())
 

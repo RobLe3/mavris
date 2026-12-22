@@ -183,7 +183,10 @@ data removal if another installation depends on that state.
 * **Application only (default):** `./install.sh --uninstall` or
   `./install.sh --uninstall --keep-data` removes managed commands and
   matching installed files. Configuration, rules, registry and reports
-  remain. Modified or unrelated files can remain in the install directory.
+  remain. Modified, multiply linked or unrelated files can remain in the
+  install directory. If setup reports a change during removal, stop other
+  activity in the installation directory and inspect it before trying
+  again. See [removal checks](#dev35-removal-checks).
 * **Application and personal settings:** `./install.sh --uninstall --reset-config`
   replaces config.toml with verified defaults. Confirm by typing
   `RESET MAVRIS CONFIG`. This loses configured trust references, custom roots
@@ -1385,3 +1388,37 @@ synthetic template checks, refusal to reuse a result with a missing
 native scanner library, offline repair, fresh verification and removal.
 Linux observed both grandchild controls and no covered network attempts
 during the exercise. The Mac exercise did not trace all descendants.
+
+## Dev35 removal checks
+
+Earlier installers checked the release manifest after a confirmation
+prompt but could still remove files that had changed while waiting for
+the answer. The installer now checks the active release link and the
+identities of managed directories and files before detaching either
+command. It compares device, inode, mode, size, change and modification
+times and link count. Only directories listed in the manifest are
+visited. Symlinks are compared as links, not followed to their targets.
+Files with additional hard links are left in place.
+
+During removal the installer opens each recorded directory again,
+checks its identity and rechecks each selected entry relative to that
+directory immediately before unlinking it. Only empty directories with
+matching identities are removed. A change after deletion starts can
+still leave a partial installation. Checking a name and unlinking it
+are separate operations. Do not edit the installation while removing it.
+
+The [setup regression](../tests/test_setup.py) tested an in-place edit,
+replacement with identical bytes, a redirected directory and a changed
+active link during simulated confirmation. All four controls failed on
+1e29ee2 and stopped removal before command detachment on the revised
+Mac installer. A separate control changed a file after the first check
+and verified it was retained. Apple Silicon passed 28/28 setup tests
+and 43/43 release tests. The Linux ARM64 container passed 27 setup tests
+and skipped the Mac sandbox test.
+
+Both [revised offline archives](licensing.md#dev35-packaging) passed
+`tests/offline_cli.py --test-removal` in disposable ARM64 homes. The
+exercise reset configuration, verified retained history and publisher
+pins after reinstall, refused unsafe removals, then confirmed purge of
+the test state while retaining the synthetic model. Linux also used
+`--linux-egress-control`. Neither exercise touched a real user's registry.

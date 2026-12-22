@@ -2212,6 +2212,23 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `96d68b29d3176ec9f6f6e153f0289a774fb94eb4c0cc38a3fbacd05b9e006199` |
+| Linux ARM64 experimental archive | `60a7df3b887e622368095b97e9c8427bda8935d41410c3ad54cbc8c28a9a426d` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `a128c6adc0e97c4283fa040f43be4c400963a932f359bf8c2be32f588304bc0e` |
+| Review SHA256SUMS | `e4cb14cc6db3df847d32d5f8e033cd091a162be81fcfe6543659623225d78b25` |
+
+The [removal checks](experimental-setup.md#dev35-removal-checks) changed
+the installer, SBOM and manifest inside each ARM64 archive. Application
+and dependency wheels are unchanged. All 221 review checksums matched;
+593 text records passed the private-content check. Dependency wheels
+were checked by lock only.
+
+### Dev35 lock snapshot build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `e177aeec3c1815ab0107c345fc8af694194c5aeb7960c6d6cff4e229d1b52492` |
 | Linux ARM64 experimental archive | `1f6ff7b334408c743b33d6ae13e6e328e4feb0c291494dfa5b62db452430c87e` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
