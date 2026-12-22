@@ -12,8 +12,46 @@ import json
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import setup
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import offline_cli
+
 
 class SetupTests(unittest.TestCase):
+    def test_installed_members_match_only_the_staged_bytes(self):
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            library = home / ".local/lib/mavris-wheels"
+            site = library / "release-one/lib/python3.12/site-packages"
+            site.mkdir(parents=True)
+            (library / "current").symlink_to("release-one")
+            row = {"wheel": "fixture.whl"}
+            for group, name in (("notices", "LICENSE"), ("native", "dummy.dylib")):
+                path = site / name
+                path.write_bytes(group.encode())
+                row[group] = {name: setup.digest(path)}
+
+            def verify():
+                return offline_cli.installed_members(home, {"fixture": row})
+
+            self.assertEqual(verify(), {"notices": 1, "native": 1})
+            for name in ("LICENSE", "dummy.dylib"):
+                path = site / name
+                original = path.read_bytes()
+                path.write_bytes(b"!" + original[1:])
+                with self.assertRaises(AssertionError):
+                    verify()
+                path.unlink()
+                with self.assertRaises(FileNotFoundError):
+                    verify()
+                external = home / name
+                external.write_bytes(original)
+                path.symlink_to(external)
+                with self.assertRaises(AssertionError):
+                    verify()
+                path.unlink()
+                external.rename(path)
+            self.assertEqual(verify(), {"notices": 1, "native": 1})
+
     def test_setup_command_cancellation(self):
         # Send a real termination request only to the disposable test interpreter.
         control = """import os, signal, sys, threading

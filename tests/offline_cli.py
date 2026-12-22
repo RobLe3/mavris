@@ -137,6 +137,32 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def installed_members(home, inventory):
+    """Check what pip actually installed, not just the input wheel archive."""
+    library = (home / ".local/lib/mavris-wheels").resolve(strict=True)
+    release = (library / "current").resolve(strict=True)
+    assert library.is_relative_to(home) and release.parent == library
+    site = release / "lib/python3.12/site-packages"
+    assert site.resolve(strict=True) == site
+    counts = {}
+    seen = set()
+    for group in ("notices", "native"):
+        count = 0
+        for row in inventory.values():
+            if "wheel" not in row:
+                continue
+            for member, checksum in row[group].items():
+                path = site / member
+                assert path.is_relative_to(site) and path not in seen
+                assert ".." not in path.parts and path.resolve(strict=True) == path
+                assert path.is_file() and digest(path) == checksum, (group, member)
+                seen.add(path)
+                count += 1
+        assert count > 0
+        counts[group] = count
+    return counts
+
+
 def exercise(archive, expected, root, removal):
     assert digest(archive) == expected
     home = root / "Private Ω"
@@ -251,6 +277,7 @@ def exercise(archive, expected, root, removal):
         "Missing, altered and external wheels rejected before installation", flush=True
     )
     assert b"MAVRIS installed" in run([script, "--yes"])
+    print("Installed member digests verified:", installed_members(home, inventory), flush=True)
     doctor = run(["mavris", "--doctor"])
     assert b"startup OK" in doctor and b"match local wheel RECORD" in doctor
     assert run(["model-audit", "--doctor"]) == doctor

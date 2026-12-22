@@ -660,3 +660,37 @@ These tests used disposable state, not the installed rc15 registry. The
 Linux observer detected its controls before and after the normal setup
 with no covered notification during it. The Mac whole-tree observation
 limitation in [C05](#dev4-offline-connection-checks) remains.
+
+### dev17 rehearsal
+
+22 December 2026 · macOS 27.3 arm64 · CPython 3.12.8 · non-root.
+Disposable homes only. The installer from e994ec6 and its pinned dev16
+wheel supplied the prior installation. The replacement wheel and
+[offline archive](licensing.md#scipy-runtime-notices-on-apple-silicon)
+were the dev17 artifacts reviewed at 3015794. No real user registry was
+upgraded or purged.
+
+Evidence against the existing [setup scenarios](qualification-plan.md#setup-regression-matrix-b-14-not-yet-qualified):
+
+- 01, 03–12, 14–16, 18: tests/setup_cli.py --previous exercised a fresh
+  installation and staged upgrade from local wheels, with spaces and Unicode
+  in paths. Both launchers passed doctor from outside the checkout. The
+  installer refused command conflicts, a bad wheel digest and an active lock.
+  Failed activation and interrupted staging left the prior release usable.
+  Repair restored the missing command. Default removal preserved the synthetic
+  registry, configuration, report, unmanaged file and inert model bytes.
+- 02, 17: tests/test_setup.py passed 16/16, including an actual missing
+  interpreter path and simulated incompatible Python, missing modules and
+  unknown CPU. These do not qualify another architecture.
+- 13, 14, 18: tests/offline_cli.py --test-removal verified 216 manifest
+  entries and 90 wheels. Reset and reinstall retained test history and a
+  pinned test key. The installer refused unsafe or unconfirmed removal.
+  Confirmed purge removed the disposable state but left the fixture intact.
+- 19 remains open. The controlled provisioning grandchild failed to connect
+  between two successful loopback controls. This does not observe every
+  process in the installation.
+- 20 remains open. After installation, 141 notice files and 159 native
+  files in site-packages matched the wheel inventory by SHA-256. A separate
+  control rejected missing, changed and symlinked files in both categories.
+  This verifies delivery of inventoried bytes, not whether all required
+  notices were present in the input wheels. See C13 and C14.
