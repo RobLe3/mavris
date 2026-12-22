@@ -73,7 +73,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C02 | Install per-user from pinned artifacts automatically | 992449b [setup_cli.py](../experimental-setup.md#test-record--992449b) | SATISFIED | Offline private installs on both arm64 test targets; [live Mac source install](../experimental-setup.md#live-source-installation-on-apple-silicon) passed, Linux live path untested |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |
 | C04 | Verify legacy command, same state and exits | M migration | SATISFIED | — |
-| C05 | Install complete verified bundle without network attempts | 1389c06 [provisioning controls](../experimental-setup.md#mac-build-step-network-restriction) | IN_PROGRESS | No covered Linux attempts observed; [Python setup guard](../experimental-setup.md#offline-python-guard), [Mac parent traces](../experimental-setup.md#mac-offline-process-observation) exclude descendants; additional targets untested |
+| C05 | Install complete verified bundle without network attempts | 1389c06 [provisioning controls](../experimental-setup.md#mac-build-step-network-restriction) | IN_PROGRESS | No covered Linux attempts observed; [Python setup guard](../experimental-setup.md#offline-python-guard), [Mac parent traces](../experimental-setup.md#mac-offline-process-observation) and [provisioning checks](../experimental-setup.md#mac-provisioning-traces) exclude nested descendants; additional targets untested |
 | C06 | Upgrade preserving state and refusing active audits | 6b78c14 [dev1 to dev2](../experimental-setup.md#dev2-upgrade), [dev31 evidence checks](../experimental-setup.md#dev31-evidence-preservation) | SATISFIED | Managed ARM64 wheels; no source deployment migration |
 | C07 | Repair damaged components without changing evidence | 992449b setup_cli.py | SATISFIED | Deleted entry point and command restored on both arm64 test targets |
 | C08 | Demonstrate rollback after failed upgrade | eb1c2fb [cancellation](../experimental-setup.md#setup-process-groups) | SATISFIED | Interrupted staging and injected failure retained prior commands on both arm64 test targets; not database rollback |
@@ -100,9 +100,9 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E04 | Resolve redistribution rights for each deliverable | P | BLOCKED | C13–14 |
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
 | E06 | Review repository and full history for sensitive content | 83e76af [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
-| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review), [dev31 artifacts](../licensing.md#dev31-rebuild-and-privacy-check) | IN_PROGRESS | Owner accepted retained historical GitHub contact metadata for source visibility only; final artifacts pending |
-| E08 | Validate README, threat model and prominent unsupported scope | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
-| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 83e76af [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
+| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review), [dev33 artifact check](#dev33-source-preview-review) | IN_PROGRESS | Owner accepted retained historical GitHub contact metadata for source visibility only; final artifacts pending |
+| E08 | Validate README, threat model and prominent unsupported scope | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | [Dev33 preview](#dev33-source-preview-review); repeat on final release |
+| E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 83e76af [intake and version check](#private-release-review) | SATISFIED | [Dev33 preview](#dev33-source-preview-review); revalidate on release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | Owner directive, 2026-12-21; [scope](../qualification-plan.md) | SATISFIED | Public GitHub visibility and macOS release authorized; privacy, rights and build gates remain independent |
 
 ### Successor reporting acceptance
@@ -182,6 +182,27 @@ mailbox. Checked internal links and 1.1.0.dev5 in the application, setup,
 project metadata, README, changelog, [release notes](../../RELEASE_NOTES.md),
 wheel METADATA and source PKG-INFO. This verifies consistency, not a stable
 release, response time or external reporting channel.
+
+### Dev33 source preview review
+
+22 December 2026 · 56de978 · E07–09. The [dev33 review directory](../licensing.md#dev33-packaging)
+passed the manifest and privacy checks: 214 entries and 573 text records.
+Third-party wheels were checked against locks, not inspected for private
+content by that check. The package allowlists, code, rules and notice
+bytes matched. E07 remains open for final artifacts.
+
+The README identifies the source preview and native advisory hold before
+installation, separates the Apple Silicon baseline from experimental
+Debian ARM64 and untested platforms, and explains why a clean scan cannot
+establish safety. Checked 1.1.0.dev33 in the CLI source, installer,
+project metadata, README, change log, release notes, wheel METADATA and
+source PKG-INFO. This is not a stable version claim.
+
+GitHub reported a public repository with issues enabled and private
+vulnerability reporting disabled. Follow [SECURITY.md](../../SECURITY.md):
+use an established private channel or ask for one without posting any
+details. No test issue was sent. No confidential delivery route or response
+time was verified.
 
 ## Comparative protocol · D only
 

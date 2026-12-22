@@ -1048,3 +1048,37 @@ target, not all processes. Raw traces and XML stay in temporary local
 directories. Do not publish them. This is a developer check; normal use
 does not require Xcode. Run the separate uninstrumented launcher rehearsal
 with `python3.12 -IB tests/offline_cli.py ARCHIVE TRUSTED_ARCHIVE_SHA256`.
+
+### Mac provisioning traces
+
+The same harness also calls the verified archive's provisioning function
+in a separate temporary environment. It checks the three commands and
+their sandbox prefix, then launches each module through Xcode with the
+installer's network prohibition and a Python wrapper. This test substitutes
+the command runner only for the separate rehearsal. It neither edits the
+installer nor traces unrelated processes.
+
+On the dev33 Apple Silicon archive, the first run stopped at a socket
+creation during pip install. The follow-up retained the system call
+check and added a Python audit hook to identify the operation. With
+CPython 3.12.16 and bundled pip 26.2.2, pip's vendored urllib3 called
+`_has_ipv6` and attempted a local IPv6 bind to `::1`, port 0. No connect
+or send was observed in that process. The check requires this specific
+caller, socket type, address and event sequence. A different sequence
+requires review, including when a new pip version drops the probe.
+
+| Restricted process | Recorded calls | Selected events including bind |
+|---|---:|---|
+| Denial control before provisioning | 1,654 | Socket and refused connect |
+| venv | 2,349 | None observed |
+| pip install | 250,937 | Socket and local bind attempt |
+| pip check | 12,251 | None observed |
+| Denial control after provisioning | 1,654 | Socket and refused connect |
+
+Both controls required a permission error, not merely an unreachable
+listener. The separate installer and doctor traces recorded 212,118 and
+7,271 calls respectively, with no selected events. These observations
+cover the launched processes only. In particular, venv starts ensurepip
+and ensurepip bootstraps pip in another process. Neither those children
+nor the doctor's scanner workers are covered by these traces. This does
+not close C05 or prove the absence of all network attempts.

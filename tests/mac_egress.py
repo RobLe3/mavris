@@ -1,6 +1,7 @@
 """Local Xcode check of individual offline setup processes, never system-wide."""
 
 import argparse
+import importlib.util
 from collections import Counter
 import os
 from pathlib import Path
@@ -46,6 +47,30 @@ with socket.socket(type=socket.SOCK_DGRAM) as udp:
     udp.sendto(b"fixture",udp.getsockname())
     assert udp.recv(10)==b"fixture"
 """
+SANDBOX = ["/usr/bin/sandbox-exec", "-p", "(version 1)(allow default)(deny network*)"]
+DENIED = """
+import errno,socket
+with socket.socket() as test:
+    test.settimeout(1)
+    assert test.connect_ex(("127.0.0.1",1)) in (errno.EPERM, errno.EACCES)
+"""
+MODULE = """
+assert os.environ["PIP_CONFIG_FILE"] == os.devnull
+sys.argv=sys.argv[1:]
+if sys.argv[0]=="pip":
+    install="install" in sys.argv[1:]
+    events=[]
+    def record(event,args):
+        if not event.startswith("socket."):
+            return
+        frame=sys._getframe(1)
+        while frame and frame.f_code.co_name!="_has_ipv6":
+            frame=frame.f_back
+        vendor=frame and frame.f_globals.get("__name__")=="pip._vendor.urllib3.util.connection"
+        events.append((event,bool(vendor),args[1:]))
+    sys.addaudithook(record)
+runpy.run_module(sys.argv[0],run_name="__main__",alter_sys=True)
+"""
 SETUP = """
 sys.argv=sys.argv[1:]
 runpy.run_path(sys.argv[0],run_name="__main__")
@@ -56,6 +81,14 @@ sys.argv=["mavris","--doctor"]
 runpy.run_module("mavris",run_name="__main__",alter_sys=True)
 """
 END = """
+if "events" in globals():
+    import socket
+    expected=[
+        ("socket.__new__",True,(socket.AF_INET6,socket.SOCK_STREAM,0)),
+        ("socket.bind",True,(("::1",0),)),
+    ]
+    assert events == (expected if install else [])
+    print("pip-loopback-probe" if install else "pip-no-sockets",flush=True)
 print("parent-complete",flush=True)
 """
 EVENTS = {"socket", "connect", "connectx", "sendto", "sendmsg", "sendmsg_x"}
@@ -107,6 +140,7 @@ def trace(stage, home, python, body, *args):
                     f"{stage} xctrace {options[0]} failed: {result.returncode}"
                 )
 
+        prefix = SANDBOX if body in (DENIED, MODULE) else []
         xc(
             "record",
             "--no-prompt",
@@ -120,8 +154,11 @@ def trace(stage, home, python, body, *args):
             output,
             "--env",
             "HOME=" + str(home),
+            "--env",
+            "PIP_CONFIG_FILE=/dev/null",
             "--launch",
             "--",
+            *prefix,
             python,
             "-IB",
             "-c",
@@ -150,18 +187,72 @@ def trace(stage, home, python, body, *args):
         )
         calls = counts(xml, pid)
         observed = {key: calls[key] for key in sorted(EVENTS) if calls[key]}
-        print(stage, calls.total(), "parent calls;", observed, flush=True)
+        print(
+            stage,
+            calls.total(),
+            "parent calls;",
+            observed,
+            "bind:",
+            calls["bind"],
+            flush=True,
+        )
         if body == CONTROL:
             assert observed == {"socket": 4, "connect": 2, "sendto": 1}
             assert calls["accept"] == 2  # child connected but was not traced
+        elif body == DENIED:
+            assert observed == {"socket": 1, "connect": 1}
+        elif body == MODULE and args[0] == "pip" and "install" in args[1:]:
+            assert lines[-2].strip() == b"pip-loopback-probe"
+            assert observed == {"socket": 1} and calls["bind"] == 1
         else:
-            assert not observed, "Unexpected socket or egress event: review locally"
+            if body == MODULE and args[0] == "pip":
+                assert lines[-2].strip() == b"pip-no-sockets"
+            assert not observed and not calls["bind"], (
+                "Unexpected socket or egress event: review locally"
+            )
         return b"".join(lines[1:-1])
+
+
+def provision(installer):
+    # Test the verified archive's provisioning calls in another disposable
+    # environment. No changes to the archive, installer or installed modules.
+    spec = importlib.util.spec_from_file_location("offline_setup", installer)
+    setup = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(setup)
+    assert setup.BUNDLE_ONLY
+    with tempfile.TemporaryDirectory() as tmp:
+        scratch = Path(tmp).resolve()
+        target = scratch / "environment"
+        python = target / "bin/python"
+        stages = iter(
+            [
+                ("venv", sys.executable, "venv", target),
+                ("install wheels", python, "pip", "install"),
+                ("check wheels", python, "pip", "check"),
+            ]
+        )
+
+        def observe_command(cmd, cwd, home):
+            stage, interpreter, module, action = next(stages)
+            assert cwd == home == scratch
+            assert cmd[:3] == SANDBOX
+            assert cmd[3:7] == [interpreter, "-IB", "-m", module]
+            assert action in cmd[7:]
+            trace(stage, scratch, interpreter, MODULE, *cmd[6:])
+
+        setup.execute = observe_command
+        trace("restricted before", scratch, sys.executable, DENIED)
+        setup.provision(
+            target, setup.LOCKS["darwin"], setup.ROOT / "wheels", scratch, True
+        )
+        assert next(stages, None) is None
+        trace("restricted after", scratch, sys.executable, DENIED)
 
 
 def observe(stage, home, installer):
     if stage == "install":
         trace("before", home, sys.executable, CONTROL)
+        provision(installer)
         return trace(stage, home, sys.executable, SETUP, installer, "--yes")
     assert stage == "doctor"
     python = home / ".local/lib/mavris-wheels/current/bin/python"
