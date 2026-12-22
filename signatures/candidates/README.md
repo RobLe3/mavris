@@ -137,6 +137,50 @@ Prioritize model repository and tokenizer abuse, GGUF template manipulation,
 MLX and loader advisories, malicious serialization and model-specific code.
 No private inputs are needed for feed discovery. No scheduled retrieval.
 
+## Review a local threat feed
+
+Have a file hash from a partner? First check what the partner actually
+reported. A STIX file can describe a benign sample. Even a MISP attribute
+marked for detection needs a separate review before it affects a scan.
+
+Use a trusted checkout and an authorized local export. Supply a short
+provider label and the expected lowercase SHA-256 of the **export**, not
+the model. The label is yours; neither it nor a locally computed checksum
+authenticates the provider.
+
+    python3.12 -IB scripts/feed_candidates.py misp-event --provider partner --sha256 "$EXPECTED" < event.json
+    python3.12 -IB scripts/feed_candidates.py stix-2.1 --provider partner --sha256 "$EXPECTED" < bundle.json
+
+The [reader](../../scripts/feed_candidates.py) accepts two narrow profiles,
+not arbitrary feeds or full schema validation:
+
+* [MISP](https://www.misp-standard.org/rfc/misp-standard-core.html):
+  one published Event with top-level Attribute records. Only standalone
+  sha256 values with boolean to_ids set to true qualify. Deleted attributes
+  are skipped. Nested objects and event-level proposals are unsupported.
+* [STIX 2.1](https://github.com/oasis-open/cti-stix2-json-schemas/blob/master/schemas/observables/file.json):
+  one bundle. Only file objects with a SHA-256 hash qualify. Revoked or
+  defanged files are skipped. No pattern evaluation, relationship
+  interpretation, or inference about malicious intent.
+
+Both accept UTF-8 JSON up to 1 MiB, 1–2,048 records, lowercase UUIDs and
+integer numbers only. Duplicate keys, repeated record IDs, bad selected
+hashes and pin failures reject the entire input (exit 40). Exit 0 means the
+reader produced a report, even if all records were skipped. Check the skip
+counts. Identical hashes share one entry with every contributing record ID
+and zero-based index. An empty result says nothing about model safety.
+
+Keep the output **private** alongside the original export. The report
+references the source by digest and container ID; it does not reproduce
+sharing restrictions, licenses or analyst notes. Check those in the original
+before reuse. Results stay DISCOVERED with unknown confidence. The reader
+does not fetch data, change the registry or produce an installable supplement.
+
+Run `python3.12 -IB tests/test_feed_candidates.py` for the six inert
+controls. They passed on Apple Silicon (Python 3.12.8) and disconnected
+Linux ARM64 (3.12.13), including rejection by the live supplement validator.
+No provider or real export was approved.
+
 ## Read-only retrospective check
 
 From a trusted checkout, use CPython 3.12:
