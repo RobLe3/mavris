@@ -1828,9 +1828,62 @@ These checks do not assess unknown vulnerabilities or establish binary contents.
 
 ## Dev34 packaging
 
-**22 December 2026 · Current test archives after the YARA engine review.**
+**22 December 2026 · Current test archives after the lexer notice review.**
 The wheel, source archive, setup script and runtime pins are unchanged.
 These are unsigned local tests, not approved downloads.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `7c4b4d762ad8c4c0f13202a609dce915d66e974305401e9647ffb1d335d9a587` |
+| Linux ARM64 experimental archive | `c82d5d186788f0fd85decced0f254ceffc9c0e2692950e1a1dfaa85cd578571a` |
+| Review SHA256SUMS | `84f48b974480fef4a17b5deba7c64a4bb4ed6df5cbdfea2cf4747997809efd53` |
+
+### Mac candidate source coverage
+
+The [source inventory](../results/mac-yara-source-scope-dev34.tsv) separates
+files in the signed source archive from files listed as compiler dependencies
+for the [optimized Mac trial](#mac-yara-scanner-comparison). The binding
+and 108 of 129 libyara files appear in the dependency replay. Both lexer
+headers appear. Their first 28 lines match the [preserved original notice](../LICENSES/YARA-Lexer.txt)
+byte for byte. This credit is separate from the grouped YARA Authors
+notice. It is now bound to the reviewed Mac and Linux extensions in the
+inventory and SBOM and included in both offline test archives.
+
+For this check, all unpacked source inputs matched the verified source
+archive. Each of the 55 compile inputs had a corresponding object in
+the link command. Clang `-MM` replayed the same macros, include paths,
+target, optimization and language flags inside the restricted build
+environment. The final column counts translation units that name a file
+directly or through includes. Zero means absent from this replay. These
+are dependencies of the local trial, not proof of retained machine code,
+the build inputs of the PyPI binaries or the licensing of system headers.
+
+Of 11 files without a matched license header, five were absent: `dex.h`
+and four protocol test files. The other six trace to these YARA changes:
+
+| Inputs | Earliest path history examined |
+|---|---|
+| dotnet.h and pe_utils.h | [CLI parsing support](https://github.com/VirusTotal/yara/commit/7f1596d5b802567a0b81d95ddd0f6b3ebb234d6a) |
+| elf_utils.h and simple_str.h | [ELF changes](https://github.com/VirusTotal/yara/commit/19ac2efeb89b88f938fd64234791149ec7edf00f), not among the six files copied from the TLSH C port |
+| notebook.h | [Notebook implementation](https://github.com/VirusTotal/yara/commit/e7b18016fbb79f3eb8dced5ad7b6d4cc5975160b) |
+| modules/module_list | [Module support](https://github.com/VirusTotal/yara/commit/a89001261f20c0ae90d9fea73a017c0f76db1a3b), then [path rename](https://github.com/VirusTotal/yara/commit/86b09b48b40c564b47facb3c12c89cdeb5330e6e) |
+
+The [project notice](../LICENSES/YARA-COPYING.txt) travels with the
+application. Path history identifies the source of the six files, not
+an independent grant of redistribution rights. In particular, do not
+infer a header’s terms from the neighboring implementation alone.
+
+All 37 release tests passed, including denial of altered lexer notices.
+Six XML SBOMs validated, 221 outer checksums matched and 592 text
+records passed privacy review (dependency wheels checked by lock).
+The offline tests passed on Apple Silicon and local Debian ARM64 with
+235 and 232 checksums respectively. Both verified all 90 wheels, the
+notice files and matching SBOM properties, both CLI diagnostics, template
+cases, reuse and removal. Linux observed both grandchild controls and no
+covered outbound attempts. Mac process-tree coverage is still incomplete.
+The native advisory result remains unchanged (exit 20).
+
+### Earlier dev34 engine build · hashes superseded
 
 | Artifact | SHA-256 |
 |---|---|
@@ -1864,7 +1917,7 @@ Counts describe source files, not linked objects.
 | Files | Evidence and remaining scope |
 |---:|---|
 | 93 | [YARA Authors notices](../LICENSES/YARA-Authors.txt) grouped by 21 original credits. Shared terms matched COPYING after whitespace normalization. |
-| 2 | [hex_lexer.h](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/include/yara/hex_lexer.h) and [lexer.h](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/include/yara/lexer.h) carry a separate Victor M. Alvarez credit. The grouped notice does not cover it. Retain the original notice before distribution. |
+| 2 | [hex_lexer.h](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/include/yara/hex_lexer.h) and [lexer.h](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/include/yara/lexer.h) carry a separate Victor M. Alvarez credit. The [separate original notice](../LICENSES/YARA-Lexer.txt) is included in the revised archives. |
 | 10 | [Avast Authenticode parser](#authenticode-parser-in-yara), MIT. Excluded from the local no-OpenSSL candidate. |
 | 6 | TLSH C port described above. |
 | 6 | Generated grammar sources and headers include the [Bison exception](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/grammar.c#L21-L32). Check applicability to the distributed work, not the generator alone. |

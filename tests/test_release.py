@@ -360,6 +360,11 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(result["tlshc_terms"], "Apache-2.0 OR BSD-3-Clause")
             self.assertEqual(result["dotnet_terms"], "Apache-2.0")
             self.assertEqual(result["engine_authors_terms"], "BSD-3-Clause")
+            self.assertEqual(result["lexer_headers_terms"], "BSD-3-Clause")
+            self.assertNotEqual(
+                result["lexer_headers_notice_sha256"],
+                result["engine_authors_notice_sha256"],
+            )
             for key, (path, sha, *_) in release.YARA_ENGINE_NOTICES.items():
                 self.assertEqual(result[key + "_notice_sha256"], sha)
                 self.assertEqual(

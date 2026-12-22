@@ -303,6 +303,9 @@ def exercise(archive, expected, root, removal, *, observe=None):
             "ad18f3db3225882e03535e586402699684c744115a667dbbc240ef02b16fdbfc"
         )
         assert yara[extension]["engine_authors_terms"] == "BSD-3-Clause"
+        assert yara[extension]["lexer_headers_notice_sha256"] == (
+            "543a9c5ddfd5e71dd12f6ee10940c94409797733c29a20ec5df58e4e232e774a"
+        )
         assert yara[extension]["dotnet_terms"] == "Apache-2.0"
     else:
         assert len(yara) == 1

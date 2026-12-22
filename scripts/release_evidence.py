@@ -668,6 +668,13 @@ YARA_ENGINE_SOURCE = (
     "https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/"
 )
 YARA_ENGINE_NOTICES = {
+    "lexer_headers": (
+        "LICENSES/YARA-Lexer.txt",
+        "543a9c5ddfd5e71dd12f6ee10940c94409797733c29a20ec5df58e4e232e774a",
+        YARA_ENGINE_SOURCE + "libyara/include/yara/lexer.h#L1-L28",
+        "BSD-3-Clause",
+        "Victor M. Alvarez; identical copyright and terms in lexer.h and hex_lexer.h",
+    ),
     "tlshc": (
         "LICENSES/YARA-TLSH-C.txt",
         "ad18f3db3225882e03535e586402699684c744115a667dbbc240ef02b16fdbfc",
