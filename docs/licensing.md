@@ -2675,3 +2675,33 @@ again. The Mac run also exercised scanner repair and the changed-template
 example. The network-disabled Debian container exercised reset, history
 retention on reinstall and confirmed removal. The nine Python advisory
 regressions passed.
+
+### Mac YARA trial: package decisions
+
+The [dev35 trial](#dev35-mac-yara-replacement-trial) passed the same
+172 audit tests as the standard Mac build. The trial also passed 32
+evidence checks with one Linux-only skip. The two test files were
+byte-identical to the standard suite. The trial's worker image report
+reproduced the earlier result, including the absence of the YARA wheel's
+libcrypto. This does not resolve other OpenSSL dependencies.
+
+To compare the installed wheels, run each disposable environment's
+Python with `-IB tests/comparison/yara_package.py` from the checkout.
+The [package exercise](../tests/comparison/yara_package.py) invokes
+Doctor and five Full assessments with synthetic reference hashes in
+a temporary home. The two builds returned identical normalized results
+for all five cases, including the complete list of finding IDs.
+
+| Inert input | Radar YARA hit | Decision on both builds | Reason |
+|---|---|---|---|
+| Valid GGUF with ordinary template | No | PASS | No finding within the test scope |
+| One template marker | No | REVIEW | Radar's separate template check flagged it |
+| Two template markers | Yes | REVIEW | Both template and YARA observations survived |
+| Unsupported GGUF version with markers | Yes | INCOMPLETE | Version coverage was unavailable |
+| Out-of-bounds tensor with markers | Yes | BLOCK | Structural failure took precedence; coverage gap retained |
+
+These are regression controls, not blind accuracy estimates. The
+single-marker input is a negative control for the YARA rule only.
+An unsupported version limits coverage; unlike an out-of-bounds
+tensor, it does not prove a malformed structure. No model or embedded
+command ran. No detection here establishes historical execution.
