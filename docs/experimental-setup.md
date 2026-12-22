@@ -588,6 +588,43 @@ earlier history across upgrade and repair. Default uninstall retained the
 configuration, registry, prior report, synthetic model and unmanaged marker.
 See [platform results](platform-support.md#discovery-and-setup--77f99f2).
 
+### Linux offline observer controls
+
+Use the [current offline archive and separately verified digest](licensing.md#dev39-preflight-revision)
+in a disposable, unprivileged Debian ARM64 container with networking
+disabled and both loopback families available. This test is not part
+of normal setup. It requires libseccomp notification support.
+
+    python3.12 -IB tests/offline_cli.py --linux-egress-observe ARCHIVE SHA256
+
+The [observer](../tests/offline_cli.py) now replies with a permission
+error using [libseccomp notifications](https://man7.org/linux/man-pages/man3/seccomp_notify_alloc.3.html).
+It does not authorize requests or rely on killing a stalled probe.
+It checks each expected syscall and grandchild PID, the caller's error
+and the absence of a connection or datagram at the receiver. A control
+also discards the return value of `connect_ex` and exits successfully.
+The observer must still report that call. In a separate synthetic
+rehearsal a caller ignored a refused UDP send and exited zero; the
+observer failed the rehearsal and identified `sendto`.
+
+22 December 2026 · dev39 preflight archive, local Debian ARM64 container.
+The unfiltered grandchildren delivered all six controls (TCP connect,
+UDP sendto and UDP sendmsg over IPv4 and IPv6). The observer refused
+all six before and all six after the rehearsal. It saw the intentionally
+ignored connection error. It reported no covered attempts from the
+rehearsal itself, which verified 234 checksums and 90 wheels, installed
+the scanner, ran Doctor and inert model checks, repaired a missing native
+library and removed the application.
+
+The test monitors `connect`, `sendto`, `sendmsg`, `sendmmsg` and
+`io_uring_setup`. Direct controls cover the first three only. A stricter
+inner filter can reject calls before the notification listener sees
+them. The listener cannot see unrelated processes or services outside
+the test tree. No matching notifications is therefore a limited result,
+not proof that no network operation was attempted. The separate
+`--linux-egress-control` mode deliberately terminates a test process;
+it is not needed for this observer.
+
 ### Dev4 offline connection checks
 
 Run only in the disposable, unprivileged, network-disabled ARM64 Linux

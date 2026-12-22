@@ -14,6 +14,113 @@ import tarfile
 import tempfile
 
 
+def deny_notification(sec, fd):
+    """Reply only EPERM. libseccomp allocates the full kernel-sized records."""
+    import ctypes as c
+    import errno
+
+    # linux/seccomp.h: only the request prefix through seccomp_data.nr.
+    class Request(c.Structure):
+        _fields_ = [
+            ("id", c.c_uint64),
+            ("pid", c.c_uint32),
+            ("flags", c.c_uint32),
+            ("nr", c.c_int32),
+        ]
+
+    class Response(c.Structure):
+        _fields_ = [
+            ("id", c.c_uint64),
+            ("val", c.c_int64),
+            ("error", c.c_int32),
+            ("flags", c.c_uint32),
+        ]
+
+    req, resp = c.POINTER(Request)(), c.POINTER(Response)()
+    sec.seccomp_notify_alloc.argtypes = [c.POINTER(type(req)), c.POINTER(type(resp))]
+    sec.seccomp_notify_free.argtypes = [type(req), type(resp)]
+    sec.seccomp_notify_free.restype = None
+    sec.seccomp_notify_receive.argtypes = [c.c_int, type(req)]
+    sec.seccomp_notify_respond.argtypes = [c.c_int, type(resp)]
+    if sec.seccomp_notify_alloc(c.byref(req), c.byref(resp)) != 0:
+        raise RuntimeError("Cannot allocate notification")
+    try:
+        if sec.seccomp_notify_receive(fd, req) != 0:
+            raise RuntimeError("Cannot read notification")
+        event = req.contents.pid, req.contents.nr
+        resp[0] = Response(req.contents.id, 0, -errno.EPERM, 0)
+        if sec.seccomp_notify_respond(fd, resp) != 0:
+            raise RuntimeError("Cannot refuse notification")
+        return event
+    finally:
+        sec.seccomp_notify_free(req, resp)
+
+
+def loopback_controls(sec, monitor=None, fd=None):
+    """Same six grandchild operations with and without the inherited filter."""
+    import select
+    import socket
+
+    probe = """
+import errno, os, socket, sys
+host, port, op, mode = sys.argv[1:]
+dest = host, int(port)
+family = socket.AF_INET6 if host == "::1" else socket.AF_INET
+kind = socket.SOCK_STREAM if op == "connect" else socket.SOCK_DGRAM
+with socket.socket(family, kind) as s:
+    try:
+        if op == "connect":
+            s.connect(dest)
+        elif op == "sendto":
+            assert s.sendto(b"test", dest) == 4
+        else:
+            assert s.sendmsg([b"test"], [], 0, dest) == 4
+    except PermissionError as exc:
+        assert mode == "deny" and exc.errno == errno.EPERM
+    else:
+        assert mode == "allow"
+print(os.getpid())
+"""
+    mode = "deny" if monitor is not None else "allow"
+    for host, family in (("127.0.0.1", socket.AF_INET), ("::1", socket.AF_INET6)):
+        for op in ("connect", "sendto", "sendmsg"):
+            tcp = op == "connect"
+            with socket.socket(
+                family, socket.SOCK_STREAM if tcp else socket.SOCK_DGRAM
+            ) as receiver:
+                receiver.bind((host, 0))
+                receiver.settimeout(3)
+                if tcp:
+                    receiver.listen(1)
+                python = [sys.executable, "-IB", "-c"]
+                nested = [
+                    *python,
+                    "import subprocess,sys; subprocess.run(sys.argv[1:], check=True, timeout=10)",
+                    *python,
+                    probe,
+                    host,
+                    str(receiver.getsockname()[1]),
+                    op,
+                    mode,
+                ]
+                with subprocess.Popen(nested, stdout=subprocess.PIPE) as child:
+                    if monitor is not None:
+                        assert monitor.poll(5000) == [(fd, select.POLLIN)]
+                        pid, nr = deny_notification(sec, fd)
+                        assert nr == sec.seccomp_syscall_resolve_name(op.encode())
+                    output, _ = child.communicate(timeout=12)
+                    assert child.returncode == 0
+                    if monitor is not None:
+                        assert int(output) == pid != child.pid
+                        assert not monitor.poll(50)
+                        assert not select.select([receiver], [], [], 0.05)[0]
+                    elif tcp:
+                        receiver.accept()[0].close()
+                    else:
+                        assert receiver.recv(16) == b"test"
+    print(f"IPv4/IPv6 grandchild connect, sendto, sendmsg: 6/6 {mode}", flush=True)
+
+
 def linux_egress_control(rehearsal=None):
     """Test-only inherited restriction. Leave doctor's local bind control intact."""
     import ctypes as c
@@ -35,6 +142,8 @@ def linux_egress_control(rehearsal=None):
     sec.seccomp_release.argtypes = [c.c_void_p]
     sec.seccomp_release.restype = None
     sec.seccomp_notify_fd.argtypes = [c.c_void_p]
+    if observe:
+        loopback_controls(sec)
     ctx = sec.seccomp_init(0x7FFF0000)  # SCMP_ACT_ALLOW
     assert ctx
     with socket.socket() as listener:
@@ -54,6 +163,7 @@ def linux_egress_control(rehearsal=None):
             # NOTIFY stalls a caller before the operation. Only this test
             # process retains the listener. Never authorize a notification.
             action = 0x7FC00000 if observe else 0x80000000
+            calls = {}
             for name in (
                 b"connect",
                 b"sendto",
@@ -63,6 +173,7 @@ def linux_egress_control(rehearsal=None):
             ):
                 nr = sec.seccomp_syscall_resolve_name(name)
                 assert nr >= 0 and sec.seccomp_rule_add(ctx, action, nr, 0) == 0
+                calls[nr] = name.decode("ascii")
             assert sec.seccomp_load(ctx) == 0
             if observe:
                 fd = sec.seccomp_notify_fd(ctx)
@@ -73,54 +184,46 @@ def linux_egress_control(rehearsal=None):
             sec.seccomp_release(ctx)
         if observe:
 
-            def control():
-                # Exercise a grandchild, not just the immediate subprocess.
-                nested = [
-                    sys.executable,
-                    "-IB",
-                    "-c",
-                    "import subprocess,sys\n"
-                    "try: subprocess.run(sys.argv[1:],timeout=2)\n"
-                    "except subprocess.TimeoutExpired: sys.exit(0)\n"
-                    "sys.exit(1)",
-                    *cmd,
-                ]
-                with subprocess.Popen(nested, start_new_session=True) as child:
+            def observed(argv, timeout):
+                attempts = []
+                with subprocess.Popen(argv, start_new_session=True) as child:
+                    end = time.monotonic() + timeout
                     try:
-                        assert monitor.poll(5000) == [(fd, select.POLLIN)]
-                        assert child.poll() is None
-                        assert child.wait(timeout=5) == 0
+                        while child.poll() is None:
+                            if monitor.poll(100):
+                                _, nr = deny_notification(sec, fd)
+                                attempts.append(calls[nr])
+                                if len(attempts) >= 128:
+                                    raise AssertionError(
+                                        "Too many egress notifications"
+                                    )
+                            if time.monotonic() > end:
+                                raise TimeoutError("Offline rehearsal timed out")
+                        assert child.returncode == 0 and not monitor.poll(100)
                     finally:
                         if child.poll() is None:
                             os.killpg(child.pid, signal.SIGKILL)
-                assert not monitor.poll(100)
+                return attempts
 
-            control()
-            print(
-                "Allowed loopback before filter; blocked grandchild observed",
-                flush=True,
+            loopback_controls(sec, monitor, fd)
+            # The observer must catch an attempt even if the caller ignores
+            # connect_ex's return value and exits successfully.
+            ignored = [
+                sys.executable,
+                "-IB",
+                "-c",
+                "import socket,sys;socket.socket().connect_ex(('127.0.0.1',int(sys.argv[1])))",
+                str(listener.getsockname()[1]),
+            ]
+            assert observed(ignored, 10) == ["connect"]
+            assert not select.select([listener], [], [], 0.05)[0]
+            print("Ignored connect_ex error observed; no delivery", flush=True)
+            attempts = observed(
+                [sys.executable, "-IB", str(Path(__file__).resolve()), *rehearsal], 600
             )
-            with subprocess.Popen(
-                [
-                    sys.executable,
-                    "-IB",
-                    str(Path(__file__).resolve()),
-                    *rehearsal,
-                ],
-                start_new_session=True,
-            ) as child:
-                end = time.monotonic() + 600
-                try:
-                    while child.poll() is None:
-                        if monitor.poll(100):
-                            raise AssertionError("Offline descendant attempted egress")
-                        if time.monotonic() > end:
-                            raise TimeoutError("Offline rehearsal timed out")
-                    assert child.returncode == 0 and not monitor.poll(100)
-                finally:
-                    if child.poll() is None:
-                        os.killpg(child.pid, signal.SIGKILL)
-            control()
+            if attempts:
+                raise AssertionError(f"Offline descendant attempted egress: {attempts}")
+            loopback_controls(sec, monitor, fd)
             print(
                 "No covered egress notifications; post-install grandchild control observed"
             )
