@@ -61,6 +61,35 @@ class TestAudit(unittest.TestCase):
         self.db = A.dbopen(self.b)
         self.addCleanup(self.db.close)
 
+    def test_linux_relocated_cache_scope(self):
+        cache = self.d / "custom cache"
+        model = self.put("custom cache/huggingface/hub/model.gguf", gg())
+        fixtures = [
+            self.put(f"{base}/{tool}/fixture.gguf", gg())
+            for base in (".cache", "custom cache")
+            for tool in ("pip", "uv")
+        ]
+        self.args.model = None
+        with (
+            patch.object(D, "H", self.d),
+            patch.object(D.host.sys, "platform", "linux"),
+            patch.dict(os.environ, {"XDG_CACHE_HOME": str(cache)}),
+            patch.object(D.host, "local_check", return_value=lambda _: True),
+            patch.object(D.host, "lms_inventory", return_value=b"[]"),
+        ):
+            groups, scope = D.discover(self.args, self.c, self.b)
+            self.assertEqual(len(groups), 1)
+            self.assertEqual(str(model), next(iter(groups.values()))[0]["path"])
+            for fixture in fixtures:
+                self.assertIn(str(fixture.parent), scope["excluded"])
+            self.args.model = str(cache / "pip")
+            groups, _ = D.discover(self.args, self.c, self.b)
+            self.assertEqual(str(fixtures[2]), next(iter(groups.values()))[0]["path"])
+            os.environ["XDG_CACHE_HOME"] = "custom cache"
+            self.args.model = None
+            groups, _ = D.discover(self.args, self.c, self.b)
+            self.assertEqual(len(groups), 3)
+
     def put(self, name="model.safetensors", data=None, trust=False):
         p = self.d / name
         p.parent.mkdir(parents=True, exist_ok=True)

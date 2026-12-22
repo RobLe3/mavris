@@ -37,6 +37,14 @@ def inspect(path, mode, data, *, historical=False):
     ):
         raise ValueError("unexpected mode")
     data.decode("utf-8")
+    if not historical and re.search(
+        rb"(?i)\broble3/" rb"model-audit(?![a-z0-9_-])", data
+    ):
+        raise ValueError("obsolete MAVRIS repository reference")
+    if not historical and path.endswith(b".md") and re.search(
+        rb"(?im)^[ \t]*(?:[$>]\s*)?(?:[.]/)?model-audit[ \t]+--", data
+    ):
+        raise ValueError("use mavris in command examples")
     if path in DEFAULTS and hashlib.sha256(data).hexdigest() not in {
         "1684cac9bc7cd9c8be15fc793906919b842546ea354caeb22d93f71fbfe5e862",
         "98610028752979482072b076ade7ddbe34577d14bfb8eee51dde925105df404b",

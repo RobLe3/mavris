@@ -298,12 +298,23 @@ def xdg(name, fallback):
     return path if path.is_absolute() else fallback
 
 
+def cache_bases(home):
+    default = home / ".cache"
+    if sys.platform == "linux":
+        return tuple(dict.fromkeys((default, xdg("CACHE", default))))
+    return (default,)
+
+
+def discovery_exclusions(home):
+    excluded = {home / ".lmstudio/.internal/prompt-cache", home / ".astropy/cache"}
+    excluded.update(base / tool for base in cache_bases(home) for tool in ("pip", "uv"))
+    return excluded
+
+
 def locations(home):
-    cache = home / ".cache"
     config = home / ".config"
     roots = [home / ".lmstudio/models", home / ".ollama/models"]
     if sys.platform == "linux":
-        cache = xdg("CACHE", cache)
         config = xdg("CONFIG", config)
         roots += [Path("/usr/share/ollama/.ollama/models")]
         extended = [Path("/home"), Path("/opt"), Path("/usr/local")]
@@ -323,7 +334,7 @@ def locations(home):
         extended = list(map(Path, ["/Users", "/opt", "/usr/local", "/Applications"]))
     else:
         raise OSError("unsupported discovery platform")
-    for base in dict.fromkeys([home / ".cache", cache]):
+    for base in cache_bases(home):
         roots.extend(
             base / sub for sub in ("lm-studio/models", "huggingface/hub", "llama.cpp")
         )

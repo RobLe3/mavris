@@ -78,21 +78,23 @@ Refresh source and wheel pins after reviewing packaged README changes.
 6. Run both matrices below per target. Retain sanitized commit, version, OS,
    CPU, Python, dependencies, artifact IDs, isolation, test counts, failures,
    skips with reasons and limitations. Compare normalized findings without
-   erasing security differences. Use eligible private CI budget only; pin actions
-   by immutable revision and minimize permissions. No unapproved self-hosting.
+   erasing security differences. Test locally. Any future CI run requires authorization,
+   immutable action revisions and minimal permissions.
 7. Document verified commands, scanner coverage, safety and privacy limits,
    configuration, benchmark scopes, troubleshooting, migration, rollback,
    development and licensing in README and focused guides. Include CHANGELOG,
    release notes, SHA256SUMS, SBOM.cdx.json from maintained tooling, notices,
    signature status and actual reproducibility scope. Keep artifacts local,
-   push source and sanitized results to private main. Check all original and
+   push only reviewed source and sanitized results to public main. Check all original and
    A §22 / B §14 gates before final delivery.
 
-## Platform states before portability work
+## Platform states
 
-macOS arm64 is QUALIFIED for the rc15 source deployment on macOS 27.2.1 with Python 3.12.8 only. New portable builds remain EXPERIMENTAL until requalified. macOS x86_64,
-Linux x86_64 and aarch64, Windows x86_64 and conditional Windows arm64 are
-NOT_TESTED. Do not infer native Windows from WSL, musl from glibc, or one
+See [host qualification](platform-support.md) for tested versions and controls.
+Only the rc15 macOS arm64 deployment is QUALIFIED. Current development builds
+on Apple Silicon and Debian arm64 are EXPERIMENTAL. macOS and Linux x86-64,
+Windows x86-64 and conditional Windows arm64 remain NOT_TESTED.
+Do not infer native Windows from WSL, musl from glibc, or one
 Linux distribution from another. Use UNSUPPORTED for unmet prerequisites and
 QUALIFIED only with actual evidence. Evaluate sandbox-exec, Linux namespace
 and resource controls, and Windows restricted tokens/AppContainer and Jobs.

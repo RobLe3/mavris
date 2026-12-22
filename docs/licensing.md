@@ -1331,3 +1331,18 @@ symlink is not part of either package. Native review remains open.
 | macOS ARM64 experimental archive | `79d98f22abe0054179b01cfee017bac4872c7ca51f60870a9b388a0c4324509b` |
 | Linux ARM64 experimental archive | `bf192b680814a4c516512528286f0e832985cf153655e6ff87733d8dd3da2563` |
 | Review SHA256SUMS | `b19458d5b91d7a0e2f97c82b5a859b8936882d0bc36a6c90b5106afa6c342ac6` |
+
+## Dev26 packaging
+
+22 December 2026 · Unsigned test builds only. Source and wheel contents
+passed the allowlist checks. Six XML SBOMs validated and all 212 review
+manifest entries matched. These checks do not clear native redistribution.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `174cbcdeb9cfc33834998330ca1d28b1d40c370c295be8b01584776c012fbb66` |
+| Wheel | `a6a296532e70cdf941f6bd94be3454e06ec5000731505640b0502a81f29669b8` |
+| Setup script (checkout) | `13aa71eb4ac6724b277fb37e4ee30452b4fd17d20336b6c79394a6177259362f` |
+| macOS ARM64 experimental archive | `113d57eeee5c02899bdb6fe8b615e6bec3f55f9ba65cfdfc4714dc1793311c3d` |
+| Linux ARM64 experimental archive | `dd8de0bb4cec6c9a4e4711d59dc3db6d7ff23a8754f985e511e0dd58ac65d69f` |
+| Review SHA256SUMS | `edf1ecdd841bf183942195afba167c912e2a154c24b74abe1e317fc0ac263ad1` |

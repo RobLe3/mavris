@@ -31,6 +31,23 @@ class PrivateReview(unittest.TestCase):
         with self.assertRaises(ValueError):
             review.inspect(b"link", b"120000", b"mavris")
 
+    def test_current_identity_without_rewriting_history(self):
+        for text in (
+            b"https://github.com/RobLe3/" + b"model-audit.git",
+            b"git@github.com:roble3/" + b"model-audit",
+            b"    $ ./model-audit --quick",
+        ):
+            with self.subTest(text=text), self.assertRaises(ValueError):
+                review.inspect(b"guide.md", b"100644", text)
+            review.inspect(b"guide.md", b"100644", text, historical=True)
+        for text in (
+            b"https://www.promptfoo.dev/docs/model-audit/scanners/",
+            b"Legacy command: `model-audit`",
+            b"    mavris --quick",
+        ):
+            review.inspect(b"guide.md", b"100644", text)
+        review.inspect(b"test.py", b"100644", b"model-audit --doctor")
+
     def test_staged_and_deleted_history(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work).resolve()

@@ -4,6 +4,11 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev26 · source preview
+
+- On Linux, skip pip and uv fixtures in relocated XDG caches during broad
+  discovery. Explicit model paths still work.
+
 ## 1.1.0.dev25 · source preview
 
 - Use `mavris` in setup examples. Remove the redundant checkout-root link.

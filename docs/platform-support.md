@@ -10,7 +10,7 @@ second test matrix.
 | macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | QUALIFIED for [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
 | macOS arm64, 1.1 development | 27.2.1 and [27.3](#dev16-regression), CPython 3.12.8 and [Homebrew 3.12.16](#dev24-framework-python) | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
-| Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, private wheel CLI |
+| Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, source preview |
 | Linux x86-64 | Candidate wheels only | Unverified | NOT_TESTED |
 | Windows x86-64 and arm64 | No native result, no approved target locks | No qualified provider | NOT_TESTED; ARM64 conditional |
 
@@ -20,6 +20,15 @@ before opening the audit database. Linux arm64 requires CPython 3.12, glibc 2.28
 positional reads and no-follow support. Missing isolation prevents scanner
 startup even on a recognized target. A simulated host
 test is not native execution.
+
+## Linux cache discovery
+
+MAVRIS looks for model stores under both `~/.cache` and an absolute
+`XDG_CACHE_HOME`. A home directory scan skips the `pip` and `uv` directories
+under each cache root and lists them as exclusions. This keeps test fixtures
+in dependency packages out of the model count without hiding nearby Hugging
+Face snapshots. To inspect one of those directories, pass its path directly
+to `--model`. Relative XDG settings are ignored.
 
 ## Source survey and first adapter
 

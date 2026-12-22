@@ -687,6 +687,7 @@ def discover(args, config, base):
 
     scanned = 0
     last = time.monotonic()
+    excluded = host.discovery_exclusions(H)
     for root in dict.fromkeys(roots):
         # A skipped fallback location is a note. An explicitly requested
         # location that could not be inspected invalidates run coverage.
@@ -744,13 +745,7 @@ def discover(args, config, base):
                         skip = (
                             n in host.SKIP
                             or (n == ".no_exist" and d.name.startswith("models--"))
-                            or p
-                            in (
-                                H / ".lmstudio/.internal/prompt-cache",
-                                H / ".cache/uv",
-                                H / ".astropy/cache",
-                                H / ".cache/pip",
-                            )
+                            or p in excluded
                             or p == base
                             or stat.S_ISLNK(st.st_mode)
                             or st.st_dev != dev
