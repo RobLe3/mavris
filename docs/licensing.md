@@ -3208,3 +3208,36 @@ notice links in the archive and verified 141 installed notice files,
 21.84 seconds. Both commands, Quick, all four template controls and
 uninstallation with registry preservation passed. This is not approval
 to redistribute the complete offline dependency set.
+
+### YARA project notice scope
+
+For the pinned Mac build, apply the upstream
+[BSD-3-Clause project notice](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/COPYING)
+to the [six compiler inputs without individual notices](#mac-candidate-source-coverage).
+They are upstream project files. The reviewed revision has one project
+COPYING file, no nearer license file, and no competing terms or external
+origin identified for those six. This assessment does not rely on the
+terms of neighboring C files.
+
+As a cross-check, the six SHA-256 values matched both Debian source
+packages [4.5.2-1](https://deb.debian.org/debian/pool/main/y/yara/yara_4.5.2-1.dsc)
+and [4.6.0-1](https://deb.debian.org/debian/pool/main/y/yara/yara_4.6.0-1.dsc).
+The source and packaging archives matched their respective descriptor
+hashes. Both copies of debian/copyright classify upstream files under
+BSD-3-Clause. This corroborates the assessment; Debian does not grant
+the upstream rights. Keep the more specific notices for other inputs.
+
+The builder checks the six paths against the pinned compiler inventory
+and lists them in the archive notices, inventory and SBOM. The package
+includes YARA's copyright, conditions and disclaimer. Do not imply
+endorsement. Recheck on source or build changes.
+
+**22 December 2026 · updated private managed build.** Archive SHA-256
+`bc0123255118a0d2259329fdf409d34b7f235a098c30706f0502e2296363d5db`
+(684,217 bytes). All 147 manifest entries matched. The managed test
+installed in 23.13 s, removed the disposable launch link, observed
+upgrade refusal (40) and restored both working commands with repair
+(24.68 s). The 158 native files and 151 notices matched before and
+after repair. Registry, configuration and report bytes survived the
+refused upgrade, repair and removal. This resolves the six-file scope
+question only, not the distribution gate as a whole.

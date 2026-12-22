@@ -67,21 +67,37 @@ def checked(path, expected):
     return io.BytesIO(raw)
 
 
+# Only these compiler inputs use the project notice without a file-level header.
+PROJECT_BSD = (
+    "include/yara/dotnet.h",
+    "include/yara/elf_utils.h",
+    "include/yara/notebook.h",
+    "include/yara/pe_utils.h",
+    "include/yara/simple_str.h",
+    "modules/module_list",
+)
+
+
 def check_inputs(work, link):
     """Compare actual compiler dependency files with the earlier -MM replay."""
     inventory = (
         Path(__file__).resolve().parents[1] / "results/mac-yara-source-scope-dev34.tsv"
     )
     # Reviewed against the exact upstream engine tree, including header-only inputs.
-    checked(
+    raw = checked(
         inventory, "4ffd9770463d62e7d434c5ed89cf8593a02a814f449a48df1726945634e5f8a4"
     )
-    with inventory.open() as stream:
+    with io.TextIOWrapper(raw, encoding="utf-8") as stream:
         rows = list(csv.DictReader(stream, delimiter="\t"))
     expected = {
         row["archive_path"]: int(row["trial_translation_units"]) for row in rows
     }
     assert len(rows) == len(expected) == 130
+    assert {
+        row["archive_path"]
+        for row in rows
+        if row["source_notice"] == "no-matched-header" and expected[row["archive_path"]]
+    } == {"yara/libyara/" + path for path in PROJECT_BSD}
     for row in rows:
         path = (work / row["archive_path"]).resolve(strict=True)
         assert path.is_relative_to(work)
@@ -412,7 +428,10 @@ def archive_notices(out, release, managed):
         "is copyright (c) 2007-2022, The YARA Authors. Its Apache-2.0 license is included in the wheel. "
         "MAVRIS built this wheel from unmodified source without the optional hash module or PE Authenticode parser. "
         "The extension links directly to libSystem only. This does not describe the stock PyPI wheel.\n\n"
-        "The [YARA project notice](LICENSES/YARA-COPYING.txt) and these component notices apply separately:\n\n"
+        "The [YARA project notice](LICENSES/YARA-COPYING.txt) (BSD-3-Clause) covers these "
+        "libyara inputs without individual headers: "
+        + ", ".join(f"`{path}`" for path in PROJECT_BSD)
+        + ". Other components retain their own notices:\n\n"
     )
     for path, digest, _, terms, scope in release.YARA_ENGINE_NOTICES.values():
         content += f"* [{Path(path).name}](LICENSES/{digest}.txt) — {terms}. {scope}.\n"
@@ -534,9 +553,9 @@ def bundle(work, review, runtime, output, managed=False):
     ]
     assert "native linkage and embedded components unverified" in y["review"]
     y["review"].remove("native linkage and embedded components unverified")
-    y["review"].append(
-        "Confirm project-level terms for six upstream inputs without individual license headers"
-    )
+    attrs["project_terms"] = "BSD-3-Clause"
+    attrs["project_scope"] = ", ".join("libyara/" + path for path in PROJECT_BSD)
+    attrs["project_source"] = release.YARA_ENGINE_SOURCE + "COPYING"
     attrs["scope"] = "macOS ARM64 trial without optional YARA OpenSSL features"
     y.update(
         source="local-review-only:" + y["wheel"],

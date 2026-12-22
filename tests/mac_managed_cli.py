@@ -34,6 +34,17 @@ def main(archive, sha256):
                 assert target.is_relative_to(base) and target.is_file()
         (engine,) = inventory["yara-python"]["native_notices"].values()
         assert engine["direct_dylib"] == "/usr/lib/libSystem.B.dylib"
+        assert engine["project_terms"] == "BSD-3-Clause"
+        project_files = engine["project_scope"].split(", ")
+        assert len(set(project_files)) == 6
+        for path in project_files:
+            assert f"`{path.removeprefix('libyara/')}`" in notices
+        assert (
+            hashlib.sha256(
+                (base / "LICENSES/YARA-COPYING.txt").read_bytes()
+            ).hexdigest()
+            == inventory["yara-python"]["source_notice"]["sha256"]
+        )
         for key, value in engine.items():
             if key.endswith("_notice_sha256"):
                 assert f"(LICENSES/{value}.txt)" in notices
@@ -101,9 +112,31 @@ def main(archive, sha256):
             config.read_text(),
             first_run=2,
         )
+        # Exercise the actual managed recovery path with only disposable state.
+        from offline_cli import digest
+
+        def snapshot():
+            return {
+                p: digest(p)
+                for p in (config, registry, *config.parent.glob("reports/*"))
+                if p.is_file()
+            }
+
+        preserved = snapshot()
+        assert len(preserved) >= 12
+        launcher = home / ".local/bin/mavris"
+        assert launcher.is_symlink()
+        launcher.unlink()
+        assert b"use --repair" in run(script, "--upgrade", "--yes", status=40)
+        assert not os.path.lexists(launcher) and snapshot() == preserved
+        run(script, "--repair", "--yes")
+        assert launcher.is_symlink() and snapshot() == preserved
+        assert run("mavris", "--doctor") == run("model-audit", "--doctor")
+        assert installed_members(home, inventory, supplemental=True) == counts
+        assert model.read_bytes() == b"GGUF"
         before = registry.read_bytes()
         run(script, "--uninstall", "--yes")
-        assert registry.read_bytes() == before
+        assert registry.read_bytes() == before and snapshot() == preserved
         for cli in ("mavris", "model-audit"):
             assert not os.path.lexists(home / ".local/bin" / cli)
 
