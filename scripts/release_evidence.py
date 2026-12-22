@@ -1210,7 +1210,7 @@ def verify_installer_notices(system, rows):
     )
 
 
-def bundle(system, wheels, out, *, managed=False):
+def bundle(system, wheels, out, *, managed=False, preview=False):
     """Construct a private installer from the same inventory and pinned artifacts."""
     target = ("macos" if system == "darwin" else system) + "-arm64"
     inventory = out / target / "inventory.json"
@@ -1219,6 +1219,12 @@ def bundle(system, wheels, out, *, managed=False):
     name = f"mavris-{setup.VERSION}-{target}-experimental"
     if managed:
         name += "-managed"
+    if preview:
+        require(
+            managed and system == "darwin" and setup.VERSION == "1.1.0.dev40+yara15opt",
+            "Preview 1 is restricted to the managed Mac build",
+        )
+        name = "mavris-1.1.0.dev40-macos-arm64-managed-preview.1"
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         base = Path(tmp) / name
         base.mkdir(mode=0o700)

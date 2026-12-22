@@ -2,8 +2,8 @@
 
 This is a test procedure for the development branch, not an upgrade path for
 the existing rc15 source deployment. Use a disposable user account or the
-temporary-home test below. No release is signed, published or cleared for
-redistribution. The trust anchor is the independently reviewed source
+temporary-home test below. For the unsigned Apple Silicon managed prerelease, use the
+[installer instructions](../README.md#install) instead. Offline archives remain private. The trust anchor is the independently reviewed source
 checkout, **not** a checksum supplied alongside an unknown installer.
 
 ## Requirements

@@ -22,7 +22,7 @@ MANAGED = False  # Set only by the dependency-managed archive builder.
 # Private build with third-party notices. Refresh only after source and wheel review.
 VERSION = "1.1.0.dev40"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "d08072023bf442d5b0ce333d39a2cce8f9056dc0140ef6c51ca98158736a3458"
+DIGEST = "87dddbbbb3a5e30516f5ab483f06e5d5a4d5d53853d7a688b7abd2907d22b22e"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -1398,34 +1398,68 @@ def archive_profile(args):
 
 def main():
     os.umask(0o077)
-    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--prefix", type=Path)
+    archive = BUNDLE_ONLY or MANAGED
+    mode = (
+        "Offline archive. All wheels are included."
+        if BUNDLE_ONLY
+        else "Managed archive. Downloads pinned wheels from files.pythonhosted.org after confirmation."
+        if MANAGED
+        else "Source checkout. Build locally or supply reviewed wheels."
+    )
+    parser = argparse.ArgumentParser(
+        prog="./install.sh",
+        description=f"MAVRIS {VERSION} · {mode} Setup runs doctor, not a model scan.",
+        allow_abbrev=False,
+    )
+    parser.add_argument(
+        "--prefix",
+        type=Path,
+        help="Installation directory under your home (default: ~/.local)",
+    )
     parser.add_argument(
         "--wheel",
         type=Path,
-        help="Use reviewed MAVRIS wheel instead of building from source",
+        help=argparse.SUPPRESS
+        if archive
+        else "Use reviewed MAVRIS wheel instead of building from source",
     )
     parser.add_argument(
         "--wheelhouse",
         type=Path,
         action="append",
         default=[],
-        help="Local directory of pinned dependency wheels (repeatable)",
+        help=argparse.SUPPRESS
+        if archive
+        else "Local directory of pinned dependency wheels (repeatable)",
     )
     parser.add_argument(
         "--offline",
         action="store_true",
-        help="Never download wheels; require local files",
+        help=argparse.SUPPRESS
+        if archive
+        else "Never download wheels; require local files",
     )
-    parser.add_argument("--yes", action="store_true")
+    parser.add_argument(
+        "--yes",
+        action="store_true",
+        help="Skip the setup prompt, not data removal confirmation",
+    )
     parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Check prerequisites and local wheel hashes without downloads or installation",
     )
     group = parser.add_mutually_exclusive_group()
-    group.add_argument("--upgrade", action="store_true")
-    group.add_argument("--repair", action="store_true")
+    group.add_argument(
+        "--upgrade",
+        action="store_true",
+        help="Update a managed installation and keep audit history",
+    )
+    group.add_argument(
+        "--repair",
+        action="store_true",
+        help="Restore managed application files and commands",
+    )
     group.add_argument(
         "--uninstall",
         action="store_true",

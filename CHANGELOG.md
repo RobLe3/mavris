@@ -4,6 +4,14 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## Apple Silicon managed preview 1 · 22 December 2026
+
+[Install the unsigned prerelease](README.md#install) with CPython 3.12 and
+internet access. The archive includes MAVRIS and a local YARA build without
+the optional hash module or PE Authenticode parser. Setup verifies 88 more
+wheels and runs Doctor. No model scan starts during installation. This
+preview does not migrate legacy source installations.
+
 ## 1.1.0.dev40 · source preview
 
 - Inspect shard index annotations for operational instructions without

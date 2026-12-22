@@ -21,9 +21,9 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev40** — Apple Silicon first. Use a disposable
-> account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
-> remain under review. No binary release or package download is available.
+> **Apple Silicon · [Download the experimental installer](https://github.com/RobLe3/mavris/releases/tag/v1.1.0-dev40-mac.1)**
+> Requires CPython 3.12 and internet during setup. [Verify and install](#install).
+> This unsigned preview is for testing in a clean account, not a stable release.
 
 > **Have a model with a shard index?** Earlier previews could miss an
 > instruction in the index or stop before finding a tensor mismatch.
@@ -184,7 +184,7 @@ It cannot predict detection rates or scan times for large downloads.
 
 ## Install
 
-There is no public package. Do not install an unverified namesake.
+There is no official PyPI package. Use the GitHub release or build from source.
 For the **Apple Silicon preview**, use a clean, non-administrator account
 with CPython 3.12, `venv`, `ensurepip`, macOS 15 or later, `sandbox-exec`
 and `/bin/ps`. Allow at least 700 MiB of free space plus room for upgrades.
@@ -192,7 +192,27 @@ Setup and the CLI both check the macOS version. If MAVRIS can’t verify
 it, run `sw_vers -productVersion` to check the Mac before retrying.
 See [tested systems](docs/platform-support.md) for the versions we’ve verified.
 
-Get the source with Git, then review the checkout before running setup:
+**Managed installer · preview 1.** Download [the Mac archive](https://github.com/RobLe3/mavris/releases/download/v1.1.0-dev40-mac.1/mavris-1.1.0.dev40-macos-arm64-managed-preview.1.tar.gz), not GitHub’s source archive.
+In the download directory, verify it before extracting. Stop unless the result is `OK`.
+
+```sh
+file=mavris-1.1.0.dev40-macos-arm64-managed-preview.1.tar.gz
+echo "7332dfdebee7fac27a422d715eaab4da1348bccbdfce0628afb82f2b2fc29123  $file" | shasum -a 256 -c -
+```
+
+Extract into a clean directory, open the extracted folder in Terminal and run
+`./install.sh`. Setup fetches 88 pinned wheels (about 89 MB), verifies them
+and runs Doctor. It doesn't scan your models. Keep the folder for repair or removal.
+This build omits the optional YARA hash module and PE Authenticode parser.
+Don't install over a legacy checkout.
+
+```sh
+"$HOME/.local/bin/mavris" --quick --model "/path/to/model"
+```
+
+Replace the example path. Quick returns 30 because it’s triage, not approval.
+
+**Source alternative.** Get the source with Git, then review the checkout before running setup:
 
 ```sh
 git clone https://github.com/RobLe3/mavris.git
@@ -222,7 +242,7 @@ rather than disabling protections.
 
 | Target | Prerequisites beyond CPython 3.12 with venv and ensurepip | Status |
 |---|---|---|
-| macOS ARM64 | macOS 15+, sandbox-exec and /bin/ps | Experimental; rc15 tested on 27.2.1, release review reopened |
+| macOS ARM64 | macOS 15+, sandbox-exec and /bin/ps | Experimental managed preview tested on 27.3 with CPython 3.12.16 |
 | Linux ARM64 | glibc 2.28+, procfs, Landlock ABI 3+, libseccomp.so.2 recognizing fchmodat2 | Experimental; Debian 13 container only |
 | Intel Mac, Linux x86-64, native Windows | No qualified installer | Not tested; do not substitute another architecture or WSL |
 
@@ -231,7 +251,7 @@ plus space for retained environments. The installer does not install Python.
 Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
-**Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
+**Offline testing only.** No offline archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
 with the independently obtained [build checksum record](docs/licensing.md#dev40-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 

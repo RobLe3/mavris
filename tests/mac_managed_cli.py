@@ -54,7 +54,7 @@ def main(archive, sha256):
         assert wheels[1].name.startswith("yara_python-")
         env = dict(
             HOME=str(home),
-            PATH=f"{home}/.local/bin:/usr/bin:/bin",
+            PATH="/usr/bin:/bin",
             MAVRIS_PYTHON=sys.executable,
         )
 
@@ -79,6 +79,12 @@ def main(archive, sha256):
             )
             return result.stdout
 
+        help_text = run(script, "--help")
+        assert b"./install.sh" in help_text and b"--dry-run" in help_text
+        assert b"--wheel" not in help_text and b"--offline" not in help_text
+        guide = (base / "README.md").read_text()
+        assert archive.name in guide and "git clone" not in guide
+        assert "./install.sh --dry-run" in guide and "88 pinned wheels" in guide
         assert b"Downloads needed: 88" in run(script, "--dry-run")
         assert b"complete offline archive" in run(script, "--offline", status=40)
         assert b"own wheels" in run(script, "--wheelhouse", root, status=40)
@@ -89,7 +95,9 @@ def main(archive, sha256):
         assert b"incomplete or changed" in run(script, "--yes", status=40)
         saved.replace(wheels[1])
         assert not list(home.iterdir())
-        assert b"MAVRIS installed" in run(script, "--yes")
+        result = run(script, "--yes")
+        assert b"MAVRIS installed" in result and b"$HOME/.local/bin/mavris" in result
+        env["PATH"] = f"{home}/.local/bin:/usr/bin:/bin"
         assert run("mavris", "--doctor") == run("model-audit", "--doctor")
         model = root / "inert.gguf"
         model.write_bytes(b"GGUF")

@@ -3241,3 +3241,39 @@ upgrade refusal (40) and restored both working commands with repair
 after repair. Registry, configuration and report bytes survived the
 refused upgrade, repair and removal. This resolves the six-file scope
 question only, not the distribution gate as a whole.
+
+### Apple Silicon managed preview 1 · 22 December 2026
+
+This distribution decision covers only the unsigned managed archive
+`mavris-1.1.0.dev40-macos-arm64-managed-preview.1.tar.gz` (683,750 bytes,
+SHA-256 `7332dfdebee7fac27a422d715eaab4da1348bccbdfce0628afb82f2b2fc29123`).
+It supersedes earlier private-build holds only for these exact inputs:
+
+- MAVRIS `1.1.0.dev40+yara15opt`, original work under Apache-2.0. The
+  [notices](../NOTICE.md) retain the unmodified Radar rules' CC BY 4.0
+  attribution and source for six factual hashes. No article is bundled.
+- The [reviewed YARA build](#managed-mac-archive-shipped-scanner):
+  Apache-2.0 binding, BSD-3-Clause engine and individual component
+  notices, including the parser exception. The builder checks both
+  wheel digests and both embedded asset digests before applying this scope.
+  Installer scripts, documentation, license texts, inventory and SBOM
+  accompany the wheels. Other dependency wheels are fetched, not shipped.
+  No offline, stable or other platform distribution is cleared here.
+
+The managed installer uses the previously tested wheels. The checkout
+build now has SHA-256
+`87dddbbbb3a5e30516f5ab483f06e5d5a4d5d53853d7a688b7abd2907d22b22e`;
+only METADATA (README) and RECORD changed in the standard wheel. Rebuild
+the managed variant with the original dev40 inputs above, adding
+`--managed --prerelease` to the bundle command and using the archive name
+above. The SBOM serial and timestamp vary. Do not compare archive hashes
+across builds as if they were reproducible.
+
+On macOS 27.3 ARM64 with CPython 3.12.16 the [archive test](../tests/mac_managed_cli.py)
+passed in a disposable home. All 147 manifest entries matched. Setup took
+20.73 s and repair 20.78 s on this connection. The installed checks covered
+158 native files and 151 notices. Both commands passed Doctor. The inert
+template control passed Full with a reference, then reported BLOCK after
+the change in Targeted and Full, and REVIEW without the reference.
+Removal retained configuration, reports and history. These results are
+specific to the tested host and do not qualify every macOS 15+ version.

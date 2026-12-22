@@ -8,6 +8,7 @@ import io
 import os
 from pathlib import Path
 import platform
+import re
 import shutil
 import signal
 import subprocess
@@ -321,13 +322,13 @@ def stage_trial(work, scanner):
     script = (
         checked(
             checkout / "scripts/setup.py",
-            "ae5ba526577fce2bef0c574a21438005714b37f18e5a914f1c8798ce7db96cae",
+            "1c26a7870fb6fe22e4e268f15ddc49c6958951ea1d78c9019a69224a620e48e4",
         )
         .read()
         .decode()
     )
     script = script.replace("1.1.0.dev40", "1.1.0.dev40+yara15opt").replace(
-        STANDARD, TRIAL
+        "87dddbbbb3a5e30516f5ab483f06e5d5a4d5d53853d7a688b7abd2907d22b22e", TRIAL
     )
     for name in ("sources.tsv", "requirements.lock"):
         previous = hashlib.sha256((checkout / name).read_bytes()).hexdigest()
@@ -358,7 +359,7 @@ def stage_trial(work, scanner):
     installer = work / "scripts/setup.py"
     installer.write_bytes(script.encode())
     checked(
-        installer, "fe7b1af63d995718df4ca87aec064f42734aabd7e43d538310a0af3700ff771d"
+        installer, "101a3bf9a8e0c6d225b8bfb73c989fdcad786bc425b3d9123b8a2a568e5f86e2"
     )
     shutil.copy2(checkout / "install.sh", work)
     shutil.copytree(checkout / "LICENSES", work / "LICENSES", dirs_exist_ok=True)
@@ -393,6 +394,100 @@ def restore_test(work, runtime):
         stdin=subprocess.DEVNULL,
         check=True,
         timeout=1200,
+    )
+
+
+def archive_guide(out, setup, managed, filename):
+    """Keep the CLI reference, replace the source-only setup instructions."""
+    guide = out / "README.md"
+    text = guide.read_text()
+    assert (
+        hashlib.sha256(text.encode()).hexdigest()
+        == "70c5031835e74bb8677b93a096331128e02835e609451ce8d85b29cce5062f72"
+    )
+    mode = "Managed" if managed else "Offline"
+    network = (
+        "After confirmation, setup downloads 88 pinned wheels from files.pythonhosted.org. "
+        "Allow about 89 MB of downloads for installation or repair. For a disconnected Mac, use the separate offline archive."
+        if managed
+        else "All 90 wheels are included. Setup needs no dependency downloads."
+    )
+    setup_text = f"""## Install
+
+**{mode} installer · Apple Silicon · {setup.VERSION}**
+
+Use a disposable, non-administrator account with macOS 15 or later,
+CPython 3.12 with venv and ensurepip, sandbox-exec, /bin/ps and at least
+700 MiB free. No Git checkout, manual scanner setup or environment activation
+is needed. {network}
+
+Before extraction, compare the following result with an independently
+trusted SHA-256. Stop if it differs or you cannot verify it.
+
+    shasum -a 256 {filename}
+
+In Terminal, change to the extracted folder. Keep its contents unchanged.
+Run the installer, then follow the confirmation prompt:
+
+    ./install.sh
+
+Setup runs Doctor but never scans your models. After it succeeds, replace
+the example path with your model directory:
+
+    "$HOME/.local/bin/mavris" --quick --model "/path/to/model"
+
+Quick returns 30 by design. It prioritizes review, not approval.
+[Run Full before use](#check-one-model). To use the shorter commands
+below, run this in the current terminal:
+
+    export PATH="$HOME/.local/bin:$PATH"
+
+<details>
+<summary>Check prerequisites, upgrade, repair or remove</summary>
+
+Run only the command you need in the extracted folder. Use a newly
+verified archive for upgrades. These commands apply to managed installations,
+not the legacy source installation.
+
+    ./install.sh --dry-run
+    ./install.sh --upgrade
+    ./install.sh --repair
+    ./install.sh --uninstall
+
+Removal keeps your configuration, reports and audit history by default.
+Run `./install.sh --help` for other options. For a custom installation,
+repeat the same `--prefix` and use its bin directory instead of ~/.local/bin.
+If setup fails, see [troubleshooting](docs/experimental-setup.md#troubleshooting-and-recovery).
+Do not disable the security checks.
+
+</details>
+
+Included application wheel: `{setup.WHEEL}`. See [release notes](RELEASE_NOTES.md)
+and [third-party notices](THIRD_PARTY_NOTICES.md). Links to additional
+documentation on GitHub require Internet access.
+
+"""
+    text = (
+        text[: text.index("## Install\n")]
+        + setup_text
+        + text[text.index("## Everyday commands") :]
+    )
+    text = (
+        text[: text.index("> **Source preview")]
+        + (
+            f"> **Private {mode.lower()} preview · {setup.VERSION}** — Apple Silicon only. "
+            "Unsigned, not for redistribution. The optional YARA hash module and PE Authenticode parser are absent. "
+            "[Start with the included installer](#install).\n\n"
+        )
+        + text[text.index("> **Have a model with a shard index?") :]
+    )
+    repo = "https://github.com/RobLe3/mavris/blob/ffef5f47127b80aabbed15f4f3d2bec162ea6b76/"
+    guide.write_text(
+        re.sub(
+            r"\]\((?=(?:docs/(?!assets/)|results/|rules/|signatures/|tests/))",
+            "](" + repo,
+            text,
+        )
     )
 
 
@@ -438,7 +533,49 @@ def archive_notices(out, release, managed):
     file.write_text(content)
 
 
-def bundle(work, review, runtime, output, managed=False):
+def preview_scope(out, rows):
+    """Apply the notice review only to the exact two wheels and embedded assets."""
+    expected = {
+        "mavris": TRIAL,
+        "yara-python": WHEEL,
+        "radar.yar": "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87",
+        "seed.json": "d507eac6ba8e5c595a923864670704a7625d1dc9b9cd9bf3c926b58f876af736",
+    }
+    assert len(rows) == 92
+    for key, row in rows.items():
+        if key in expected:
+            assert row["sha256"] == expected[key]
+            row["review"] = []
+            row["distribution"] = "Included in managed preview 1; see NOTICE.md and THIRD_PARTY_NOTICES.md"
+        else:
+            row["distribution"] = "Downloaded at setup; not bundled"
+    rows["yara-python"]["source"] = "local-build:" + rows["yara-python"]["wheel"]
+    guide = out / "README.md"
+    guide.write_text(
+        guide.read_text()
+        .replace("Private managed preview", "Experimental managed preview 1")
+        .replace("Unsigned, not for redistribution.", "Unsigned. Not a stable release.")
+        .replace("For a disconnected Mac, use the separate offline archive.",
+                 "No offline installer is published with this preview.")
+    )
+    scope = (
+        "Experimental managed preview 1 for Apple Silicon. Unsigned. "
+        "Only the MAVRIS and yara-python wheels ship in this archive. "
+        "The source snapshot and embedded wheel metadata predate this preview. "
+        "Redistribution of the other 88 dependency wheels remains under review. "
+        "The optional YARA hash module and PE Authenticode parser are absent."
+    )
+    (out / "REVIEW.txt").write_text(scope + "\n")
+    notices = out / "THIRD_PARTY_NOTICES.md"
+    notices.write_text(
+        notices.read_text().replace(
+            "**Source preview. Binary redistribution review is incomplete.**",
+            scope + "\n\nThe following dependency table describes the source snapshot.",
+        )
+    )
+
+
+def bundle(work, review, runtime, output, managed=False, preview=False):
     """Reuse the release builder on a private copy. Never change the installer's pins."""
     import email
     import json
@@ -483,13 +620,7 @@ def bundle(work, review, runtime, output, managed=False):
     rows = json.loads((out / "macos-arm64/inventory.json").read_bytes())
     # Export into a fresh path, leaving the reviewed inventory untouched.
     (out / "macos-arm64").rename(out / "baseline")
-    guide = out / "README.md"
-    guide.write_text(
-        "> **Private Mac trial only.** Not for distribution. Use only the supplied installer in a disposable account. The YARA hash module and PE Authenticode parser are absent. Do not use the standard build checksums or checkout installer for this trial.\n\n"
-        + guide.read_text()
-        .replace("1.1.0.dev40-macos", "1.1.0.dev40+yara15opt-macos")
-        .replace("1.1.0.dev40-py3", "1.1.0.dev40+yara15opt-py3")
-    )
+    archive_guide(out, setup, managed, output.name)
     for name in ("sources.tsv", "requirements.lock"):
         shutil.copyfile(work / name, out / name)
     (out / "scripts").mkdir()
@@ -505,7 +636,7 @@ def bundle(work, review, runtime, output, managed=False):
     installer = out / "scripts/setup.py"
     installer.write_text("".join(i for i in script.splitlines(True) if parser not in i))
     checked(
-        installer, "40c3787264f9295b5202bb1040cad69297c4dfd7c9da8143c86bc61e5a579d45"
+        installer, "8a53e6d97b0c5bc01f1ab3aa56ecf54ed13888c40cb3b1185d2a1692dd174b60"
     )
     wheels = work / "dist"
     dst = out / setup.WHEEL
@@ -569,13 +700,16 @@ def bundle(work, review, runtime, output, managed=False):
         "Pinned engine source; 108 compiler inputs matched the upstream tree. Component exceptions listed separately."
     )
     archive_notices(out, release, managed)
+    if preview:
+        assert managed and sys.platform == "darwin" and platform.machine() == "arm64"
+        preview_scope(out, rows)
     release.export(rows, "darwin", "macos-arm64", out)
-    release.bundle("darwin", [wheels, runtime], out, managed=managed)
+    release.bundle("darwin", [wheels, runtime], out, managed=managed, preview=preview)
     (archive,) = out.glob("*.tar.gz")
     assert output.name == archive.name
     with archive.open("rb") as src, output.open("xb") as dest:
         shutil.copyfileobj(src, dest)
-    print("Private trial SHA-256:", release.digest(output))
+    print("Archive SHA-256:", release.digest(output))
 
 
 if __name__ == "__main__":
@@ -606,7 +740,12 @@ if __name__ == "__main__":
         action="store_true",
         help="Bundle only MAVRIS and the local scanner; fetch remaining pinned dependencies at setup",
     )
+    parser.add_argument(
+        "--prerelease", action="store_true", help="Build managed Mac preview 1 locally"
+    )
     args = parser.parse_args()
+    if args.prerelease and not args.managed:
+        parser.error("--prerelease requires --managed")
     if args.managed and not args.bundle:
         parser.error("--managed requires --bundle")
     if args.bundle and not args.application:
@@ -648,4 +787,4 @@ if __name__ == "__main__":
             if args.restore_test:
                 restore_test(work, args.restore_test.resolve(strict=True))
             if args.bundle:
-                bundle(work, *args.bundle, managed=args.managed)
+                bundle(work, *args.bundle, managed=args.managed, preview=args.prerelease)
