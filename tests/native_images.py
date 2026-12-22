@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import platform
 import re
@@ -11,6 +12,7 @@ import subprocess
 import sys
 import sysconfig
 import tempfile
+from unittest.mock import patch
 
 # Snapshot after the worker finishes, before interpreter teardown. Only the
 # installed worker or fixed control imports execute, never the input file.
@@ -55,10 +57,10 @@ def images():
         raise RuntimeError("incomplete image list")
     return names
 """
-PROBE += (
-    (LINUX if sys.platform == "linux" else MAC)
+PRELUDE = PROBE + (LINUX if sys.platform == "linux" else MAC) + "\nbefore = images()\n"
+PROBE = (
+    PRELUDE
     + """
-before = images()
 mode = sys.argv[1]
 del sys.argv[:2]
 if mode == "controls":
@@ -144,10 +146,8 @@ def negative_controls():
 # Standard inventory -> private wheel's package files and METADATA. A shared
 # YARA lock alone cannot distinguish different MAVRIS versions.
 TRIAL_PAYLOADS = {
-    "daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece":
-        "458e96675b417e958857ea795073f3916c0b783c41ab3bc66057ed6d1e083449",
-    "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b":
-        "9e4ecee4eef7939a03701352e7968001f2ae76a7c2fab5af50379dcd6b1248a6",
+    "daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece": "458e96675b417e958857ea795073f3916c0b783c41ab3bc66057ed6d1e083449",
+    "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b": "9e4ecee4eef7939a03701352e7968001f2ae76a7c2fab5af50379dcd6b1248a6",
 }
 
 
@@ -160,7 +160,9 @@ def trial_payload(root):
     for path in [*metadata, *package.rglob("*")]:
         if path.resolve(strict=True) != path:
             raise ValueError("linked trial member")
-        if path.is_dir() or (path.parent == package / "__pycache__" and path.suffix == ".pyc"):
+        if path.is_dir() or (
+            path.parent == package / "__pycache__" and path.suffix == ".pyc"
+        ):
             continue
         if not path.is_file():
             raise ValueError("unexpected trial member")
@@ -271,7 +273,73 @@ def bindings(trace, root, images, declared):
     )
 
 
-def measure(inventory, trial=False, links=None):
+PACK_PROBE = """
+import datetime, importlib.metadata
+from mavris import verify
+key, items = json.loads(Path(sys.argv[1]).read_bytes())
+files = {k: bytes.fromhex(v) for k, v in items.items()}
+params = dict(publisher="lab", pack="test", public_key=bytes.fromhex(key),
+              current_version=importlib.metadata.version("mavris"),
+              now=datetime.datetime(2026, 1, 1, tzinfo=datetime.timezone.utc))
+result = verify.verify(files, **params)
+if result["status"] != "PENDING_REVIEW" or result["indicators"] != 1:
+    raise ValueError("unexpected valid pack status")
+valid = images()
+files["manifest.json"] += b" "
+try:
+    verify.verify(files, **params)
+except verify.RuleError as error:
+    if str(error) != "invalid publisher signature":
+        raise
+else:
+    raise ValueError("changed manifest accepted")
+print(json.dumps([sorted(before), sorted(valid), sorted(images())]))
+"""
+
+
+def pack_images(root, expected, checkout, isolation):
+    """Keep signing in the parent so only verification is measured."""
+    for member, source in (("verify.py", "signatures"), ("indicators.py", "app")):
+        path = root / "mavris" / member
+        if path.resolve() != path or digest(path) != digest(checkout / source / member):
+            raise ValueError("installed verifier differs from checkout")
+    with (
+        patch.dict(os.environ, MAVRIS_TEST_WHEEL="1"),
+        patch.object(sys, "path", [str(checkout / "tests"), *sys.path]),
+    ):
+        from test_signature_pack import PackTests
+
+    fixture = PackTests()
+    fixture.setUp()
+    items = {k: v.hex() for k, v in fixture.pack().items()}
+    probe = PRELUDE + PACK_PROBE
+    with tempfile.TemporaryDirectory() as work:
+        target = Path(work).resolve() / "fixture.json"
+        target.write_text(json.dumps([fixture.key.hex(), items]))
+        result = subprocess.run(
+            [*isolation.command(target, probe), str(target)],
+            env=isolation.environment(),
+            cwd=work,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            timeout=25,
+            check=True,
+        )
+    before, valid, rejected = json.loads(result.stdout)
+    if loaded(before, root, expected) != (set(), []):
+        raise ValueError("unexpected preloaded verifier dependency")
+    rows = {}
+    for case, snapshot in (("pending_review", valid), ("invalid_signature", rejected)):
+        seen, host = loaded(snapshot, root, expected)
+        if "cryptography/hazmat/bindings/_rust.abi3.so" not in seen:
+            raise ValueError("missing verifier image")
+        rows[case] = dict(images=sorted(seen), native_count=len(seen))
+        if sys.platform == "darwin":
+            rows[case]["homebrew_libcrypto"] = host
+    return rows
+
+
+def measure(inventory, trial=False, links=None, packs=False):
     negative_controls()
     root = Path(sysconfig.get_path("platlib")).resolve(strict=True)
     checkout = Path(__file__).resolve().parents[1]
@@ -425,6 +493,11 @@ def measure(inventory, trial=False, links=None):
                     raise ValueError("control missed a private library importer")
                 # The inventory already identifies members; retain only the binding summary.
                 del rows[fmt]["images"]
+    extra = (
+        {"pack_verification": pack_images(root, expected, checkout, isolation)}
+        if packs
+        else {}
+    )
     verify(root, expected)
     if trial and trial_payload(root) != TRIAL_PAYLOADS[hashlib.sha256(raw).hexdigest()]:
         raise ValueError("trial payload changed during measurement")
@@ -454,6 +527,7 @@ def measure(inventory, trial=False, links=None):
                     else {"macos": platform.mac_ver()[0]}
                 ),
                 observations=rows,
+                **extra,
                 **({"link_report": LINKS} if links else {}),
             ),
             sort_keys=True,
@@ -465,6 +539,11 @@ def measure(inventory, trial=False, links=None):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
+    parser.add_argument(
+        "--pack-verification",
+        action="store_true",
+        help="Also measure the installed signed-pack verifier with inert controls",
+    )
     parser.add_argument(
         "--mac-yara-trial",
         action="store_true",
@@ -485,4 +564,6 @@ if __name__ == "__main__":
         or not sys.flags.isolated
     ):
         parser.error("use the disposable ARM64 wheel environment with -IB")
-    measure(args.inventory, args.mac_yara_trial, args.linux_bindings)
+    measure(
+        args.inventory, args.mac_yara_trial, args.linux_bindings, args.pack_verification
+    )

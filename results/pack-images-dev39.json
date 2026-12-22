@@ -1,0 +1,89 @@
+{
+  "linux": {
+    "inventory": "21d4ceeebd06df839068005d543acd5194a0482cafb99c4463f587c375fb02be",
+    "libc": [
+      "glibc",
+      "2.41"
+    ],
+    "linux": "Debian GNU/Linux 13 (trixie)",
+    "pack_verification": {
+      "invalid_signature": {
+        "images": [
+          "_cffi_backend.cpython-312-aarch64-linux-gnu.so",
+          "cryptography/hazmat/bindings/_rust.abi3.so"
+        ],
+        "native_count": 2
+      },
+      "pending_review": {
+        "images": [
+          "_cffi_backend.cpython-312-aarch64-linux-gnu.so",
+          "cryptography/hazmat/bindings/_rust.abi3.so"
+        ],
+        "native_count": 2
+      }
+    },
+    "probe_sha256": "6059a2bd4fd6d5e05139bc0f9e30adaf720ed7e6ebca93c3cff0262bb2663409",
+    "python": "3.12.13",
+    "wheel": "eba26e94583516c0f431298dff624ab795e5f39102d05f01b7fa1356e3a9e380"
+  },
+  "mac": {
+    "inventory": "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b",
+    "macos": "27.3",
+    "pack_verification": {
+      "invalid_signature": {
+        "homebrew_libcrypto": [
+          "3.5.10"
+        ],
+        "images": [
+          "_cffi_backend.cpython-312-darwin.so",
+          "cryptography/hazmat/bindings/_rust.abi3.so"
+        ],
+        "native_count": 2
+      },
+      "pending_review": {
+        "homebrew_libcrypto": [
+          "3.5.10"
+        ],
+        "images": [
+          "_cffi_backend.cpython-312-darwin.so",
+          "cryptography/hazmat/bindings/_rust.abi3.so"
+        ],
+        "native_count": 2
+      }
+    },
+    "probe_sha256": "ef28b5776565a1f32efbf604ed768a319004f7be236e65e60651f3bf7919fedd",
+    "python": "3.12.16",
+    "wheel": "eba26e94583516c0f431298dff624ab795e5f39102d05f01b7fa1356e3a9e380"
+  },
+  "mac_trial": {
+    "macos": "27.3",
+    "pack_verification": {
+      "invalid_signature": {
+        "homebrew_libcrypto": [
+          "3.5.10"
+        ],
+        "images": [
+          "_cffi_backend.cpython-312-darwin.so",
+          "cryptography/hazmat/bindings/_rust.abi3.so"
+        ],
+        "native_count": 2
+      },
+      "pending_review": {
+        "homebrew_libcrypto": [
+          "3.5.10"
+        ],
+        "images": [
+          "_cffi_backend.cpython-312-darwin.so",
+          "cryptography/hazmat/bindings/_rust.abi3.so"
+        ],
+        "native_count": 2
+      }
+    },
+    "probe_sha256": "e9a7ebedc883f1b8167c136dd534d79a65ed91cd5713f046f5f17693863f89ce",
+    "profile": "PRIVATE_MAC_YARA_TRIAL",
+    "python": "3.12.16",
+    "reference_inventory": "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b",
+    "trial_extension": "bd55ddbd3487ac8ce367d4712517c62f2bed546f881e0aec620091028960e2e8",
+    "trial_lock": "55f662c122ee25276ecb6fddb826bb706ac3d764b542b7ea41da3067f76e1c14"
+  }
+}

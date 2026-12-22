@@ -2943,3 +2943,38 @@ and distribution METADATA. It checks those files before and after the
 measurement, excluding generated top-level bytecode. The dev35 and dev39
 pairs are not interchangeable. The checkout must also match the reference
 installer pins. Neither mode accepted the opposite environment.
+
+### Dev39 signed-pack verifier images
+
+Replacing YARA does not remove the cryptography dependency. The
+[installed verifier](../signatures/verify.py) uses a raw Ed25519 public
+key to check the manifest. In [six local runs](../results/pack-images-dev39.json)
+(two per ARM64 environment), the valid pack reached PENDING_REVIEW and
+the verifier rejected a one-byte whitespace change to the signed manifest
+as an invalid publisher signature. No indicator was activated.
+
+| dev39 environment | Wheel images after verification | Separate Homebrew libcrypto |
+|---|---|---|
+| macOS 27.3 | cryptography Rust extension and CFFI backend | 3.5.10 |
+| macOS 27.3, private YARA trial | Same two | 3.5.10 |
+| Debian 13 container | Linux builds of the same two | Not measured |
+
+The cryptography extension was absent from the source, GGUF and
+Safetensors worker snapshots. It was present in the pack verifier.
+The rejection followed the valid check in the same child, so the second
+snapshot cannot identify libraries required by rejection alone. These
+observations do not establish which OpenSSL functions ran. The
+[advisory review](#openssl-advisory-comparison) remains open.
+
+To reproduce, use the matching disposable installed wheel and inventory:
+
+    /path/to/venv/bin/python -IB tests/native_images.py --pack-verification /path/to/inventory.json
+
+For the private Mac build only, add `--mac-yara-trial`. The
+[probe](../tests/native_images.py) signs an inert fixture in the parent
+and calls the verification API in a fresh restricted child. It does not
+test the entire CLI or imply that the CLI normally runs inside that
+sandbox. The record retains the verifier snapshots and the SHA-256 of
+each complete probe output. Repeated outputs matched within each
+environment; scanner image lists matched the earlier Mac dev39 and
+Linux dev35 records.
