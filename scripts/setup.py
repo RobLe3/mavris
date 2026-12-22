@@ -232,6 +232,10 @@ def local_wheel(folders, name):
             path.lstat()
         except FileNotFoundError:
             continue
+        except OSError as exc:
+            raise RuntimeError(
+                "Cannot check local wheels. Check --wheelhouse directories and permissions."
+            ) from exc
         return path
     return None
 
@@ -250,7 +254,10 @@ def check_inputs(args, required):
             continue
         limit = (4 << 20) - 1 if name == WHEEL else 128 << 20
         if not args.dry_run:
-            info = source.lstat()
+            try:
+                info = source.lstat()
+            except OSError as exc:
+                raise RuntimeError("Missing or unreadable local wheel: " + name) from exc
             require(
                 stat.S_ISREG(info.st_mode) and info.st_size <= limit,
                 "Invalid local wheel: " + name,
@@ -1183,9 +1190,11 @@ def install(args):
                 "Missing or unreadable dependency lock or source list; restore the reviewed checkout"
             ) from exc
     notices = native_notices(sys.platform)
+    if not BUNDLE_ONLY and (args.dry_run or args.offline or args.wheel or args.wheelhouse):
+        # Diagnose missing files before asking for consent. Only dry runs
+        # hash here; a real install still verifies the private staging copy.
+        check_inputs(args, required)
     if args.dry_run:
-        if not BUNDLE_ONLY:
-            check_inputs(args, required)
         print("Prerequisites checked only. No installation or scanner verification.")
         return
     if not args.yes:
@@ -1196,8 +1205,6 @@ def install(args):
             in ("y", "yes"),
             "Cancelled",
         )
-    if not BUNDLE_ONLY and args.offline:
-        check_inputs(args, required)
     lib.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock(lib / "setup.lock"), tempfile.TemporaryDirectory() as tmp:
         plan(args)
@@ -1445,6 +1452,12 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except EOFError:
+        print(
+            "Setup stopped: confirmation required. Run again in a terminal to answer the prompt.",
+            file=sys.stderr,
+        )
+        sys.exit(40)
     except OfflineNetworkAttempt:
         print(
             "Setup stopped: offline Python network operation refused", file=sys.stderr
@@ -1457,7 +1470,6 @@ if __name__ == "__main__":
         ImportError,
         OverflowError,
         subprocess.SubprocessError,
-        EOFError,
         http.client.HTTPException,
         RecursionError,
         KeyboardInterrupt,

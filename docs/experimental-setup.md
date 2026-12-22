@@ -51,6 +51,13 @@ If setup stops before staging:
 * Free the requested space on the actual prefix and temporary filesystems,
   then repeat the dry run. A cancelled prompt or closed standard input
   stops with exit 40. Use --yes only for intentional unattended setup.
+  If setup says “confirmation required”, run it from a terminal. Removing
+  history or resetting configuration always requires typed confirmation.
+* For an offline checkout, provide the reviewed wheel directories with
+  `--wheelhouse`. A missing application wheel needs the correct `--wheel`
+  path. Setup checks local file availability before asking you to install;
+  it verifies the staged bytes against their pins before use. To check the
+  hashes without installing, add `--dry-run`.
 
     ./install.sh
 
@@ -984,6 +991,27 @@ inventory, reuse and removal. The Linux observer saw both controls and
 no covered egress during the run.
 
 ## First-use measurements
+
+### When setup cannot proceed
+
+Apple Silicon, CPython 3.12.16, dev39 checkout. Three invocations with
+closed standard input in an empty temporary home, repeated before and
+after the preflight change. No network download, installation or files
+in the temporary home. All six returned 40.
+
+| Case | Earlier setup (11bc09f) | Revised setup |
+|---|---|---|
+| Offline, no dependency wheels | One prompt, EOFError | No prompt, 96 of 96 missing and how to supply them |
+| Offline, missing application wheel | One prompt, EOFError | No prompt, missing filename |
+| Ready to request consent | One prompt, EOFError | One prompt, instructions to confirm interactively |
+
+With valid local wheels in a disposable account directory, declining
+the prompt left the directory empty. Accepting installed the application
+with one confirmation. Repair restored a missing parser notice. Closed
+input with `--uninstall --yes --purge-data` left the application and
+registry in place. Ordinary removal then preserved the registry.
+
+### First Quick report
 
 22 December 2026 · Apple Silicon, CPython 3.12. Count shell commands
 from a reviewed checkout with prerequisites present to the first scoped Quick

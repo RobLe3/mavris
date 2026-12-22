@@ -281,14 +281,21 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
     def test_shell_missing_python_cancel_and_closed_input(self):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d).resolve()
-            for binary, choice, message in (
-                (str(home / "missing"), "", "Install CPython"),
-                (sys.executable, "n\n", "Cancelled"),
-                (sys.executable, "y\n", "Offline wheels missing"),
-                (sys.executable, "", "EOFError"),
+            for binary, flags, choice, message, prompts in (
+                (str(home / "missing"), [], "", "Install CPython", 0),
+                (sys.executable, [], "n\n", "Cancelled", 1),
+                (sys.executable, [], "", "confirmation required", 1),
+                (sys.executable, ["--offline"], "y\n", "Offline wheels missing", 0),
+                (sys.executable, ["--offline"], "", "Offline wheels missing", 0),
+                (sys.executable, ["--offline", "--wheel", home / setup.WHEEL], "",
+                 "Missing or unreadable local wheel", 0),
+                (sys.executable, ["--wheel", home / setup.WHEEL], "",
+                 "Missing or unreadable local wheel", 0),
+                (sys.executable, ["--wheelhouse", setup.ROOT / "install.sh"], "",
+                 "Check --wheelhouse directories", 0),
             ):
                 proc = subprocess.run(
-                    [setup.ROOT / "install.sh", "--offline"],
+                    [setup.ROOT / "install.sh", *flags],
                     input=choice,
                     capture_output=True,
                     text=True,
@@ -300,6 +307,8 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
                 )
                 self.assertEqual(proc.returncode, 40)
                 self.assertIn(message, proc.stderr)
+                self.assertNotIn("EOFError", proc.stderr)
+                self.assertEqual(proc.stdout.count("[y/N]"), prompts)
                 self.assertEqual(list(home.iterdir()), [])
 
     def test_checkout_dry_run_counts_without_installing(self):

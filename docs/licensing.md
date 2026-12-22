@@ -2250,8 +2250,8 @@ and verification of installation, repair and rollback.
 
 ## Dev39 packaging
 
-The [parser notice revision](#generated-yara-parser-notices) supersedes
-the archive, setup and manifest hashes below. The wheel and source
+The [preflight revision](#dev39-preflight-revision) supersedes the
+archive, setup and manifest hashes below. The wheel and source
 distribution remain unchanged.
 
 **22 December 2026 · Unsigned test builds only.** Compare an authorized
@@ -3051,3 +3051,30 @@ test passed. These checks do not authorize redistribution.
 | Linux ARM64 experimental archive | `e8f6631d57583dc9ec9a7e24d63c550c58732d1a56edaacc4656aaacabf290ac` |
 | Checkout setup script | `73d0324430c2b2cb6d92e17684ba89d856bef95b88488169dffd85c8322810b2` |
 | Review SHA256SUMS | `68aa782e18d651df8d4f84d10abd6892f00dd56251a43e3a73b739f1840840b3` |
+
+### Dev39 preflight revision
+
+**22 December 2026 · Unsigned test archives.** This revision supersedes
+the [parser notice build](#generated-yara-parser-notices) for setup only.
+Both earlier ARM64 archives passed the disposable offline lifecycle,
+including repair and removal. The new checkout [checks for missing
+local inputs before prompting](experimental-setup.md#when-setup-cannot-proceed).
+Inside each rebuilt archive, only the offline setup script, CycloneDX
+JSON and checksum manifest changed. All 222 outer checksums matched.
+The privacy check covered 596 text records and verified dependency wheels
+against their locks only.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `6c474889dee9bd3434465b9ba693359442970b36aafc3b7cf777146be07ca0aa` |
+| Linux ARM64 experimental archive | `e6664211a2655babfb7052c0025276a2e59aee568a218d5ef9c9b30311e0d35c` |
+| Checkout setup script | `95d5be61a18f3e0b319708aced07bb7421af20be341b0d250a44cffd75542d9b` |
+| Review SHA256SUMS | `bca10f85b65418da754188306060cfc7737e400b797ccfa31c77377f90f0e9cb` |
+
+Both revised archives passed [offline lifecycle checks](../tests/offline_cli.py)
+in temporary homes on Apple Silicon and local Debian ARM64. Each checked
+90 wheels, both CLI names, synthetic assessments, cache reuse, damaged
+native library recovery and removal. Installed supplemental notice counts
+were 11 on macOS and 9 on Linux. On the Mac, 31 selected setup tests and
+51 release tests passed. The lifecycle tests do not establish the absence
+of network attempts throughout the process tree.
