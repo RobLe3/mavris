@@ -1417,3 +1417,28 @@ For an ARM64 reference host use `--linux-host aarch64`. The architecture
 check is a guard against accidentally testing the wrong system, not proof
 of native execution: record the host and virtualization setup independently.
 Passing these checks does not authorize an unapproved runtime profile.
+
+### Rehearse native dependency installation
+
+Run this from the locked packaging review environment, not the empty host
+probe. Supply the checkout wheel directory and the local wheel caches
+described in [wheel selection](#portable-wheel-layout-and-offline-selection).
+Use a disposable non-root account. No network downloads are needed.
+
+    python3.12 -IB tests/lock_selection.py --native --provision \
+        DIST RUNTIME_WHEELS BUILD_WHEELS TARGET_WHEELS
+
+On Linux this first requires the host and loopback checks above, then
+enables the existing test-only inherited egress filter. The command
+resolves the full scanner extras with pip, installs only the locked
+runtime dependencies into a temporary venv, runs pip check and compares
+installed versions, native files and notices with the staged wheels.
+It also compares both YARA member hashes with the release inventory pins.
+The temporary environment is removed on exit. This does not load YARA,
+run a scanner, install MAVRIS or enable an unapproved host.
+
+22 December 2026 · Mac ARM64 control, CPython 3.12.8 and pip 24.3.1:
+89 runtime distributions, 159 native members and 133 notices matched.
+The standard checkout profile differs from the public Mac preview.
+Selection matched 90 runtime files including MAVRIS and eight build
+files. The Linux x86-64 provisioning result is still outstanding.

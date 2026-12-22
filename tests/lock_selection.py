@@ -1,4 +1,4 @@
-"""Offline pip selection rehearsal; does not execute or qualify target wheels."""
+"""Offline pip selection rehearsal. Provisioning is opt-in, not scanner approval."""
 
 import argparse
 import json
@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from importlib.metadata import distributions
 from pathlib import Path
 from urllib.parse import urlparse
 from urllib.request import url2pathname
@@ -23,9 +24,30 @@ parser.add_argument(
     action="store_true",
     help="Resolve dependencies with this host's actual interpreter and ABI instead of foreign wheel selection",
 )
+parser.add_argument(
+    "--provision",
+    action="store_true",
+    help="With --native, install runtime dependencies only in a temporary POSIX venv",
+)
 parser.add_argument("dist", type=Path)
 parser.add_argument("wheels", type=Path, nargs="+")
 args = parser.parse_args()
+if args.provision:
+    if not args.native or sys.platform not in ("darwin", "linux") or os.geteuid() == 0:
+        parser.error("--provision requires --native and a non-root Mac or Linux host")
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import offline_cli
+
+    if sys.platform == "linux":
+        subprocess.run(
+            [
+                sys.executable, "-IB", str(Path(__file__).with_name("controls.py")),
+                "--linux-host", platform.machine(), "--loopback",
+            ],
+            check=True,
+            timeout=120,
+        )
+        offline_cli.linux_egress_control()
 src = args.wheels
 app = args.dist / r.setup.WHEEL
 assert not app.is_symlink() and r.digest(app) == r.setup.DIGEST
@@ -67,9 +89,13 @@ for key, profile in profiles.items():
             # --no-index does not exclude direct URLs in Requires-Dist.
             # Inspect the exact staged bytes before enabling resolution.
             (base / "LICENSES").mkdir()
+            inventory = {}
             for filename, checksum in want.items():
                 item = r.wheel(wheels / filename, checksum, "local test", base)
                 assert all(not r.Requirement(dep).url for dep in item["requires"])
+                if filename != r.setup.WHEEL:
+                    assert item["name"] not in inventory
+                    inventory[item["name"]] = item
         (base / "pins.txt").write_text(req)
         cmd = [
             sys.executable,
@@ -138,6 +164,23 @@ for key, profile in profiles.items():
             )
             actual[path.name] = info["archive_info"]["hashes"]["sha256"]
         assert actual == want
+        if args.provision and key == native:
+            release = base / "runtime"
+            r.setup.provision(release, profile, wheels, base)
+            site = release / "lib/python3.12/site-packages"
+            installed = sorted(
+                (r.canonicalize_name(dist.metadata["Name"]), dist.version)
+                for dist in distributions(path=[str(site)])
+                if r.canonicalize_name(dist.metadata["Name"]) != "pip"
+            )
+            assert installed == sorted((k, v["version"]) for k, v in inventory.items())
+            counts = offline_cli.verify_environment(release, inventory)
+            yara = inventory["yara-python"]
+            assert yara["native"] == dict(
+                mapping[yara["sha256"]][:2]
+                for mapping in (r.YARA_PARSER, r.YARA_CRYPTO)
+            )
+            print("Provisioned", key, len(installed), counts, "YARA members matched")
         print(
             "native dependency resolution" if args.native else "foreign file selection",
             key,

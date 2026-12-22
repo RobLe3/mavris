@@ -251,6 +251,11 @@ def installed_members(home, inventory, *, supplemental=False):
     library = (home / ".local/lib/mavris-wheels").resolve(strict=True)
     release = (library / "current").resolve(strict=True)
     assert library.is_relative_to(home) and release.parent == library
+    return verify_environment(release, inventory, supplemental=supplemental)
+
+
+def verify_environment(release, inventory, *, supplemental=False):
+    """Compare native and notice bytes in a disposable CPython 3.12 environment."""
     site = release / "lib/python3.12/site-packages"
     assert site.resolve(strict=True) == site
     counts = {}
