@@ -109,6 +109,11 @@ parser.add_argument(
     type=Path,
     help="With --previous, exercise a different YARA build with the same wheel name. Put its replacement in the first source directory.",
 )
+parser.add_argument(
+    "--restore-previous",
+    action="store_true",
+    help="With --previous-yara, test a post-activation return to the original build instead of signalling the staging process",
+)
 parser.add_argument("wheel", type=Path, nargs="?")
 parser.add_argument("sources", nargs="*")
 args = parser.parse_args()
@@ -116,6 +121,8 @@ if not __debug__:
     parser.error("Tests require assertions")
 if args.previous_yara and not args.previous:
     parser.error("--previous-yara requires --previous")
+if args.restore_previous and not args.previous_yara:
+    parser.error("--restore-previous requires --previous-yara")
 if args.first_use_online:
     if args.wheel or args.sources:
         parser.error("--first-use-online takes no wheel arguments")
@@ -451,43 +458,44 @@ with tempfile.TemporaryDirectory() as tmp:
     assert run(["mavris", "--history"]) == before
     assert snapshot() == baseline
     print("Active lock and failed activation preserved earlier release", flush=True)
-    # Cancel only this disposable installer, after its staged venv exists
-    # but before activation. A signal-only exit is not graceful recovery.
-    existing = set(current.parent.glob("release-*"))
-    with subprocess.Popen(
-        [*setup, "--upgrade"],
-        cwd=home,
-        env=env,
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
-        stderr=subprocess.PIPE,
-    ) as candidate:
-        try:
-            end = time.monotonic() + 120
-            while candidate.poll() is None and time.monotonic() < end:
-                staged = set(current.parent.glob("release-*")) - existing
-                if any((path / "pyvenv.cfg").is_file() for path in staged):
-                    candidate.terminate()
-                    break
-                time.sleep(0.02)
-            else:
-                raise AssertionError("did not observe a staged upgrade")
-            _, errors = candidate.communicate(timeout=20)
-            assert candidate.returncode == 40 and b"KeyboardInterrupt" in errors, (
-                errors[-250:]
-            )
-        finally:
-            if candidate.poll() is None:
-                candidate.kill()
-    assert set(current.parent.glob("release-*")) == existing
-    assert current.readlink() == original and run(["mavris", "--doctor"]) == startup
-    assert run(["model-audit", "--history"]) == before
-    assert config.read_bytes() == custom and report.read_bytes() == saved
-    assert snapshot() == baseline
-    print(
-        "Interrupted staged upgrade restored prior state and removed staging",
-        flush=True,
-    )
+    if not args.restore_previous:
+        # Cancel only this disposable installer, after its staged venv exists
+        # but before activation. A signal-only exit is not graceful recovery.
+        existing = set(current.parent.glob("release-*"))
+        with subprocess.Popen(
+            [*setup, "--upgrade"],
+            cwd=home,
+            env=env,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        ) as candidate:
+            try:
+                end = time.monotonic() + 120
+                while candidate.poll() is None and time.monotonic() < end:
+                    staged = set(current.parent.glob("release-*")) - existing
+                    if any((path / "pyvenv.cfg").is_file() for path in staged):
+                        candidate.terminate()
+                        break
+                    time.sleep(0.02)
+                else:
+                    raise AssertionError("did not observe a staged upgrade")
+                _, errors = candidate.communicate(timeout=20)
+                assert candidate.returncode == 40 and b"KeyboardInterrupt" in errors, (
+                    errors[-250:]
+                )
+            finally:
+                if candidate.poll() is None:
+                    candidate.kill()
+        assert set(current.parent.glob("release-*")) == existing
+        assert current.readlink() == original and run(["mavris", "--doctor"]) == startup
+        assert run(["model-audit", "--history"]) == before
+        assert config.read_bytes() == custom and report.read_bytes() == saved
+        assert snapshot() == baseline
+        print(
+            "Interrupted staged upgrade restored prior state and removed staging",
+            flush=True,
+        )
     check_yara(current, old_native)
     run([*setup, "--upgrade"])
     check_yara(current, new_native)
@@ -621,6 +629,32 @@ with tempfile.TemporaryDirectory() as tmp:
         baseline = after
         print(
             "Changed YARA build: fresh hashes then cache reuse; prior evidence intact",
+            flush=True,
+        )
+    if args.restore_previous:
+        # Reinstall the reviewed original from pinned inputs, never retarget
+        # a symlink to a possibly modified release or rewind the database.
+        activated = current.resolve(strict=True)
+        registry_id = registry.stat().st_dev, registry.stat().st_ino
+        history = run(["mavris", "--history"])
+        run([*initial, "--upgrade"])
+        assert current.resolve(strict=True) not in (activated, current.parent / original)
+        check_yara(current, old_native)
+        check_yara(activated, new_native)
+        assert (registry.stat().st_dev, registry.stat().st_ino) == registry_id
+        assert run(["mavris", "--doctor"]) == startup
+        assert run(["model-audit", "--history"]) == history
+        assert snapshot() == baseline
+        restored_dependencies = incremental_pair(run_count + 1)
+        run_count += 2
+        assert restored_dependencies == previous_dependencies
+        after = snapshot()
+        for prior_records, records in zip(baseline, after, strict=True):
+            assert records[: len(prior_records)] == prior_records
+        baseline = after
+        setup = initial
+        print(
+            "Original scanner restored after activation; fresh check, reuse and eight runs intact",
             flush=True,
         )
     marker = current.resolve() / "unmanaged.txt"

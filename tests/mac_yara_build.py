@@ -1,4 +1,4 @@
-"""Reproduce the reviewed Mac-only YARA trial offline, never install or export it."""
+"""Reproduce the Mac YARA trial offline. Optional setup uses a temporary HOME only."""
 
 import argparse
 from collections import Counter
@@ -8,6 +8,7 @@ import io
 import os
 from pathlib import Path
 import platform
+import shutil
 import signal
 import subprocess
 import sys
@@ -284,6 +285,81 @@ def application(root, marker, sdist, wheelhouse, scanner):
             path.read_text().replace("1.1.0.dev39", "1.1.0.dev39+yara15opt")
         )
     reproduce("+yara15opt", TRIAL)
+    return work
+
+
+def restore_test(work, runtime, scanner):
+    """Only the disposable dev39 copy accepts the independently pinned trial."""
+    checkout = Path(__file__).resolve().parents[1]
+    script = (
+        checked(
+            checkout / "scripts/setup.py",
+            "95d5be61a18f3e0b319708aced07bb7421af20be341b0d250a44cffd75542d9b",
+        )
+        .read()
+        .decode()
+    )
+    script = script.replace("1.1.0.dev39", "1.1.0.dev39+yara15opt").replace(
+        STANDARD, TRIAL
+    )
+    for name in ("sources.tsv", "requirements.lock"):
+        previous = hashlib.sha256((checkout / name).read_bytes()).hexdigest()
+        current = hashlib.sha256((work / name).read_bytes()).hexdigest()
+        script = script.replace(previous, current)
+    filename = NAME + "-cp312-cp312-macosx_15_0_arm64.whl"
+    script = (
+        script.replace(
+            "        url = urls.pop(name)",
+            f'''        url = urls.pop(name)
+        if name == "yara-python" and profile == LOCKS["darwin"]:
+            local = "{filename}"
+            require(url == "local-review-only:" + local, "Unknown review source")
+            yield local, checksum, None
+            continue''',
+        )
+        .replace(
+            "    if BUNDLE_ONLY or args.offline:",
+            '    require(args.offline, "Disposable review only: offline required")\n'
+            "    if BUNDLE_ONLY or args.offline:",
+        )
+        .replace(
+            '    require(not BUNDLE_ONLY, "Offline installer cannot download dependencies")',
+            '    raise RuntimeError("Reviewer installer cannot download")',
+        )
+    )
+    (work / "scripts").mkdir()
+    installer = work / "scripts/setup.py"
+    installer.write_bytes(script.encode())
+    checked(
+        installer, "13f39400483d819101ea0fbcbc04cdec87b2cb0a06ef6004b38243748a496190"
+    )
+    shutil.copy2(checkout / "install.sh", work)
+    shutil.copytree(checkout / "LICENSES", work / "LICENSES", dirs_exist_ok=True)
+    (work / "tests").mkdir()
+    test = work / "tests/setup_cli.py"
+    shutil.copy2(checkout / "tests/setup_cli.py", test)
+    wheels = work / "dist"
+    (wheels / filename).write_bytes(scanner)
+    checked(wheels / filename, WHEEL)
+    subprocess.run(
+        [
+            sys.executable,
+            "-IB",
+            test,
+            "--restore-previous",
+            "--previous",
+            checkout,
+            wheels / "mavris-1.1.0.dev39-py3-none-any.whl",
+            "--previous-yara",
+            runtime / filename,
+            wheels / "mavris-1.1.0.dev39+yara15opt-py3-none-any.whl",
+            wheels,
+            runtime,
+        ],
+        stdin=subprocess.DEVNULL,
+        check=True,
+        timeout=1200,
+    )
 
 
 if __name__ == "__main__":
@@ -296,7 +372,15 @@ if __name__ == "__main__":
         metavar=("SDIST", "BUILD_WHEELS"),
         help="Also reproduce the two pinned dev39 MAVRIS wheels",
     )
+    parser.add_argument(
+        "--restore-test",
+        type=Path,
+        metavar="MAC_RUNTIME_WHEELS",
+        help="With --application, install, replace and restore in a disposable home",
+    )
     args = parser.parse_args()
+    if args.restore_test and not args.application:
+        parser.error("--restore-test requires --application")
     folder = args.inputs
     if not (
         __debug__
@@ -325,5 +409,7 @@ if __name__ == "__main__":
         assert first == second
         print("Two matching local builds:", len(first), "bytes", WHEEL)
         if args.application:
-            application(base / "app build", marker, *args.application, first)
+            work = application(base / "app build", marker, *args.application, first)
             print("Matched dev39 standard and trial wheels:", STANDARD, TRIAL)
+            if args.restore_test:
+                restore_test(work, args.restore_test.resolve(strict=True), first)

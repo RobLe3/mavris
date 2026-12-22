@@ -2567,7 +2567,7 @@ From the trusted checkout on the same Apple Silicon toolchain, run:
     /opt/homebrew/bin/python3.12 -IB tests/mac_yara_build.py /path/to/inputs
 
 The [reproduction test](../tests/mac_yara_build.py) checks both hashes
-before unpacking either input. It deliberately runs the pinned upstream
+before unpacking either input. This default command runs the pinned upstream
 build script and compiler, **not** an AI model or the resulting scanner.
 Each build uses a fresh temporary environment without pip. The Mac profile
 limits filesystem access, executable paths and network operations. Controls
@@ -2998,7 +2998,9 @@ The test verifies the source archive before extracting it. It checks each
 build wheel against the enclosed lock before unpacking it in a temporary
 environment. After reproducing the standard wheel, it changes only the
 temporary Mac scanner pins, source label and application version. No
-trial wheel is installed or exported. The application builds use the
+trial wheel is installed or exported by this command. A separate
+[opt-in recovery test](experimental-setup.md#restoring-the-original-scanner-after-activation)
+installs both builds in a temporary home. The application builds use the
 reference wheel timestamp (2020-02-02 UTC), not the compiler build epoch.
 Using the latter reproduced the individual files but not the ZIP digest.
 

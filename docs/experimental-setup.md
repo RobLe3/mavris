@@ -1746,3 +1746,52 @@ applicable, one Mac-only skip). All 46 release checks passed. The
 provisioning and Debian offline removal exercises. All 221 review
 checksums matched. The private-content check covered 593 text records
 and checked dependency wheels by lock only.
+
+### Restoring the original scanner after activation
+
+A failed upgrade and a successful upgrade you want to reverse are
+different cases. The [dev39 setup exercise](../tests/setup_cli.py)
+tests the second case by reinstalling the reviewed original from pinned
+wheels. It does not point the command at a retained directory or restore
+an older database.
+
+**Developer test only, Apple Silicon.** Use the exact
+[dev39 application and build inputs](licensing.md#reproducing-the-dev39-comparison-wheels)
+and the approved Mac runtime wheel directory, including the original
+YARA wheel. Do not mix the two YARA builds in one directory. They have
+the same package version and filename.
+
+    /opt/homebrew/bin/python3.12 -IB tests/mac_yara_build.py /path/to/inputs \
+        --application /path/to/mavris-1.1.0.dev39.tar.gz /path/to/build-wheels \
+        --restore-test /path/to/mac-runtime-wheels
+
+The [harness](../tests/mac_yara_build.py) checks the original setup
+script and the exact offline-only trial script against separate digests.
+It uses only local wheels. Only the temporary copy accepts the trial
+scanner. Unlike the default build check, this option installs and runs
+both scanner builds against inert fixtures in a temporary home. It does
+not signal an installer to simulate interruption. The installed user's
+configuration, registry and reports are not test inputs.
+
+The original and trial builds use the same schema. This test is not a
+general downgrade procedure, a database rollback or permission to replace
+the scanner in an existing deployment. The normal installer still requires
+the published YARA wheel pinned by the checkout.
+
+**22 December 2026 · macOS 27.3 ARM64, CPython 3.12.16.** Two runs
+passed, first with prebuilt inputs and then with freshly reproduced
+wheels. The temporary installer SHA-256 was
+`13f39400483d819101ea0fbcbc04cdec87b2cb0a06ef6004b38243748a496190`.
+The original was the [preflight revision](licensing.md#dev39-preflight-revision).
+
+* The trial installer rejected the same-name original YARA wheel.
+  A failed configuration check left the original application selected.
+* After activation, repair restored the missing extension, launcher and
+  two notices. Reinstalling the original then restored its exact YARA
+  files and Doctor output without replacing the registry file.
+* The first incremental scan after **each** switch read both fixture
+  files again. The next reused that assessment without hashing the
+  files again. The synthetic BLOCK finding survived both transitions.
+* All eight runs remained after application removal. The test compared
+  earlier database rows, JSON and HTML report bytes, configuration,
+  supplemental rule, inert incident trace and fixture fingerprints.
