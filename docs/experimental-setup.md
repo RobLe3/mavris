@@ -135,6 +135,32 @@ must be smaller than 4 MiB and each dependency at most 128 MiB. The
 staged copies must still match their pinned hashes. These checks do
 not authenticate a checkout or protect against an untrusted installer.
 
+### Installed native notices
+
+With the default prefix, look in
+`~/.local/lib/mavris-wheels/current/share/mavris/licenses/`.
+These are additional reference texts for the native libraries, separate
+from notices inside the Python packages. You can read them without
+keeping the installer. If setup reports a missing or altered notice,
+restore the reviewed checkout or archive rather than substituting a
+different license file.
+
+Both source and offline setup verify the texts before staging a new
+release. The bundle builder compares the pinned set to the target's
+native component records, excluding notices already inside the
+corresponding wheels. The extra files belong to the managed release,
+not the audit registry. Installing the application wheel alone does
+not install them.
+
+| ARM64 target | Shared notices | Additional target-specific notices |
+|---|---|---|
+| macOS | CRC32C, OpenSSL 3.5.0 and five YARA credits and notices | libquadmath license text and two Sun notices |
+| Linux | Same seven texts | OpenSSL 1.1.1w |
+
+These references document the [native dependency review](licensing.md#dev35-packaging).
+They do not resolve whether every notice applies to the shipped binary
+or whether all redistribution conditions have been met.
+
 ## Verification and maintenance
 
 The default prefix is ~/.local. Both commands point into one active
@@ -1492,7 +1518,7 @@ test artifact, supply its independently verified path:
 
 ```sh
 python3.12 -IB tests/mac_provision_tree.py "$ARCHIVE" \
-  5fd0387a5171295e3df64262d21b63cdd535454bbba18538ed766561a0a20912
+  1d99197565720a7685c2911b807cd6409e666f1bbe714c5ff87921080752ce96
 ```
 
 This tests inherited denial, not a complete log of network attempts.
@@ -1520,3 +1546,28 @@ On the same Mac, a separate offline checkout install with local build
 and runtime wheels took 23.67 seconds. Both commands produced identical
 doctor output from outside the checkout. Default uninstall kept the
 single registry. This is one local run, not a download benchmark.
+
+### Dev35 notice delivery checks
+
+The [updated archives](licensing.md#dev35-packaging) passed the Mac
+provisioning and Debian offline removal tests on ARM64. Each installation
+retained 141 notice files inside Python packages. The Mac installation
+also retained 10 distinct supplemental texts, and Linux retained 8.
+The [offline exercise](../tests/offline_cli.py) checked their hashes
+against the native inventory and the release's managed file list.
+All 221 review checksums matched. The private-content check covered 593
+text records and checked dependency wheels by lock only.
+
+The [setup checks](../tests/test_setup.py) passed on Apple Silicon
+(31/31) and Debian 13 ARM64 (30/30 applicable, one Mac-only skip).
+They rejected changed, missing and linked supplemental texts and a
+redirected installation directory. The 45 [release checks](../tests/test_release.py)
+included refusal of a different target’s notice set and a native
+component requiring an unlisted notice.
+
+On both systems, the [upgrade exercise](../tests/setup_cli.py) started
+from dev34 (0e344c0), upgraded to dev35 and compared each installed text
+with its checkout copy. Repair restored a deliberately removed YARA
+authors file and launcher. Uninstall removed the managed notice directory
+and left the synthetic registry, reports, configuration and model intact.
+Neither run touched a deployed installation.

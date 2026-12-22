@@ -574,6 +574,16 @@ with tempfile.TemporaryDirectory() as tmp:
         flush=True,
     )
     foreign.unlink()
+    supplemental = current / "share/mavris/licenses"
+    def notice_snapshot():
+        assert supplemental.resolve(strict=True).is_relative_to(current.resolve(strict=True))
+        return {path.name: path.read_bytes() for path in supplemental.iterdir()}
+
+    notices = notice_snapshot()
+    assert len(notices) == (10 if sys.platform == "darwin" else 8)
+    for name, data in notices.items():
+        assert (repo / "LICENSES" / name).read_bytes() == data
+    (supplemental / "YARA-Authors.txt").unlink()
     (current / "bin/mavris").unlink()
     if args.previous_yara:
         extension = next(
@@ -581,6 +591,7 @@ with tempfile.TemporaryDirectory() as tmp:
         )
         (current / "lib/python3.12/site-packages" / extension).unlink()
     run([*setup, "--repair"])
+    assert notice_snapshot() == notices
     check_yara(current, new_native)
     assert run(["model-audit", "--history"]) == before
     assert b"startup OK" in run(["mavris", "--doctor"])
@@ -610,6 +621,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert marker.read_text() == "preserve"
     assert all(not os.path.lexists(p) for p in (current, foreign, bindir / "mavris"))
     assert not marker.parent.joinpath("bin/mavris").exists()
+    assert not marker.parent.joinpath("share/mavris/licenses").exists()
     assert report.read_bytes() == saved and config.read_bytes() == custom
     assert sample.read_bytes() == b"GGUF" and (state / "registry.sqlite3").is_file()
     assert snapshot() == baseline

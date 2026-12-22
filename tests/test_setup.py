@@ -122,6 +122,49 @@ class SetupTests(unittest.TestCase):
                 external.rename(path)
             self.assertEqual(verify(), {"notices": 1, "native": 1})
 
+    def test_staged_native_notices(self):
+        for system, count in (("darwin", 10), ("linux", 8)):
+            originals = setup.native_notices(system)
+            self.assertEqual(len(originals), count)
+            with (
+                tempfile.TemporaryDirectory() as tmp,
+                patch.object(setup, "ROOT", Path(tmp).resolve()),
+                patch.object(setup, "BUNDLE_ONLY", True),
+            ):
+                inputs = setup.ROOT / "LICENSES"
+                inputs.mkdir()
+                for checksum, name in (
+                    setup.COMMON_NOTICES | setup.PLATFORM_NOTICES[system]
+                ).items():
+                    member = inputs / (checksum + ".txt")
+                    member.write_bytes(originals[name])
+                verified = setup.native_notices(system)
+                self.assertEqual(verified, originals)
+                member.write_bytes(b"changed")
+                with self.assertRaisesRegex(RuntimeError, "native notice"):
+                    setup.native_notices(system)
+                member.unlink()
+                with self.assertRaisesRegex(RuntimeError, "native notice"):
+                    setup.native_notices(system)
+                member.symlink_to(inputs)
+                with self.assertRaisesRegex(RuntimeError, "native notice"):
+                    setup.native_notices(system)
+                release = setup.ROOT / "release"
+                release.mkdir()
+                share = release / "share"
+                share.symlink_to(inputs)
+                with self.assertRaisesRegex(RuntimeError, "Unsafe directory"):
+                    setup.install_notices(release, verified)
+                share.unlink()
+                setup.install_notices(release, verified)
+                self.assertEqual(
+                    {
+                        f.name: f.read_bytes()
+                        for f in (share / "mavris/licenses").iterdir()
+                    },
+                    originals,
+                )
+
     def test_setup_command_cancellation(self):
         # Send a real termination request only to the disposable test interpreter.
         control = """import os, signal, sys, threading

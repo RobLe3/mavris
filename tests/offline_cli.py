@@ -137,7 +137,7 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def installed_members(home, inventory):
+def installed_members(home, inventory, *, supplemental=False):
     """Check what pip actually installed, not just the input wheel archive."""
     library = (home / ".local/lib/mavris-wheels").resolve(strict=True)
     release = (library / "current").resolve(strict=True)
@@ -160,6 +160,25 @@ def installed_members(home, inventory):
                 count += 1
         assert count > 0
         counts[group] = count
+    if supplemental:
+        folder = release / "share/mavris/licenses"
+        assert folder.resolve(strict=True) == folder
+        required = {
+            value
+            for row in inventory.values()
+            for item in row.get("native_notices", {}).values()
+            for field, value in item.items()
+            if field.endswith("notice_sha256") and value not in row["notices"].values()
+        }
+        records = json.loads((release / ".mavris-files.json").read_bytes())
+        actual = []
+        for path in folder.iterdir():
+            assert not path.is_symlink() and path.is_file()
+            checksum = digest(path)
+            assert records[str(path.relative_to(release))] == ["file", checksum]
+            actual.append(checksum)
+        assert required and sorted(actual) == sorted(required)
+        counts["supplemental"] = len(actual)
     return counts
 
 
@@ -450,7 +469,11 @@ def exercise(archive, expected, root, removal, *, observe=None):
         assert b"returns 30, not approval" in installation
     print(
         "Installed member digests verified:",
-        installed_members(home, inventory),
+        installed_members(
+            home,
+            inventory,
+            supplemental=b"def install_notices(" in installer.read_bytes(),
+        ),
         flush=True,
     )
     doctor = (

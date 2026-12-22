@@ -44,6 +44,51 @@ LOCKS = {
 }
 
 
+# Independently pinned supplemental texts, not a package-wide license grant.
+COMMON_NOTICES = {
+    "a1f30b77c01e0995fa32a00119e00749e8731ee8a3c4c3549bce74083c72b0b6": "CRC32C-1.1.2.txt",
+    "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a": "OpenSSL-3.5.0.txt",
+    "f8f613eea25f7b460e4ccd867df72a75156bffb2dcb522655e9a61fcdcd0daa1": "YARA-Authors.txt",
+    "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe": "YARA-Avast-Authenticode.txt",
+    "543a9c5ddfd5e71dd12f6ee10940c94409797733c29a20ec5df58e4e232e774a": "YARA-Lexer.txt",
+    "ad18f3db3225882e03535e586402699684c744115a667dbbc240ef02b16fdbfc": "YARA-TLSH-C.txt",
+    "36d9dca36f870dd3072b32d0f884ff7879b9ef7758fc7278fc9faaf74f4c502e": "YARA-dotnet.txt",
+}
+PLATFORM_NOTICES = {
+    "darwin": {
+        "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b": "GCC-13.4.0-libquadmath-COPYING.LIB",
+        "665e5780b5f7a504cfaa024d5a028156990adad4b96907538626310c9b775185": "GCC-13.4.0-libquadmath-Sun-1993-2011.txt",
+        "565eff8b979411888b4fc163ba49daf7ad9beba47ee485942f032edcefd17948": "GCC-13.4.0-libquadmath-Sun-1993.txt",
+    },
+    "linux": {
+        "c32913b33252e71190af2066f08115c69bc9fddadf3bf29296e20c835389841c": "OpenSSL-1.1.1w.txt"
+    },
+}
+
+
+def native_notices(system):
+    verified = {}
+    for checksum, filename in (COMMON_NOTICES | PLATFORM_NOTICES[system]).items():
+        member = checksum + ".txt" if BUNDLE_ONLY else filename
+        try:
+            verified[filename] = pinned_bytes("LICENSES/" + member, checksum)
+        except (OSError, RuntimeError) as exc:
+            raise RuntimeError("Missing or altered native notice: " + filename) from exc
+    return verified
+
+
+def install_notices(release, notices):
+    folder = release / "share/mavris/licenses"
+    share = release / "share"
+    share.mkdir(mode=0o700, exist_ok=True)
+    safe_dir(share)
+    folder.parent.mkdir(mode=0o700)
+    folder.mkdir(mode=0o700)
+    for name, data in notices.items():
+        with (folder / name).open("xb") as stream:
+            stream.write(data)
+
+
 def require(ok, message):
     if not ok:
         raise RuntimeError(message)
@@ -1063,6 +1108,7 @@ def install(args):
             raise RuntimeError(
                 "Missing or unreadable dependency lock or source list; restore the reviewed checkout"
             ) from exc
+    notices = native_notices(sys.platform)
     if args.dry_run:
         print("Prerequisites checked only. No installation or scanner verification.")
         return
@@ -1089,6 +1135,7 @@ def install(args):
         try:
             print("Installing MAVRIS in an isolated environment", flush=True)
             provision(release, LOCKS[sys.platform], folder, scratch, True)
+            install_notices(release, notices)
             doctor = [release / "bin/mavris", "--doctor"]
             marker = release / ".mavris-state"
             binding = release / ".mavris-registry"

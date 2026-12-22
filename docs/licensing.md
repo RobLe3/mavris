@@ -2257,6 +2257,22 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `1d99197565720a7685c2911b807cd6409e666f1bbe714c5ff87921080752ce96` |
+| Linux ARM64 experimental archive | `2018bb2155dada60e2ed0174498d960fb9908443757cf9b1902a8d36f22ae0d5` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `da1bc3096415f6d1cb47f1b84f6799fbf471794a2131287768bd087c4e665cdc` |
+| Review SHA256SUMS | `069dad90eae691c9d29ec3888816f8ac1258386a990d6e525325b91d23d5afd3` |
+
+The [installer](experimental-setup.md#installed-native-notices) now
+retains separate notices for native components. The application wheel
+and dependency locks did not change. The previous archives remain
+historical evidence, not interchangeable installation inputs.
+
+### Dev35 local staging build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `5fd0387a5171295e3df64262d21b63cdd535454bbba18538ed766561a0a20912` |
 | Linux ARM64 experimental archive | `af360ac124be692ad0f207a5c1e21f10885f5c1ae1119946ed9f1f543c9efcf4` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |

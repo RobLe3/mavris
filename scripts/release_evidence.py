@@ -1133,11 +1133,30 @@ def export(rows, system, target, out):
     )
 
 
+def verify_installer_notices(system, rows):
+    expected = {
+        value
+        for row in rows.values()
+        for info in row.get("native_notices", {}).values()
+        for key, value in info.items()
+        if key.endswith("notice_sha256") and value not in row["notices"].values()
+    }
+    installed = [
+        hashlib.sha256(data).hexdigest()
+        for data in setup.native_notices(system).values()
+    ]
+    require(
+        sorted(expected) == sorted(installed),
+        "Installer and native notice inventory differ",
+    )
+
+
 def bundle(system, wheels, out):
     """Construct a private installer from the same inventory and pinned artifacts."""
     target = ("macos" if system == "darwin" else system) + "-arm64"
     inventory = out / target / "inventory.json"
     rows = json.loads(inventory.read_bytes())
+    verify_installer_notices(system, rows)
     name = f"mavris-{setup.VERSION}-{target}-experimental"
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         base = Path(tmp) / name

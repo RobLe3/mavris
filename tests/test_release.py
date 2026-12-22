@@ -39,6 +39,29 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_native_notice_set_requires_exact_installer_coverage(self):
+        system = "darwin"
+        inventory = {
+            "notices": {"LICENSE": "inside"},
+            "native_notices": {
+                name: {
+                    "supplemental_notice_sha256": checksum,
+                    "notice_sha256": "inside",
+                }
+                for checksum, name in (
+                    release.setup.COMMON_NOTICES
+                    | release.setup.PLATFORM_NOTICES[system]
+                ).items()
+            },
+        }
+        rows = {"example": inventory}
+        release.verify_installer_notices(system, rows)
+        with self.assertRaisesRegex(RuntimeError, "notice inventory"):
+            release.verify_installer_notices("linux", rows)
+        inventory["native_notices"]["new"] = {"notice_sha256": "0" * 64}
+        with self.assertRaisesRegex(RuntimeError, "notice inventory"):
+            release.verify_installer_notices(system, rows)
+
     def test_native_yara_runtime_matches_locked_release_inventory(self):
         self.assertEqual(set(host.RUNTIME_LOCKS), set(host.YARA_NATIVE))
         for system, profile in release.setup.LOCKS.items():
