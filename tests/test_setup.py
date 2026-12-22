@@ -7,7 +7,7 @@ import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, call, patch
 import json
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
@@ -502,6 +502,7 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
         with (
             tempfile.TemporaryDirectory() as d,
             patch.object(setup, "download") as fetch,
+            patch.object(setup.http.client, "HTTPSConnection") as https,
         ):
             folder = Path(d)
             source = folder / "source"
@@ -515,6 +516,7 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             with self.assertRaisesRegex(RuntimeError, "Integrity failure"):
                 setup.collect(profile, args, folder)
             fetch.assert_not_called()
+            https.assert_not_called()
 
     def test_offline_build_does_not_depend_on_filename_or_parsed_flag(self):
         with (
@@ -532,7 +534,7 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             guard.assert_called_once()
             with self.assertRaisesRegex(RuntimeError, "cannot download"):
                 setup.download(
-                    "https://files.pythonhosted.org/example", Path(d) / "file"
+                    "https://files.pythonhosted.org/example", Path(d) / "file", None
                 )
             https.assert_not_called()
 
@@ -544,13 +546,113 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             response = https.return_value.getresponse.return_value
             response.status = 302
             dest = Path(d) / "fixture.whl"
-            with self.assertRaises(RuntimeError):
-                setup.download(
-                    "https://files.pythonhosted.org/packages/example.whl", dest
+            pin = (
+                "fixture.whl",
+                "0" * 64,
+                "https://files.pythonhosted.org/packages/example.whl",
+            )
+            with (
+                patch.object(setup, "pins", return_value=[pin]),
+                self.assertRaisesRegex(RuntimeError, "download failed"),
+            ):
+                setup.collect(
+                    setup.BUILD, SimpleNamespace(offline=False, wheelhouse=[]), Path(d)
                 )
             self.assertFalse(dest.exists())
             https.assert_called_once_with("files.pythonhosted.org", timeout=30)
             response.read.assert_not_called()
+            response.close.assert_called_once()
+            https.return_value.close.assert_called_once()
+
+    def test_sequential_downloads_check_each_hash_before_next_request(self):
+        import hashlib
+
+        payload = b"reviewed wheel fixture"
+        pins = [
+            (
+                name,
+                hashlib.sha256(payload).hexdigest(),
+                "https://files.pythonhosted.org/packages/" + name,
+            )
+            for name in ("one.whl", "two.whl", "three.whl")
+        ]
+        args = SimpleNamespace(offline=False, wheelhouse=[])
+        for fail in (True, False):
+            with (
+                tempfile.TemporaryDirectory() as d,
+                patch.object(setup, "pins", return_value=pins),
+                patch.object(setup.http.client, "HTTPSConnection") as https,
+            ):
+                client = https.return_value
+                replies = [Mock(status=200) for _ in pins]
+                for i, reply in enumerate(replies):
+                    reply.read.side_effect = [
+                        b"wrong" if i == 1 and fail else payload,
+                        b"",
+                    ]
+                client.getresponse.side_effect = replies
+                if fail:
+                    with self.assertRaisesRegex(RuntimeError, "Integrity failure: two"):
+                        setup.collect(setup.BUILD, args, Path(d))
+                    self.assertFalse((Path(d) / "three.whl").exists())
+                else:
+                    setup.collect(setup.BUILD, args, Path(d))
+                https.assert_called_once_with("files.pythonhosted.org", timeout=30)
+                count = 2 if fail else 3
+                self.assertEqual(
+                    client.request.call_args_list,
+                    [call("GET", "/packages/" + name) for name, _, _ in pins[:count]],
+                )
+                for reply in replies[:count]:
+                    reply.close.assert_called_once()
+                client.close.assert_called_once()
+
+    def test_stale_connection_only_retries_once_before_body(self):
+        url = "https://files.pythonhosted.org/packages/example.whl"
+        with tempfile.TemporaryDirectory() as d:
+            dest = Path(d) / "fixture.whl"
+            for connected, error, attempts in (
+                (None, ConnectionResetError, 1),
+                (object(), TimeoutError, 1),
+                (object(), setup.http.client.RemoteDisconnected, 2),
+            ):
+                client = Mock(sock=connected)
+                client.getresponse.side_effect = error
+                with self.assertRaises(error):
+                    setup.download(url, dest, client)
+                self.assertEqual(client.request.call_count, attempts)
+                self.assertFalse(dest.exists())
+            client = Mock()
+            with self.assertRaisesRegex(RuntimeError, "Unexpected wheel"):
+                setup.download(
+                    "https://example.invalid/packages/example.whl", dest, client
+                )
+            client.request.assert_not_called()
+            response = Mock(status=200)
+            response.read.side_effect = [b"partial", ConnectionResetError]
+            client.getresponse.side_effect = [BrokenPipeError, response]
+            with self.assertRaises(ConnectionResetError):
+                setup.download(url, dest, client)
+            self.assertEqual(client.request.call_count, 2)
+            self.assertEqual(dest.read_bytes(), b"partial")
+            response.close.assert_called_once()
+
+    def test_idle_socket_reconnects_to_the_same_wheel(self):
+        response = Mock(status=200)
+        response.read.side_effect = [b"complete", b""]
+        client = Mock(sock=object())
+        client.getresponse.side_effect = [setup.http.client.RemoteDisconnected, response]
+        with tempfile.TemporaryDirectory() as work:
+            dest = Path(work) / "fixture.whl"
+            setup.download(
+                "https://files.pythonhosted.org/packages/example.whl", dest, client
+            )
+            self.assertEqual(dest.read_bytes(), b"complete")
+        self.assertEqual(
+            client.request.call_args_list, [call("GET", "/packages/example.whl")] * 2
+        )
+        client.close.assert_called_once()
+        response.close.assert_called_once()
 
     def test_source_mode_download_control_and_mixed_tree_refusal(self):
         with (
@@ -571,7 +673,11 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             response.status = 200
             response.read.side_effect = [b"inert", b""]
             dest = Path(d) / "fixture.whl"
-            setup.download("https://files.pythonhosted.org/packages/example.whl", dest)
+            setup.download(
+                "https://files.pythonhosted.org/packages/example.whl",
+                dest,
+                https.return_value,
+            )
             https.return_value.request.assert_called_once_with(
                 "GET", "/packages/example.whl"
             )

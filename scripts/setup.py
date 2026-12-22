@@ -100,13 +100,29 @@ def guard_offline_parent():
     print("Offline Python network guard active (setup process only).", flush=True)
 
 
-def download(url, dest):
+def download(url, dest, client):
     require(not BUNDLE_ONLY, "Offline installer cannot download dependencies")
-    # No redirect, proxy, cookies, credentials, index lookup or sdist.
-    client = http.client.HTTPSConnection("files.pythonhosted.org", timeout=30)
+    # Same approved host only. No redirect, proxy, cookies, credentials or index.
+    require(
+        re.fullmatch(
+            r"https://files[.]pythonhosted[.]org/packages/[a-zA-Z0-9_./+-]+[.]whl", url
+        ),
+        "Unexpected wheel location",
+    )
+    path = url.removeprefix("https://files.pythonhosted.org")
+    # A server may close a keep-alive connection between requests. Retry
+    # only a previously connected GET that failed before response headers.
+    connected = client.sock is not None
     try:
-        client.request("GET", url.removeprefix("https://files.pythonhosted.org"))
+        client.request("GET", path)
         response = client.getresponse()
+    except (ConnectionResetError, BrokenPipeError):
+        if not connected:
+            raise
+        client.close()
+        client.request("GET", path)
+        response = client.getresponse()
+    try:
         require(response.status == 200, "Wheel download failed")
         total = 0
         with dest.open("xb") as f:
@@ -115,34 +131,49 @@ def download(url, dest):
                 require(total <= 128 << 20, "Wheel exceeds size budget")
                 f.write(block)
     finally:
-        client.close()
+        response.close()
 
 
 def collect(profile, args, folder):
     items = list(pins(profile))
     stage = "Build" if profile == BUILD else "Runtime"
     print(f"{stage} dependencies: checking {len(items)} wheels", flush=True)
-    for index, (name, checksum, url) in enumerate(items, 1):
-        dest = folder / name
-        if not dest.exists():
-            source = next(
-                (base / name for base in args.wheelhouse if (base / name).is_file()),
-                None,
-            )
-            if source:
-                require(
-                    not source.is_symlink() and source.stat().st_size <= 128 << 20,
-                    "Invalid local wheel",
+    with contextlib.ExitStack() as stack:
+        client = None
+        for index, (name, checksum, url) in enumerate(items, 1):
+            dest = folder / name
+            if not dest.exists():
+                source = next(
+                    (
+                        base / name
+                        for base in args.wheelhouse
+                        if (base / name).is_file()
+                    ),
+                    None,
                 )
-                shutil.copyfile(source, dest)
-            else:
-                require(
-                    not (BUNDLE_ONLY or args.offline), "Offline wheel missing: " + name
-                )
-                download(url, dest)
-        require(digest(dest) == checksum, "Integrity failure: " + name)
-        if index == 1 or index % 10 == 0 or index == len(items):
-            print(f"{stage} wheels verified: {index}/{len(items)}", flush=True)
+                if source:
+                    require(
+                        not source.is_symlink() and source.stat().st_size <= 128 << 20,
+                        "Invalid local wheel",
+                    )
+                    shutil.copyfile(source, dest)
+                else:
+                    require(
+                        not (BUNDLE_ONLY or args.offline),
+                        "Offline wheel missing: " + name,
+                    )
+                    if client is None:
+                        client = stack.enter_context(
+                            contextlib.closing(
+                                http.client.HTTPSConnection(
+                                    "files.pythonhosted.org", timeout=30
+                                )
+                            )
+                        )
+                    download(url, dest, client)
+            require(digest(dest) == checksum, "Integrity failure: " + name)
+            if index == 1 or index % 10 == 0 or index == len(items):
+                print(f"{stage} wheels verified: {index}/{len(items)}", flush=True)
 
 
 @contextlib.contextmanager

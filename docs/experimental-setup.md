@@ -52,7 +52,10 @@ If setup stops before staging:
 
 After confirmation this mode uses only pinned files.pythonhosted.org wheel
 URLs for missing build and runtime wheels. It does not query a package index,
-follow redirects or fall back to source packages. Local builds require the
+follow redirects or fall back to source packages. To reduce setup time,
+it can [reuse the HTTPS connection](#dev35-connection-reuse) within each
+stage. Each wheel must pass its own hash check before setup continues.
+Local builds require the
 reviewed MAVRIS source. The build environment uses eight universal wheels
 in the historically Mac-named build lock. Setup checks the resulting
 application wheel against its own approved SHA-256. A changed README, source,
@@ -1305,3 +1308,44 @@ remained. This exercised 235 archive checksums on Mac and 232 on Linux,
 including 90 wheels each. Installed bytes matched 141 notices on each
 and 159 Mac or 160 Linux native members. Matching the inventory does
 not settle whether all required notices are present (setup case 20).
+
+
+## Dev35 connection reuse
+
+The [source installer](../scripts/setup.py) downloads wheels one at a
+time. It now reuses a client for each phase (build and runtime) instead
+of opening a new connection for every wheel. If an existing connection
+breaks or resets before a response arrives, setup can retry that GET
+once at the same address. It doesn't retry a timeout, redirect, partial
+response body or failed hash. Neither an offline run nor a complete local
+wheel set needs a download client.
+
+On Apple Silicon, the revised installer averaged **24.6 seconds** versus
+**39.2 seconds** previously. That’s about 15 seconds saved on this host
+in two runs per version. Network conditions and caches can affect the
+result. This is setup time, not scanner throughput or a human usability
+study.
+
+| Run order | Setup | Seconds to install | Seconds for first Quick |
+|---|---|---:|---:|
+| 1 | Original | 37.055 | 0.108 |
+| 2 | Reuse | 23.619 | 0.105 |
+| 3 | Reuse | 25.634 | 0.105 |
+| 4 | Original | 41.299 | 0.104 |
+
+22 December 2026 · macOS 27.3 ARM64, CPython 3.12.16. We ran the
+[first-use exercise](#dev26-first-use-and-upgrade) on a clean export of
+3d8c8ee and a second export with the revised installer and setup tests.
+Both used the same application wheel digest, eight build pins and 89
+runtime pins. Each invocation had a fresh temporary home. Both revised
+runs finished sooner than their paired original runs. All four passed
+the same checks: two commands, one confirmation, 12 hash-verification
+checkpoints, Quick exit 30, the expected terminal and HTML priority and
+unchanged four-byte fixture. These times include online retrieval, local
+build, installation and doctor but exclude Git checkout. The test did
+not count TCP connections or internal retries.
+
+The [24 setup tests](../tests/test_setup.py) include simulated stale
+connections, first-request failures, partial reads, failed hashes and
+offline refusal. The successful retry control checks that the same
+request is repeated and that only the complete response is saved.

@@ -2212,6 +2212,30 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `2cd7bfb7287b1926c8446bf3717bdd7ea283175bc2d4cb15642a81b9958627cd` |
+| Linux ARM64 experimental archive | `bd9417bab1efbc68b127419d2413d82657c05b6adc3604f70e0195f866c950cc` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `700fc12eb6702d9931548307c3b5f33e51df877a2c4e5e19a3cc9cbd63e9225a` |
+| Review SHA256SUMS | `1c0cc3a52c8f5e25cd8133b669fd2af88274e81b0c63f652044b8117da1bd068` |
+
+The [connection reuse change](experimental-setup.md#dev35-connection-reuse)
+affects online source setup. The offline archives include the same
+installer code with downloads disabled. Only that script, the SBOM and
+the inner manifest changed in each archive. All 221 review manifest
+entries matched, six XML SBOMs validated, and the private-content check
+covered 593 text records. Dependency wheels were checked by lock only.
+
+Both ARM64 archives passed the [offline rehearsal](../tests/offline_cli.py):
+235 Mac and 233 Linux checksums, installation, doctor, synthetic scan,
+refusal of stale approval, offline repair and removal. Linux observed
+the two grandchild controls and no covered network notifications during
+the rehearsal. The Mac check did not trace all descendants.
+
+### Dev35 notice build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `20e824f0859a2703964209e071c9779614e7d262ddcc20ead87715f619ec2ad8` |
 | Linux ARM64 experimental archive | `63f6a58079124dcbc86d2d5ac46bbadd6ba73960035f8a57b6c650c12885deae` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
