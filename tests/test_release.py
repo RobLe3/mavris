@@ -70,6 +70,29 @@ class EvidenceTests(unittest.TestCase):
             else:
                 self.assertNotIn("supplemental_notice_sha256", row)
 
+    def test_crc32c_native_notice(self):
+        wheel = release.CRC_MAC_WHEEL
+        member = release.CRC_MAC_MEMBER
+        libs = {member: release.CRC_MAC_HASH}
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "LICENSES").mkdir()
+            (folder / release.CRC_PATH).write_bytes(b"wrong notice")
+            output = folder / "LICENSES" / (release.CRC_NOTICE + ".txt")
+            for pin, files, root in (
+                ("0" * 64, libs, release.ROOT),
+                (wheel, {member: "0" * 64}, release.ROOT),
+                (wheel, {}, release.ROOT),
+                (wheel, {**libs, "extra.dylib": release.CRC_MAC_HASH}, release.ROOT),
+                (wheel, libs, folder),
+            ):
+                with self.assertRaises(RuntimeError):
+                    release.crc_mac_evidence(pin, files, root, folder)
+                self.assertFalse(output.exists())
+            record = release.crc_mac_evidence(wheel, libs, release.ROOT, folder)
+            self.assertEqual(record[member]["terms"], "BSD-3-Clause")
+            self.assertEqual(output.read_bytes(), (release.ROOT / release.CRC_PATH).read_bytes())
+
     def test_quadmath_supplement_matches_source_only(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
@@ -356,6 +379,55 @@ class EvidenceTests(unittest.TestCase):
         for data in (b"[]", b"[{}]", b"["):
             with self.assertRaises(RuntimeError):
                 native_links.elf_requirements(data, deps, fmt, arch)
+
+    def test_mac_companion_binding(self):
+        dep = "@loader_path/../.dylibs/libfixture.dylib"
+        system = "/usr/lib/libSystem.B.dylib"
+        source = dict(
+            wheel="one.whl",
+            wheel_sha256="a" * 64,
+            member="pkg/sub/main.so",
+            imports=[system, dep],
+            status="DIRECT_IMPORTS",
+            sha256="b" * 64,
+        )
+        lib = dict(
+            source,
+            member="pkg/.dylibs/libfixture.dylib",
+            imports=[system],
+            sha256="c" * 64,
+        )
+        native_links.bind_macos([source, lib])
+        self.assertEqual(
+            source["companions"],
+            {dep: dict(member=lib["member"], sha256=lib["sha256"])},
+        )
+        self.assertEqual(lib["companions"], {})
+        with self.assertRaises(RuntimeError):
+            native_links.bind_macos([dict(source, imports=[system]), lib])
+        for changes in (
+            dict(wheel="other.whl"),
+            dict(wheel_sha256="d" * 64),
+            dict(status="UNRESOLVED"),
+            dict(member=lib["member"].upper()),
+            dict(member="/abs.dylib"),
+            dict(member="pkg/../libfixture.dylib"),
+        ):
+            with self.subTest(changes=changes), self.assertRaises(RuntimeError):
+                native_links.bind_macos([source, dict(lib, **changes)])
+        for rows in ([source], [source, lib, dict(lib, member=lib["member"].upper())]):
+            with self.assertRaises(RuntimeError):
+                native_links.bind_macos(rows)
+        for deps in (
+            [dep, dep],
+            ["@rpath/libfixture.dylib"],
+            ["/usr/lib/not-reviewed.dylib"],
+            ["@loader_path/../../../pkg/.dylibs/libfixture.dylib"],
+            ["@loader_path/../.dylibs//libfixture.dylib"],
+            ["@loader_path/missing/../../.dylibs/libfixture.dylib"],
+        ):
+            with self.subTest(deps=deps), self.assertRaises(RuntimeError):
+                native_links.bind_macos([dict(source, imports=deps), lib])
 
     def test_mach_install_name_is_not_import(self):
         blob = (

@@ -430,6 +430,8 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
     elif name == "scipy" and target == "darwin":
         native_notices = scipy_mac_evidence(expected, native, notices)
         quadmath_notice(ROOT, out)
+    elif name == "google-crc32c" and target == "darwin":
+        native_notices = crc_mac_evidence(expected, native, ROOT, out)
     declared = declaration(meta)
     gaps = ["redistribution review pending"]
     if name == "scipy" and native_notices:
@@ -543,19 +545,42 @@ QUADMATH_SOURCE = "https://github.com/gcc-mirror/gcc/blob/99677969d463d75a562f94
 QUADMATH_PATH = "LICENSES/GCC-13.4.0-libquadmath-COPYING.LIB"
 
 
-def quadmath_notice(root, out):
-    """Preserve the component text without expanding the wheel's .so notice."""
-    source = root / QUADMATH_PATH
+CRC_MAC_WHEEL = "cbd73c88f95df2c78e8ed9189c70c32d9fd4660906268767ebd0937a0e4dfc6b"
+CRC_MAC_MEMBER = "google_crc32c/.dylibs/libcrc32c.1.1.0.dylib"
+CRC_MAC_HASH = "4b7e2d69997353becf2a7358c30d2b6ea940d2fdb943d9d0c5a61c52aba183a3"
+CRC_NOTICE = "a1f30b77c01e0995fa32a00119e00749e8731ee8a3c4c3549bce74083c72b0b6"
+CRC_PATH = "LICENSES/CRC32C-1.1.2.txt"
+
+
+def component_notice(source, checksum, out):
     require(
         not source.is_symlink() and source.is_file() and source.stat().st_size <= 65536,
-        "Unsafe libquadmath notice",
+        "Unsafe component notice",
     )
     data = source.read_bytes()
-    require(
-        hashlib.sha256(data).hexdigest() == QUADMATH_NOTICE,
-        "Changed libquadmath notice",
-    )
-    (out / "LICENSES" / (QUADMATH_NOTICE + ".txt")).write_bytes(data)
+    require(hashlib.sha256(data).hexdigest() == checksum, "Changed component notice")
+    (out / "LICENSES" / (checksum + ".txt")).write_bytes(data)
+
+
+def quadmath_notice(root, out):
+    """Preserve the component text without expanding the wheel's .so notice."""
+    component_notice(root / QUADMATH_PATH, QUADMATH_NOTICE, out)
+
+
+def crc_mac_evidence(wheel_digest, native, root, out):
+    require(wheel_digest == CRC_MAC_WHEEL, "Unreviewed macOS CRC32C wheel")
+    libs = {k: v for k, v in native.items() if k.endswith(".dylib")}
+    require(libs == {CRC_MAC_MEMBER: CRC_MAC_HASH}, "CRC32C library set changed")
+    component_notice(root / CRC_PATH, CRC_NOTICE, out)
+    return {
+        CRC_MAC_MEMBER: dict(
+            source="https://github.com/google/crc32c/blob/02e65f4fd3065d27b2e29324800ca6d04df16126/LICENSE",
+            wrapper_source="https://github.com/googleapis/google-cloud-python/tree/bcd86daa8d18df77ecf9f05d1538a8ccc81b9b10/packages/google-crc32c",
+            notice_sha256=CRC_NOTICE,
+            terms="BSD-3-Clause",
+            scope="Unmodified upstream submodule notice; binary provenance and redistribution unresolved",
+        )
+    }
 
 
 def scipy_mac_evidence(wheel_digest, native, notices):

@@ -291,6 +291,13 @@ def exercise(archive, expected, root, removal):
         } == record
     assert len(inventory["yara-python"]["native_notices"]) == 1
     if sys.platform == "darwin":
+        crc = inventory["google-crc32c"]["native_notices"]
+        (library,) = crc
+        assert library == "google_crc32c/.dylibs/libcrc32c.1.1.0.dylib"
+        assert crc[library]["terms"] == "BSD-3-Clause"
+        assert crc[library]["notice_sha256"] == (
+            "a1f30b77c01e0995fa32a00119e00749e8731ee8a3c4c3549bce74083c72b0b6"
+        )
         runtime = inventory["scipy"]["native_notices"]
         assert len(runtime) == 3
         assert sum("terms" in record for record in runtime.values()) == 2

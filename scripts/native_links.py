@@ -90,6 +90,97 @@ def mac_requirements(data):
     )
 
 
+# Exact external install names in the reviewed ARM64 wheels. A new name
+# requires review even if it is under a familiar system directory.
+MAC_EXTERNAL = {
+    "/usr/lib/" + name
+    for name in (
+        "libSystem.B.dylib",
+        "libc++.1.dylib",
+        "libiconv.2.dylib",
+        "libobjc.A.dylib",
+        "libffi.dylib",
+    )
+} | {
+    f"/System/Library/Frameworks/{name}.framework/Versions/{version}/{name}"
+    for name, version in (
+        ("Accelerate", "A"),
+        ("CoreFoundation", "A"),
+        ("Foundation", "C"),
+        ("Metal", "A"),
+        ("SystemConfiguration", "A"),
+        ("Security", "A"),
+        ("IOKit", "A"),
+        ("OpenDirectory", "A"),
+    )
+}
+
+
+def bind_macos(rows):
+    """Match direct loader-relative names to pinned bytes, never the host."""
+    members = {}
+    for row in rows:
+        path = row["member"]
+        setup.require(
+            re.fullmatch(r"[a-zA-Z0-9_./+-]+", path)
+            and not {"", ".", ".."}.intersection(path.split("/"))
+            and path.casefold() not in members,
+            "Ambiguous ARM64 native member",
+        )
+        members[path.casefold()] = row
+
+    for row in rows:
+        if "imports" not in row:
+            continue
+        bindings = {}
+        for dep in row["imports"]:
+            if dep in MAC_EXTERNAL:
+                continue
+            setup.require(dep.startswith("@loader_path/"), "Unreviewed Mac import")
+            parts = row["member"].split("/")[:-1]
+            descending = False
+            for part in dep.split("/")[1:]:
+                if part == "..":
+                    setup.require(
+                        parts and not descending, "Unsupported Mac parent path"
+                    )
+                    parts.pop()
+                else:
+                    setup.require(part not in ("", "."), "Malformed Mac import")
+                    descending = True
+                    parts.append(part)
+            path = "/".join(parts)
+            target = members.get(path.casefold())
+            setup.require(
+                target
+                and target is not row
+                and target["member"] == path
+                and path.endswith(".dylib")
+                and target["status"] == "DIRECT_IMPORTS"
+                and target["wheel"] == row["wheel"]
+                and target["wheel_sha256"] == row["wheel_sha256"]
+                and dep not in bindings,
+                "Unverified Mac companion library",
+            )
+            bindings[dep] = dict(member=path, sha256=target["sha256"])
+        row["companions"] = bindings
+
+    # An unreferenced library (including a detached cycle) needs separate review.
+    pending = [r for r in rows if r["member"].endswith(".so")]
+    visited = set()
+    while pending:
+        row = pending.pop()
+        if row["member"] in visited:
+            continue
+        visited.add(row["member"])
+        for edge in row.get("companions", {}).values():
+            pending.append(members[edge["member"].casefold()])
+    setup.require(
+        all(r["member"] in visited for r in rows if r["member"].endswith(".dylib")),
+        "Mac library not linked from an extension",
+    )
+
+
 # External names observed in the pinned Windows CPython 3.12 profile.
 # These are obligations for native qualification, not evidence of availability.
 WINDOWS_EXTERNAL = frozenset(
@@ -489,13 +580,18 @@ def inspect(tool, wheels, target):
                             row.update(status="DIRECT_IMPORTS", imports=deps)
                     rows.append(row)
                     del data
-    if target == "windows-x86_64":
+    if target in ("macos-arm64", "windows-x86_64"):
         try:
-            bind_windows(rows)
+            if target == "macos-arm64":
+                bind_macos(rows)
+            else:
+                bind_windows(rows)
         except RuntimeError as err:
             for row in rows:
                 if "imports" in row:
+                    row.pop("companions", None)
                     row.update(status="UNRESOLVED", binding_error=str(err))
+    if target == "windows-x86_64":
         for row in rows:
             if "exports" in row:
                 row["export_count"] = len(row.pop("exports"))

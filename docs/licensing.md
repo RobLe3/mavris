@@ -1334,6 +1334,63 @@ symlink is not part of either package. Native review remains open.
 
 ## Dev26 packaging
 
+22 December 2026 · Unsigned test builds only. The CRC32C notice refresh
+supersedes the archive and manifest hashes below. The application wheel,
+source distribution and setup script are unchanged. Six XML SBOMs validated
+and all 213 review manifest entries matched. All 27 release tests passed.
+Both ARM64 offline setup tests verified the archive contents (227 Mac and
+226 Linux entries), both launchers, a synthetic scan and removal. The Mac
+test does not trace every network attempt by installer descendants.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `1815bf16ae9f03ac59d9da68d76811dc817571a239e3fe463221a081a8fd0847` |
+| Linux ARM64 experimental archive | `658f9ac0f4db7744418f115972d0ecb29f297146f5379502b87f5d297e55886b` |
+| Review SHA256SUMS | `5f9d26ef80ec80614bf11b1cc76b2e02bdf37723686ed9cc9946b80e215d9888` |
+
+### Mac companion libraries
+
+The [native import check](#native-import-evidence--dev6) now follows direct
+`@loader_path` references within each pinned Mac wheel, without consulting the
+host loader. It rejects missing or ambiguous targets, paths outside the
+wheel, unreviewed external names and libraries with no path from an extension.
+It records the target member and SHA-256 for each accepted internal reference.
+
+The 159 native member paths and digests agreed with the dev26 Mac inventory.
+Of 237 direct imports, 232 named 13 distinct system libraries or frameworks
+and five resolved to bundled files:
+
+| Importer | Bundled library |
+|---|---|
+| SciPy ODR extension | libgfortran |
+| libgfortran | libgcc_s and libquadmath |
+| YARA Python extension | libcrypto |
+| Google CRC32C extension | libcrc32c |
+
+Each of the five files now has a notice reference in the Mac inventory and
+CycloneDX reports. This does not resolve SciPy's libquadmath notice scope,
+establish runtime loading or identify all statically linked components.
+Two network-denied runs over the four target locks produced the same JSON
+SHA-256: `7df12d16db15f7699cc84c677addd1aa51b953153de3d191a8af2268d251e0b0`.
+
+### CRC32C source notice
+
+The Mac google-crc32c 1.9.1 wheel includes the Python wrapper's license.
+The [wrapper source](https://github.com/googleapis/google-cloud-python/tree/bcd86daa8d18df77ecf9f05d1538a8ccc81b9b10/packages/google-crc32c)
+pins the CRC32C submodule at `02e65f4fd3065d27b2e29324800ca6d04df16126`.
+Its [Mac build script](https://github.com/googleapis/google-cloud-python/blob/bcd86daa8d18df77ecf9f05d1538a8ccc81b9b10/packages/google-crc32c/scripts/osx/build_c_lib.sh)
+requests a shared library. The [CMake project](https://github.com/google/crc32c/blob/02e65f4fd3065d27b2e29324800ca6d04df16126/CMakeLists.txt#L6)
+declares 1.1.0 at tag 1.1.2. That explains why the filename alone cannot
+identify the source revision.
+
+The Mac test archive includes the unmodified [BSD-3-Clause notice](../LICENSES/CRC32C-1.1.2.txt)
+for The CRC32C Authors. Its bytes match the [upstream text](https://github.com/google/crc32c/blob/02e65f4fd3065d27b2e29324800ca6d04df16126/LICENSE)
+(Git blob `8c8735cf123cee0e410583fe9af785cb424b835b`). The generator checks
+the exact wheel, library and notice digests. This is source attribution,
+not independent proof of the binary's build or redistribution clearance.
+
+### Original dev26 record · archive and manifest hashes superseded
+
 22 December 2026 · Unsigned test builds only. Source and wheel contents
 passed the allowlist checks. Six XML SBOMs validated and all 212 review
 manifest entries matched. These checks do not clear native redistribution.
