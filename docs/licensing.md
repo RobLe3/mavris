@@ -951,3 +951,57 @@ passed 22/22 and setup controls passed 16/16. The [December advisory
 check](#dev17-advisory-comparison-against-release-inventories) against the
 above manifest and six dev18 inventories yielded the same package results.
 No native redistribution or vulnerability clearance follows from that check.
+
+### Dev18 Mac publisher verification
+
+22 December 2026 · [PyPI Integrity API](https://docs.pypi.org/api/integrity/)
+publication statements for selected Mac lock entries, not model files.
+The [qualification check](../tests/publisher_cli.py) verifies the locked
+wheel bytes and uses [GitHub CLI](https://cli.github.com/manual/gh_attestation_verify)
+for Sigstore verification. It requires the GitHub Actions issuer, an exact
+workflow identity, source repository and revision, transparency log evidence,
+PyPI publish predicate, and a single subject with the expected wheel name
+and SHA-256. It does not choose trust from the returned publisher label.
+
+| Pinned wheel | Verified workflow repository | Source revision |
+|---|---|---|
+| GGUF Radar 0.2.0 | Root0ne/gguf-radar | d3043062b1385ec7bc8ea78a8de8a4d23416a931 |
+| ModelAudit 0.3.0 and modelaudit-picklescan 0.2.0 | promptfoo/modelaudit | aaad67c694abd203dc678f7b84212634da48d345 |
+| yara-python 4.5.4 | VirusTotal/yara-python | 74920b6da9a70a162b3bdc41b30e4af02e5c7dff |
+| SciPy 1.18.1 | scipy/scipy-release | f2dbbd50e96f2e0b78024ef271dd072a4a0636c6 |
+| cryptography 51.0.1 | pyca/cryptography | 7004813b5d1f573103c5357128c6443fbf49e861 |
+
+All six verified before and after the controls. Verification failed on
+six mismatched workflow identities and six altered signature copies.
+The wheel names and digests agreed with the dev18 Mac inventory. Two other
+lookups did not qualify: the exact Safetensors wheel returned HTTP 404;
+google-crc32c returned a different publisher type outside this GitHub
+workflow policy. Other lock entries were not evaluated by this test.
+
+A publication signature is not a build recipe or redistribution permission.
+The [YARA publication workflow](https://github.com/VirusTotal/yara-python/blob/74920b6da9a70a162b3bdc41b30e4af02e5c7dff/.github/workflows/publish-to-pypi.yml#L54-L77)
+enables OpenSSL but does not pin the Mac library there. Its Linux settings
+cannot establish Mac patch status. The [SciPy release workflow](https://github.com/scipy/scipy-release/blob/f2dbbd50e96f2e0b78024ef271dd072a4a0636c6/.github/workflows/wheels.yml#L141-L173)
+selects preinstalled gfortran-13 for the ARM64 Accelerate build. That
+does not identify the exact compiler package or clear the libquadmath
+notice discrepancy. No upstream workflow was executed.
+
+For reproduction, separately obtain a reviewed GitHub CLI and trusted
+root with `gh attestation trusted-root`. Obtain each listed file's public
+`/integrity/{project}/{version}/{filename}/provenance` response from
+pypi.org as PROJECT.json (canonical package name). Do not send local paths,
+digests or model information. Use trusted executable and root digests;
+a new root export or tool version requires a fresh review.
+
+    python3.12 -IB tests/publisher_cli.py --gh /absolute/path/to/gh \
+      --gh-sha256 GH_DIGEST --root ROOT.jsonl --root-sha256 ROOT_DIGEST \
+      --wheels WHEEL_DIRECTORY --provenance RESPONSE_DIRECTORY
+
+This check runs gh under a deny-network Mac profile in a temporary home
+without credentials. Collection is separate and online. Only the test
+tool uses gh; neither installation nor model inspection depends on it.
+Recorded SHA-256 values for this run:
+
+    gh 2.108.0   2e0b28a17598ba30f446f09628326eeb164e79ab71e65fbc58decaad67a7570e
+    trust root   b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91
+    result       7bd0f87a9b0d87b6b2ea4014398d1afe92edc892e68a2821d5a76b2184dc09b7
