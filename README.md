@@ -12,8 +12,9 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev26** — Apple Silicon first. Use a disposable
-> account for preview builds. No binary release or package download is available.
+> **Source preview · 1.1.0.dev27** — Apple Silicon first. Use a disposable
+> account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
+> remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
 
 **[See a real scan without installing anything →](docs/preview/README.md)**
@@ -211,13 +212,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev26-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev27-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev26-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev27-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev26-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev27-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -239,7 +240,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev26-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev27-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -635,7 +636,20 @@ For online-only lookup omit sha256 and source. --online sends only explicitly
 configured public repo and commit to huggingface.co via HTTPS, never local files,
 names of local paths, tokens or logs. No redirects. Only matching LFS SHA-256
 is accepted. Git IDs and Xet IDs are not byte hashes. A configured template_sha256
-checks a trusted template fingerprint. No automatic upstream selection.
+checks whether that fingerprint occurs in the artifact. It does not identify
+the active template. For an explicit upstream comparison, add a reference
+to the local artifact in config.toml and run `mavris --full --online`:
+
+    [references."/absolute/path/tokenizer_config.json".upstream]
+    repo = "public-publisher/public-model"
+    revision = "<40 lowercase hex commit>"
+    filename = "tokenizer_config.json"
+
+MAVRIS compares each template name and its text, not the order of the
+list. Swapping the instructions assigned to `default` and `tool_use`
+raises a review finding even if both texts are unchanged. Duplicate names
+leave coverage incomplete. Matching these assignments does not establish
+which template a runtime selects. No automatic upstream selection.
 --update-rules verifies the pinned snapshot and the latest approved supplement.
 Use [the offline rule update guide](rules/README.md) to install a strictly validated
 JSON supplement with an independently verified digest. No downloaded code or

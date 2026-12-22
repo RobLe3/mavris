@@ -916,3 +916,31 @@ the earlier dev12 comparison rows. Ordered SHA-256:
 Both installed wheels passed the 32 signature, registry, reassessment and
 YARA checks (6, 13, 7 and 6). No Windows, x86-64 or cross-sandbox
 equivalence claim follows.
+
+### Dev27 named template comparison
+
+The dev26 comparison sorted the template text digests without retaining
+their assignments. Two inert controls reproduced the problem: exchanging
+the text assigned to two names did not raise TPL-003, and duplicate names
+with identical text could receive PASS when both files matched their
+trusted digests. The first case still had incomplete runtime selection.
+
+The [regressions](../tests/test_audit.py) use synthetic local files and
+a substituted registry response, not a live registry. Dev27 records SHA-256
+of the UTF-8 name as the key and SHA-256 of the UTF-8 template as the value.
+It keeps the existing digest list. A default GGUF template and the standard
+standalone Jinja file matched their reference. Changing the order of named
+templates preserved the match. Swapping or renaming them raised TPL-003.
+Duplicate local names left coverage incomplete. Duplicate upstream keys,
+duplicate list names and invalid entries could not establish a match.
+
+These tests verify the comparison, not runtime precedence. Earlier reports
+are unchanged. Recheck affected packages with an explicit reference as
+described in the [release notes](../RELEASE_NOTES.md#what-changed).
+
+The Mac audit suite passed 165/165 on macOS 27.3 ARM64 with CPython 3.12.8.
+The [dev27 archives](licensing.md#dev27-packaging) passed the offline
+installation, Doctor, synthetic template, history and removal tests on
+Apple Silicon (Homebrew CPython 3.12.16) and Debian 13 ARM64 (container).
+The four template demo outcomes remained PASS, targeted BLOCK, full BLOCK
+and REVIEW. Neither archive is cleared for redistribution.

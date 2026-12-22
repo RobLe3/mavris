@@ -170,6 +170,51 @@ def loader_links(field, value, location):
         add(value if field == "model_file" else None)
 
 
+def bind_templates(data):
+    """Keep template assignments, not just a bag of content fingerprints."""
+    if fmt == "gguf":
+        from gguf_radar.compare_template import templates_from_gguf_metadata
+
+        entries = list(templates_from_gguf_metadata(data).items())
+    elif "chat_template" in data:
+        raw = data["chat_template"]
+        if isinstance(raw, (dict, list)) and len(raw) > 32:
+            raise Limit("template assignment budget")
+        if isinstance(raw, str):
+            entries = [("default", raw)]
+        elif isinstance(raw, dict):
+            entries = list(raw.items())
+        elif isinstance(raw, list) and all(isinstance(x, dict) for x in raw):
+            entries = [(x.get("name"), x.get("template")) for x in raw]
+        else:
+            gap("unsupported template assignments")
+            return
+    else:
+        return
+    if len(entries) > 32:
+        raise Limit("template assignment budget")
+    bindings = {}
+    for name, text in entries:
+        if not (
+            isinstance(name, str)
+            and name.strip()
+            and len(name) <= 120
+            and isinstance(text, str)
+            and len(text) <= 1000000
+        ):
+            gap("invalid template assignment")
+            return
+        label = hashlib.sha256(name.encode()).hexdigest()
+        if label in bindings:
+            gap("duplicate template name")
+            return
+        bindings[label] = hashlib.sha256(text.encode()).hexdigest()
+    if sorted(bindings.values()) != sorted(out["templates"].values()):
+        gap("template assignment coverage incomplete")
+        return
+    out["checks"]["template_bindings"] = bindings
+
+
 def inspect_data(v, key="$", depth=0):
     if depth > 40:
         raise Limit("metadata depth")
@@ -213,7 +258,7 @@ def inspect_data(v, key="$", depth=0):
                     if a in q
                 ):
                     issue("WGT-002", "invalid quantization parameters", key, "BLOCK")
-            if k in (
+            if key != "$.chat_template" and k in (
                 "vocab",
                 "merges",
                 "tokenizer.ggml.tokens",
@@ -221,11 +266,15 @@ def inspect_data(v, key="$", depth=0):
             ):
                 continue
             inspect_data(x, key + "." + k[:120], depth + 1)
+        if not depth and (out["templates"] or v.get("chat_template")):
+            bind_templates(v)
     elif isinstance(v, (tuple, list)):
         for i, x in enumerate(v):
             inspect_data(x, key + f"[{i}]", depth + 1)
     elif isinstance(v, str):
-        if "chat_template" in key and not key.endswith(".name"):
+        if "chat_template" in key and not re.fullmatch(
+            r"\$\.chat_template\[\d+\]\.name", key
+        ):
             template(v, key)
         instructions(v, key)
 

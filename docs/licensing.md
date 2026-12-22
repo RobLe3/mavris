@@ -1483,3 +1483,20 @@ literal rule in a dedicated probe. It does not instrument every production
 scan. A YARA module callback is **not** a trace of dynamic library loads
 or OpenSSL calls. These results do not clear any advisory or establish
 whether the vulnerable code is present or reachable.
+
+## Dev27 packaging
+
+22 December 2026 · Unsigned test builds only. The source and wheel passed
+the content allowlists. All six XML SBOMs validated and all 213 review
+manifest entries matched. The native advisory comparison against the new
+inventories returned 20 and reproduced the [dev26 range matches](#openssl-advisory-comparison)
+byte for byte. No dependency pins changed. Binary release remains on hold.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `48666e3f56dbc0ab481885c5dc8e4fc9c30551673158770782e501c5a07e8366` |
+| Wheel | `bfdc094f440ef228286d359074c9bed0467ebefd157e00ec5efbd7db27676ae2` |
+| Setup script (checkout) | `97a8ba5e21c7f53fec3ace3d0678299c992283a42d4271785868ffbbb5e5db57` |
+| macOS ARM64 experimental archive | `9ac81749dd83e9e54cfebbf4b24e7fb58a117d246c5afe0113dbdf30c0384be5` |
+| Linux ARM64 experimental archive | `f41225c579626b5bb363f527e1174388658b3639c46829d755fe17c2e173a73b` |
+| Review SHA256SUMS | `268a17ef90af91e8a22d7bdc56057a8d33c27e651e57d0c10c4b4f82e6c59c69` |

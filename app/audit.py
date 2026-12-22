@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev26"
+APP = "1.1.0.dev27"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -308,10 +308,19 @@ def upstream_templates(ref):
     ):
         raise ValueError("unapproved upstream file")
     raw = registry_get(f"/{repo}/raw/{rev}/{name}")
-    templates = templates_from_config_text(name, raw.decode("utf8"))
-    if not templates:
-        raise ValueError("no upstream templates")
-    return sorted(sha(x.encode()) for x in templates.values())
+    text = raw.decode("utf8")
+    count = 1
+    if name.endswith(".json"):
+        config = json.loads(text, object_pairs_hook=indicators.pairs)
+        raw_templates = config.get("chat_template")
+        if isinstance(raw_templates, (dict, list)):
+            count = len(raw_templates)
+    if not 1 <= count <= 32:
+        raise ValueError("invalid upstream template count")
+    templates = templates_from_config_text(name, text)
+    if len(templates) != count or any(not k.strip() or len(k) > 120 for k in templates):
+        raise ValueError("ambiguous upstream templates")
+    return {sha(k.encode()): sha(v.encode()) for k, v in templates.items()}
 
 
 def investigate(a, files, codes, extra=()):
@@ -537,12 +546,22 @@ def provenance(m, a, c, args, rules):
     if args.online and "upstream" in ref:
         try:
             expected_templates = upstream_templates(ref["upstream"])
-            matched = expected_templates == sorted(a["templates"].values())
+            local = a["checks"].get("template_bindings")
+            if set(a["templates"]) == {"standalone"}:
+                path = Path(a["path"])
+                if path.parent.name == "additional_chat_templates":
+                    local = {sha(path.stem.encode()): a["templates"]["standalone"]}
+                elif path.name == "chat_template.jinja":
+                    local = {sha(b"default"): a["templates"]["standalone"]}
+            if a["templates"] and not local:
+                raise ValueError("unresolved template assignments")
+            matched = expected_templates == local
             a["upstream_templates"] = dict(
                 reference={
                     k: ref["upstream"][k] for k in ("repo", "revision", "filename")
                 },
-                digests=expected_templates,
+                digests=sorted(expected_templates.values()),
+                named_digests=expected_templates,
                 exact_text_match=matched,
             )
             if not matched:
@@ -550,7 +569,7 @@ def provenance(m, a, c, args, rules):
                     m,
                     a,
                     "TPL-003",
-                    "upstream template content differs; runtime-specific changes possible",
+                    "upstream template text or name assignment differs; runtime-specific changes possible",
                 )
         except Exception:
             gap(m, a, "immutable upstream template comparison unavailable")

@@ -1,4 +1,4 @@
-# MAVRIS 1.1.0.dev26 · source preview
+# MAVRIS 1.1.0.dev27 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
@@ -6,8 +6,11 @@ in a clean user account. Keep an existing legacy Mac deployment in place.
 
 ## What changed
 
-Linux home scans now skip pip and uv caches under an absolute
-`XDG_CACHE_HOME`. Nearby Hugging Face model stores remain in scope.
+Online comparison now checks which text belongs to each template name.
+Earlier builds could report a text match after a swap. If you relied on
+that comparison, recheck the affected package with an explicit upstream
+reference and `mavris --full --online --model "/path/to/package"`.
+The offline `--targeted` mode cannot fetch an upstream reference.
 
 Use `mavris` for new commands. The old checkout link is gone. The installed
 compatibility command still uses the same application and audit history.
@@ -42,7 +45,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev26-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev27-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.

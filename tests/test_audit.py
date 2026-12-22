@@ -1388,6 +1388,78 @@ class TestAudit(unittest.TestCase):
         self.scan()
         self.assertEqual(self.m["inventory_class"], "VOCABULARY_ONLY")
 
+    def test_named_template_assignment(self):
+        self.put(trust=True)
+        self.args.online = True
+        self.args.new = False
+        reference = {"default": "first", "tool_use": "second"}
+        upstream = json.dumps({"chat_template": reference}).encode()
+        for names, match in (
+            ({"tool_use": "second", "default": "first"}, True),
+            ({"default": "second", "tool_use": "first"}, False),
+            ({"default": "first", "other": "second"}, False),
+        ):
+            records = [dict(name=k, template=v) for k, v in names.items()]
+            data = json.dumps({"chat_template": records}).encode()
+            p = self.put("tokenizer_config.json", data, True)
+            self.c["references"][str(p)]["upstream"] = dict(
+                repo="lab/toy", revision="a" * 40, filename=p.name
+            )
+            with patch.object(A, "registry_get", return_value=upstream):
+                self.assertEqual(self.scan(), "INCOMPLETE")
+            self.assertEqual("TPL-003" in self.codes, not match)
+            item = next(a for a in self.m["artifacts"] if a["path"] == str(p))
+            self.assertEqual(item["upstream_templates"]["exact_text_match"], match)
+            self.assertEqual(self.m["package_templates"]["selection"], "unresolved")
+
+    def test_named_template_is_not_default(self):
+        self.put(trust=True)
+        self.args.online = True
+        p = self.put(
+            "tokenizer_config.json", b'{"chat_template":{"name":"same"}}', True
+        )
+        self.c["references"][str(p)]["upstream"] = dict(
+            repo="lab/toy", revision="a" * 40, filename=p.name
+        )
+        with patch.object(A, "registry_get", return_value=b'{"chat_template":"same"}'):
+            self.assertEqual(self.scan(), "REVIEW")
+        self.assertIn("TPL-003", self.codes)
+        self.assertIn("name assignment", (self.b / "reports/1.html").read_text())
+
+    def test_template_binding_gguf_and_standalone(self):
+        key = b"tokenizer.chat_template"
+        value = b"ordinary greeting"
+        kv = (
+            struct.pack("<Q", len(key))
+            + key
+            + struct.pack("<IQ", 8, len(value))
+            + value
+        )
+        data = struct.pack("<4sIQQ", b"GGUF", 3, 1, 1) + kv + gg()[24:57]
+        # Single F32 tensor with a 33-byte directory entry.
+        model = self.put("a.gguf", data + bytes(-len(data) % 32) + gg()[-4:], True)
+        tpl = self.put("chat_template.jinja", value, True)
+        for path in (model, tpl):
+            self.c["references"][str(path)]["upstream"] = dict(
+                repo="lab/toy", revision="a" * 40, filename=tpl.name
+            )
+        self.args.online = True
+        with patch.object(A, "registry_get", return_value=value):
+            self.scan()
+        self.assertEqual(len(self.m["artifacts"]), 2)
+        for item in self.m["artifacts"]:
+            self.assertTrue(item["upstream_templates"]["exact_text_match"])
+
+    def test_duplicate_template_names(self):
+        self.put(trust=True)
+        item = {"name": "default", "template": "same text"}
+        self.put(
+            "tokenizer_config.json",
+            json.dumps({"chat_template": [item, item]}).encode(),
+            True,
+        )
+        self.assertEqual(self.scan(), "INCOMPLETE")
+
     def test113_template_equivalent_and_conflict(self):
         self.put(trust=True)
         self.put("chat_template.jinja", b"hello", True)
@@ -2224,10 +2296,22 @@ class RegistryTests(unittest.TestCase):
             A, "registry_get", return_value=b'{"chat_template":"hello"}'
         ) as fetch:
             r = A.upstream_templates({**self.ref, "filename": "tokenizer_config.json"})
-            self.assertEqual(r, [A.sha(b"hello")])
+            self.assertEqual(r, {A.sha(b"default"): A.sha(b"hello")})
             fetch.assert_called_once_with(
                 "/lab/toy/raw/" + "a" * 40 + "/tokenizer_config.json"
             )
+
+    def test_ambiguous_upstream_templates(self):
+        ref = {**self.ref, "filename": "tokenizer_config.json"}
+        for data in (
+            b'{"chat_template":{"default":"first","default":"other"}}',
+            b'{"chat_template":[{"name":"a","template":"first"},{"name":"a","template":"other"}]}',
+            b'{"chat_template":{"default":"first","tool_use":null}}',
+            b'{"chat_template":{"":"first"}}',
+        ):
+            with patch.object(A, "registry_get", return_value=data):
+                with self.assertRaises(ValueError):
+                    A.upstream_templates(ref)
 
     def test37_no_redirect(self):
         with patch.object(A.http.client, "HTTPSConnection") as conn:
