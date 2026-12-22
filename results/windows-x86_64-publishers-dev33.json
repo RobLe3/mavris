@@ -1,0 +1,170 @@
+{
+  "aiohttp": {
+    "sha256": "2cc38a4f2b516bef1714e690df87a0e043faf1a7693c82d860091684453d5111",
+    "signer": "https://github.com/aio-libs/aiohttp/.github/workflows/ci-cd.yml@refs/tags/v3.14.5",
+    "source_revision": "f17c631bddcfd4ec712342db28f1d3381a3fec71",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "aiohttp-3.14.5-cp312-cp312-win_amd64.whl"
+  },
+  "cffi": {
+    "sha256": "f53e442b08449d42821fa4a4fba000095af9f62742a500f978a9f557ec44339a",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "cffi-2.1.1-cp312-cp312-win_amd64.whl"
+  },
+  "charset-normalizer": {
+    "sha256": "40b2ba91f0851aa864994b3c7022e4d96d09026717e6a72e44410d6fb3a74a13",
+    "signer": "https://github.com/jawah/charset_normalizer/.github/workflows/cd.yml@refs/tags/3.5.3",
+    "source_revision": "0b45fe26ec06006533c4b038fe239a01957e9d71",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "charset_normalizer-3.5.3-cp312-cp312-win_amd64.whl"
+  },
+  "cryptography": {
+    "sha256": "4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854",
+    "signer": "https://github.com/pyca/cryptography/.github/workflows/pypi-publish.yml@refs/heads/main",
+    "source_revision": "7004813b5d1f573103c5357128c6443fbf49e861",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "cryptography-51.0.1-cp311-abi3-win_amd64.whl"
+  },
+  "frozenlist": {
+    "sha256": "34187385b08f866104f0c0617404c8eb08165ab1272e884abc89c112e9c00746",
+    "signer": "https://github.com/aio-libs/frozenlist/.github/workflows/ci-cd.yml@refs/tags/v1.8.0",
+    "source_revision": "48324affeecc2fff8f84f38368f720426c0354cf",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "frozenlist-1.8.0-cp312-cp312-win_amd64.whl"
+  },
+  "gguf-radar": {
+    "sha256": "18dd6389dd998a17e56d02893a1789fe10fb614b219987f37ab19c61ebe13c99",
+    "signer": "https://github.com/Root0ne/gguf-radar/.github/workflows/release.yml@refs/tags/v0.2.0",
+    "source_revision": "d3043062b1385ec7bc8ea78a8de8a4d23416a931",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "gguf_radar-0.2.0-py3-none-any.whl"
+  },
+  "google-crc32c": {
+    "sha256": "0064698c7e3610f6ddbe957095891bea4b17cc74a72fa0f080c91938eb823f90",
+    "status": "UNSUPPORTED_PUBLISHER_TYPE",
+    "wheel": "google_crc32c-1.9.1-cp312-cp312-win_amd64.whl"
+  },
+  "grpcio": {
+    "sha256": "252acbb3d7998a86d3f20ef9f6f0cf875a4be161f3ec1371ca2688e7dc04b501",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "grpcio-1.86.0-cp312-cp312-win_amd64.whl"
+  },
+  "hf-xet": {
+    "sha256": "314b8ad7f03acfa754cbe42f4e3776da9b5f5e53ee833a5de529ed098cceaaa2",
+    "signer": "https://github.com/huggingface/xet-core/.github/workflows/release.yml@refs/heads/main",
+    "source_revision": "3ff166d55c89838e4600715e9c304f4d0f42cacf",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "hf_xet-1.8.2-cp38-abi3-win_amd64.whl"
+  },
+  "markupsafe": {
+    "sha256": "11935df9bf455ed0c04eb87bcd720f02b1fe5e02128a9430f23aed6f93336fc7",
+    "signer": "https://github.com/pallets/markupsafe/.github/workflows/publish.yaml@refs/tags/3.0.4",
+    "source_revision": "ece26078ec168ebac69f02877238e68d4b376c91",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "markupsafe-3.0.4-cp312-cp312-win_amd64.whl"
+  },
+  "ml-dtypes": {
+    "sha256": "0b1d09c91aaa6f38052521d5377cecb1523f50d4aee7783183a955a6544b8ad6",
+    "signer": "https://github.com/jax-ml/ml_dtypes/.github/workflows/wheels.yml@refs/tags/v0.7.0",
+    "source_revision": "cdf3a65e61de720c7da08df451894c8cbfdfd2ac",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "ml_dtypes-0.7.0-cp312-cp312-win_amd64.whl"
+  },
+  "modelaudit": {
+    "sha256": "8846c21735e9911ef7201517af2c21690774ebef7ad8d5fcfe659379008d7f66",
+    "signer": "https://github.com/promptfoo/modelaudit/.github/workflows/release-please.yml@refs/heads/main",
+    "source_revision": "aaad67c694abd203dc678f7b84212634da48d345",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "modelaudit-0.3.0-py3-none-any.whl"
+  },
+  "modelaudit-picklescan": {
+    "sha256": "982b0f614458ab810b82d7c77e1993752bebe6bd7bb82d11b268f8e759c6ca0d",
+    "signer": "https://github.com/promptfoo/modelaudit/.github/workflows/release-please.yml@refs/heads/main",
+    "source_revision": "aaad67c694abd203dc678f7b84212634da48d345",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "modelaudit_picklescan-0.2.0-cp310-abi3-win_amd64.whl"
+  },
+  "msgpack": {
+    "sha256": "6e38b123681df22373d545520f54bbeddc4706d9235a1161061f12bd6648497d",
+    "signer": "https://github.com/msgpack/msgpack-python/.github/workflows/wheel.yml@refs/tags/v1.2.4",
+    "source_revision": "a284599c6e2ddb71459f3457a846022d3774ac30",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "msgpack-1.2.4-cp312-cp312-win_amd64.whl"
+  },
+  "multidict": {
+    "sha256": "781ca5dfc2f1d58e47f52216a0c1c7e1ba91ce8aa235459e20de2d402af77fb3",
+    "signer": "https://github.com/aio-libs/multidict/.github/workflows/ci-cd.yml@refs/tags/v7.2.1",
+    "source_revision": "f50870cb46f0146579a1b9d69eeb3f57776eee63",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "multidict-7.2.1-cp312-cp312-win_amd64.whl"
+  },
+  "numpy": {
+    "sha256": "919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30",
+    "signer": "https://github.com/numpy/numpy-release/.github/workflows/wheels.yml@refs/heads/maintenance/2.5.x",
+    "source_revision": "ef53c697b0dc7898c38b077844ed30ee69dedf5c",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "numpy-2.5.5-cp312-cp312-win_amd64.whl"
+  },
+  "onnx": {
+    "sha256": "9b382ba898a7c142a0801d03cf04ecabced96c1543c7b643a86f0928143802de",
+    "signer": "https://github.com/onnx/onnx/.github/workflows/create_release.yml@refs/heads/rel-1.23.2",
+    "source_revision": "e1ac8e74b620bbdc7ba07f0440806bd93f651a28",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "onnx-1.23.2-cp312-abi3-win_amd64.whl"
+  },
+  "propcache": {
+    "sha256": "98914de2c4d7f0f9f4a8c6ea4bf05841f4175796941e3ef7d47eb718f22311fb",
+    "signer": "https://github.com/aio-libs/propcache/.github/workflows/ci-cd.yml@refs/tags/v0.5.4",
+    "source_revision": "cc9882f95c6aadbfe7b88898e3f0230e4a38341a",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "propcache-0.5.4-cp312-cp312-win_amd64.whl"
+  },
+  "protobuf": {
+    "sha256": "ede61b5c93df06bbb412067ea5b07cd150e1eddafe368a4434186947a4ae4522",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "protobuf-7.37.0-cp310-abi3-win_amd64.whl"
+  },
+  "pydantic-core": {
+    "sha256": "baa107902f8e38011a5f79836d905eb6bfaac1d4b0bd09fc86509b711d0b09c8",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "pydantic_core-2.50.5-cp312-cp312-win_amd64.whl"
+  },
+  "pyyaml": {
+    "sha256": "131d11bd9b60d705a6388366d77ed67850995a4d2be85fe149785a257c17e531",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "pyyaml-6.0.4-cp312-cp312-win_amd64.whl"
+  },
+  "safetensors": {
+    "sha256": "096ec1a98435df7beb08853bb5aa9081a84f23d0adc67ed1a0a10550f608373f",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "safetensors-0.8.0-cp310-abi3-win_amd64.whl"
+  },
+  "scipy": {
+    "sha256": "5e4d44984abc0020154ea81b247adeddcc3ac5527b975ff798bd1ba0adc513c2",
+    "signer": "https://github.com/scipy/scipy-release/.github/workflows/wheels.yml@refs/heads/maintenance/1.18.x",
+    "source_revision": "f2dbbd50e96f2e0b78024ef271dd072a4a0636c6",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "scipy-1.18.1-cp312-cp312-win_amd64.whl"
+  },
+  "wrapt": {
+    "sha256": "36021ef761856bdbc10d5f3da9a95af93ef60d6acf9c72c8f849937ba2b902aa",
+    "signer": "https://github.com/GrahamDumpleton/wrapt/.github/workflows/build-test-release.yml@refs/tags/2.5.2",
+    "source_revision": "c82d75db55f9d10cc5b4ba7ba6d267780fcacedd",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "wrapt-2.5.2-cp312-cp312-win_amd64.whl"
+  },
+  "yara-python": {
+    "sha256": "bf14a8af06b2b980a889bdc3f9e8ccd6e703d2b3fa1c98da5fd3a1c3b551eb47",
+    "signer": "https://github.com/VirusTotal/yara-python/.github/workflows/publish-to-pypi.yml@refs/tags/v4.5.4",
+    "source_revision": "74920b6da9a70a162b3bdc41b30e4af02e5c7dff",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "yara_python-4.5.4-cp312-cp312-win_amd64.whl"
+  },
+  "yarl": {
+    "sha256": "7d575b54cb3863ef9bc290ea4b009999d55dc237326131e4853cf33e888fee03",
+    "signer": "https://github.com/aio-libs/yarl/.github/workflows/ci-cd.yml@refs/tags/v1.25.1",
+    "source_revision": "604eb6da83267f4e8faf1512ffeabc23df10052e",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "yarl-1.25.1-cp312-cp312-win_amd64.whl"
+  }
+}

@@ -1,0 +1,171 @@
+{
+  "aiohttp": {
+    "sha256": "abfda5cb094a829f7bc25216a32f7db2e85cc65bd59910f8e7b40b3d9b224764",
+    "signer": "https://github.com/aio-libs/aiohttp/.github/workflows/ci-cd.yml@refs/tags/v3.14.5",
+    "source_revision": "f17c631bddcfd4ec712342db28f1d3381a3fec71",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "aiohttp-3.14.5-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "cffi": {
+    "sha256": "68e62fe11f30d5ca8289242866f0a5291402d8529ca2178ab8afc5c9694ae890",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "cffi-2.1.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+  },
+  "charset-normalizer": {
+    "sha256": "70f65dd0c2ed79ea2d9776096e9c7d25e398c2c03eb31877753598d201d91784",
+    "signer": "https://github.com/jawah/charset_normalizer/.github/workflows/cd.yml@refs/tags/3.5.3",
+    "source_revision": "0b45fe26ec06006533c4b038fe239a01957e9d71",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "charset_normalizer-3.5.3-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "cryptography": {
+    "sha256": "ebbced27e4707c8871ba65533b3375a2686592f14a5e928d8006ecce8d548c95",
+    "signer": "https://github.com/pyca/cryptography/.github/workflows/pypi-publish.yml@refs/heads/main",
+    "source_revision": "7004813b5d1f573103c5357128c6443fbf49e861",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "cryptography-51.0.1-cp311-abi3-manylinux_2_28_aarch64.whl"
+  },
+  "frozenlist": {
+    "sha256": "96f423a119f4777a4a056b66ce11527366a8bb92f54e541ade21f2374433f6d4",
+    "signer": "https://github.com/aio-libs/frozenlist/.github/workflows/ci-cd.yml@refs/tags/v1.8.0",
+    "source_revision": "48324affeecc2fff8f84f38368f720426c0354cf",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "frozenlist-1.8.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "gguf-radar": {
+    "sha256": "18dd6389dd998a17e56d02893a1789fe10fb614b219987f37ab19c61ebe13c99",
+    "signer": "https://github.com/Root0ne/gguf-radar/.github/workflows/release.yml@refs/tags/v0.2.0",
+    "source_revision": "d3043062b1385ec7bc8ea78a8de8a4d23416a931",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "gguf_radar-0.2.0-py3-none-any.whl"
+  },
+  "google-crc32c": {
+    "sha256": "9d97071f0e4d2b148a17c090a64c613ea28b89bd29332c7c4a2233423f1ae3d2",
+    "status": "UNSUPPORTED_PUBLISHER_TYPE",
+    "wheel": "google_crc32c-1.9.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+  },
+  "grpcio": {
+    "sha256": "3010ca98899cda6d8de08cfb8a853c178f323d1129a338f74517034933156f75",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "grpcio-1.86.0-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+  },
+  "hf-xet": {
+    "sha256": "c2fa65c06d2f9c39083c2eb13b128d9c40f8ae4a40eb526eb7ae36dc18f8400e",
+    "signer": "https://github.com/huggingface/xet-core/.github/workflows/release.yml@refs/heads/main",
+    "source_revision": "3ff166d55c89838e4600715e9c304f4d0f42cacf",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "hf_xet-1.8.2-cp38-abi3-manylinux_2_28_aarch64.whl"
+  },
+  "markupsafe": {
+    "sha256": "6a45c3d514f2436064db00d7fc8778d888f0236ebfed649b53d13a59e69ad51b",
+    "signer": "https://github.com/pallets/markupsafe/.github/workflows/publish.yaml@refs/tags/3.0.4",
+    "source_revision": "ece26078ec168ebac69f02877238e68d4b376c91",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "markupsafe-3.0.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "ml-dtypes": {
+    "sha256": "7366e3ac8630e2bb35e67945391889225e2221c581c0831ec01a8cf50de3461a",
+    "signer": "https://github.com/jax-ml/ml_dtypes/.github/workflows/wheels.yml@refs/tags/v0.7.0",
+    "source_revision": "cdf3a65e61de720c7da08df451894c8cbfdfd2ac",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "ml_dtypes-0.7.0-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "modelaudit": {
+    "sha256": "8846c21735e9911ef7201517af2c21690774ebef7ad8d5fcfe659379008d7f66",
+    "signer": "https://github.com/promptfoo/modelaudit/.github/workflows/release-please.yml@refs/heads/main",
+    "source_revision": "aaad67c694abd203dc678f7b84212634da48d345",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "modelaudit-0.3.0-py3-none-any.whl"
+  },
+  "modelaudit-picklescan": {
+    "sha256": "f3d2c02bf8fec187b3f3cef6e4a49c4440e10c4574c6510e4ac5fd5e65a8732a",
+    "signer": "https://github.com/promptfoo/modelaudit/.github/workflows/release-please.yml@refs/heads/main",
+    "source_revision": "aaad67c694abd203dc678f7b84212634da48d345",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "modelaudit_picklescan-0.2.0-cp310-abi3-manylinux_2_28_aarch64.whl"
+  },
+  "msgpack": {
+    "sha256": "9ca1e78106675f2aed07dc37b842ce19be70010ab22c5c5c04688f0840d48539",
+    "signer": "https://github.com/msgpack/msgpack-python/.github/workflows/wheel.yml@refs/tags/v1.2.4",
+    "source_revision": "a284599c6e2ddb71459f3457a846022d3774ac30",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "msgpack-1.2.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "multidict": {
+    "sha256": "fa0ecd064b0ae18d235283abb5adbc4e07304dba8f2aa7c0d61f28bebcc70d4c",
+    "signer": "https://github.com/aio-libs/multidict/.github/workflows/ci-cd.yml@refs/tags/v7.2.1",
+    "source_revision": "f50870cb46f0146579a1b9d69eeb3f57776eee63",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "multidict-7.2.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "numpy": {
+    "sha256": "a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a",
+    "signer": "https://github.com/numpy/numpy-release/.github/workflows/wheels.yml@refs/heads/maintenance/2.5.x",
+    "source_revision": "ef53c697b0dc7898c38b077844ed30ee69dedf5c",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "numpy-2.5.5-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "onnx": {
+    "sha256": "a203efdbaabbbe8f25e854e2b2921382d6fcf4c67895656f939044b0632974e8",
+    "signer": "https://github.com/onnx/onnx/.github/workflows/create_release.yml@refs/heads/rel-1.23.2",
+    "source_revision": "e1ac8e74b620bbdc7ba07f0440806bd93f651a28",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "onnx-1.23.2-cp312-abi3-manylinux_2_26_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "propcache": {
+    "sha256": "60a64cbccaa11b7760ce705a14ada17ba459e7ca9f23ba587eb013821032d7ef",
+    "signer": "https://github.com/aio-libs/propcache/.github/workflows/ci-cd.yml@refs/tags/v0.5.4",
+    "source_revision": "cc9882f95c6aadbfe7b88898e3f0230e4a38341a",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "propcache-0.5.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "protobuf": {
+    "sha256": "368db08a4a6eacc7e49aef867bda17fb7c41cf1e96acab55dd199647717a5a9c",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "protobuf-7.37.0-cp310-abi3-manylinux2014_aarch64.whl"
+  },
+  "pydantic-core": {
+    "sha256": "07a62d44515d674d750cfd86b7ce1dd93111be870f378d7c27b37aeb78d0cb4a",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "pydantic_core-2.50.5-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl"
+  },
+  "pyyaml": {
+    "sha256": "45e37dd647db9d67b757444c74060c064ace5fdaa08f42bf4fda3812275d423e",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "pyyaml-6.0.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "safetensors": {
+    "sha256": "7a46e5ff292c356d6991e60942ba7f79817682d3a2cef0702136448cb9c4d235",
+    "status": "NO_PYPI_RECORD_AT_REVIEW",
+    "wheel": "safetensors-0.8.0-cp310-abi3-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"
+  },
+  "scipy": {
+    "sha256": "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89",
+    "signer": "https://github.com/scipy/scipy-release/.github/workflows/wheels.yml@refs/heads/maintenance/1.18.x",
+    "source_revision": "f2dbbd50e96f2e0b78024ef271dd072a4a0636c6",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "scipy-1.18.1-cp312-cp312-manylinux_2_27_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "wrapt": {
+    "sha256": "d108bd98ab2c5ccbf55cf2154e0a73341df930030df2e01ee35d71a44a99d3ad",
+    "signer": "https://github.com/GrahamDumpleton/wrapt/.github/workflows/build-test-release.yml@refs/tags/2.5.2",
+    "source_revision": "c82d75db55f9d10cc5b4ba7ba6d267780fcacedd",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "wrapt-2.5.2-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  },
+  "yara-python": {
+    "sha256": "d29d0e137e0d77dd110186369276e88381f784bdc45b5932a2fb3463e2a1b1c7",
+    "signed_name": "yara_python-4.5.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "signer": "https://github.com/VirusTotal/yara-python/.github/workflows/publish-to-pypi.yml@refs/tags/v4.5.4",
+    "source_revision": "74920b6da9a70a162b3bdc41b30e4af02e5c7dff",
+    "status": "VERIFIED_DIGEST_TAG_ORDER_DIFFERS",
+    "wheel": "yara_python-4.5.4-cp312-cp312-manylinux_2_17_aarch64.manylinux2014_aarch64.whl"
+  },
+  "yarl": {
+    "sha256": "4d781294bb815ecb5ea57ff6bbf8038e0a31a95fdf3e1788f66e0dc100d64b58",
+    "signer": "https://github.com/aio-libs/yarl/.github/workflows/ci-cd.yml@refs/tags/v1.25.1",
+    "source_revision": "604eb6da83267f4e8faf1512ffeabc23df10052e",
+    "status": "VERIFIED_PUBLICATION",
+    "wheel": "yarl-1.25.1-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.manylinux_2_28_aarch64.whl"
+  }
+}

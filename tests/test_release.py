@@ -14,6 +14,9 @@ import release_evidence as release
 import native_links
 import native_advisories
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import publisher_cli as publisher
+
 
 def record(archive, corrupt=False):
     rows = []
@@ -30,6 +33,42 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_publication_platform_subject(self):
+        for target in publisher.REVIEWED:
+            pins = list(publisher.pins(publisher.profile(target)))
+            names = [name for name, _, _ in pins if name.startswith("yara_python-")]
+            self.assertEqual(len(names), 1)
+            name = names[0]
+            signed = publisher.signed_name(target, "yara-python", name)
+            if target.startswith("linux-"):
+                self.assertNotEqual(name, signed)
+                self.assertEqual(signed, publisher.REORDERED[target])
+                for changed in (
+                    name.replace("4.5.4", "4.5.5"),
+                    name.replace("cp312", "cp311"),
+                    name.replace("manylinux2014", "manylinux1"),
+                    name.replace("aarch64", "armv7l").replace("x86_64", "i686"),
+                    signed,
+                ):
+                    with self.assertRaises(RuntimeError):
+                        publisher.signed_name(target, "yara-python", changed)
+            else:
+                self.assertEqual(name, signed)
+            self.assertEqual(name, publisher.signed_name(target, "other", name))
+
+    def test_publication_gaps_must_match_reviewed_files(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            response = root / "example.json.response"
+            reason = "NO_PYPI_RECORD_AT_REVIEW"
+            response.write_text('{"message":"No provenance available for demo.whl"}')
+            publisher.check_gap(root, "example", "demo.whl", "", reason)
+            with self.assertRaises(RuntimeError):
+                publisher.check_gap(root, "example", "other.whl", "", reason)
+            (root / "example.json").write_text("{}")
+            with self.assertRaises(RuntimeError):
+                publisher.check_gap(root, "example", "demo.whl", "", reason)
+
     def test_native_advisory_bounds(self):
         compare = native_advisories.compare
         page = (

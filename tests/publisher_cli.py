@@ -1,4 +1,4 @@
-"""Offline Mac release check. Supply independently obtained PyPI provenance and trust roots."""
+"""Offline wheel publication check on a Mac. Supply independently obtained PyPI provenance and trust roots."""
 
 import argparse
 import base64
@@ -113,7 +113,7 @@ NATIVE_SIGNERS = {
     ),
 }
 
-# Publication evidence gaps for this lock only. A new review is required
+# Publication evidence gaps for these reviewed locks only. A new review is required
 # when the lock changes; never treat an attempted verification as a pass.
 NATIVE_GAPS = {
     name: "NO_PYPI_RECORD_AT_REVIEW"
@@ -122,12 +122,103 @@ NATIVE_GAPS = {
 NATIVE_GAPS["google-crc32c"] = "UNSUPPORTED_PUBLISHER_TYPE"
 
 
-def bundle(path):
+# Require a fresh review when either the approved wheel bytes or their URLs change.
+REVIEWED = {
+    "macos-arm64": (
+        "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664",
+        "e911df71941e52ea45543396b95dd637e335e1217e944851d3b44edcbb38a787",
+    ),
+    "linux-arm64": (
+        "d8728fd72a514f1803140808f9647720582d2385ac8e5aff795fae4d5d9a3ac8",
+        "9fc0302eec7d1d8df716c465b7ac5093530f288de72b39c6e21d9bd48eb3ad09",
+    ),
+    "linux-x86_64": (
+        "cd9b96de16b6141252867c9cdcde5faca254d0215463a1580de872bb0092e5a3",
+        "dfeb2773c9d408b8cf32bf61096e30a75e2f11297dcb7e9ecf0c82225add3b61",
+    ),
+    "windows-x86_64": (
+        "5eee28dd64c551ff88d815bb422375b14bbbb8dd99ddbc767768f91a1090762c",
+        "60f26f5651a3864bf0ce33ffae8df439544f3b3559951a2903e116d4eeb7ef56",
+    ),
+}
+
+
+# Retain the original signed subject and the exact lock name separately.
+# These two known differences never count as exact filename matches.
+REORDERED = {
+    "linux-arm64": "yara_python-4.5.4-cp312-cp312-manylinux2014_aarch64.manylinux_2_17_aarch64.whl",
+    "linux-x86_64": "yara_python-4.5.4-cp312-cp312-manylinux2014_x86_64.manylinux_2_17_x86_64.whl",
+}
+
+
+def signed_name(target, package, locked):
+    if package != "yara-python" or target not in REORDERED:
+        return locked
+    from packaging.utils import parse_wheel_filename
+
+    original = REORDERED[target]
+    prefix, tags = original.removesuffix(".whl").rsplit("-", 1)
+    first, second = tags.split(".")
+    require(
+        locked == f"{prefix}-{second}.{first}.whl"
+        and parse_wheel_filename(locked) == parse_wheel_filename(original),
+        "Recheck YARA platform tags",
+    )
+    return original
+
+
+def profile(target):
+    if target in ("macos-arm64", "linux-arm64"):
+        selected = LOCKS["darwin" if target == "macos-arm64" else "linux"]
+    else:
+        from release_evidence import CANDIDATES
+
+        selected = CANDIDATES[target]
+    require(
+        (selected[1], selected[3]) == REVIEWED[target],
+        "Recheck publication gaps against new lock and sources",
+    )
+    return selected
+
+
+def record(path):
     require(
         not path.is_symlink() and path.is_file() and path.stat().st_size <= 1 << 20,
         "Unsafe provenance file",
     )
-    doc = json.loads(path.read_bytes(), object_pairs_hook=unique_keys)
+    return json.loads(path.read_bytes(), object_pairs_hook=unique_keys)
+
+
+def check_gap(folder, package, name, sha, reason):
+    """Check that the dated observation concerns this file. Never grant trust."""
+    path = folder / (package + ".json")
+    if reason == "NO_PYPI_RECORD_AT_REVIEW":
+        response = path.with_suffix(".json.response")
+        require(
+            not path.exists() and not path.is_symlink(),
+            "Reassess available publication",
+        )
+        require(
+            record(response) == {"message": "No provenance available for " + name},
+            "Unmatched missing-record response",
+        )
+        return
+    require(reason == "UNSUPPORTED_PUBLISHER_TYPE", "Unknown publication gap")
+    (group,) = record(path)["attestation_bundles"]
+    (entry,) = group["attestations"]
+    statement = json.loads(
+        base64.b64decode(entry["envelope"]["statement"], validate=True),
+        object_pairs_hook=unique_keys,
+    )
+    require(
+        group["publisher"]["kind"] == "Google"
+        and statement["subject"] == [dict(name=name, digest={"sha256": sha})],
+        "Reassess unsupported publisher",
+    )
+
+
+def bundle(path):
+    doc = record(path)
     (group,) = doc["attestation_bundles"]
     (attestation,) = group["attestations"]
     require(
@@ -158,20 +249,15 @@ def check(args, folder):
         "Expected reviewed Mac gh",
     )
     require(digest(args.root) == args.root_sha256, "Unexpected trust root")
+    selected = profile(args.target or "macos-arm64")
     wheels = {
         filename.split("-")[0].replace("_", "-"): (filename, sha)
-        for filename, sha, _ in pins(LOCKS["darwin"])
+        for filename, sha, _ in pins(selected)
     }
     results = {}
     expected = EXPECTED.copy()
-    if args.native:
-        require(
-            LOCKS["darwin"][1]
-            == "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664"
-            and LOCKS["darwin"][3]
-            == "e911df71941e52ea45543396b95dd637e335e1217e944851d3b44edcbb38a787",
-            "Recheck publication gaps against new Mac lock and sources",
-        )
+    expanded = args.native or args.target is not None
+    if expanded:
         expected.update(NATIVE_SIGNERS)
         platform_wheels = {
             key for key, (name, _) in wheels.items() if not name.endswith("-any.whl")
@@ -189,14 +275,21 @@ def check(args, folder):
                 not wheel.is_symlink() and wheel.is_file() and digest(wheel) == sha,
                 "Unverified wheel differs from lock",
             )
+            check_gap(args.provenance, key, name, sha, reason)
             results[key] = dict(wheel=name, sha256=sha, status=reason)
     for package, (repo, workflow, revision) in expected.items():
         name, sha = wheels[package]
-        wheel = args.wheels / name
+        root = (
+            args.portable_wheels
+            if name.endswith("-any.whl") and args.portable_wheels
+            else args.wheels
+        )
+        wheel = root / name
         require(
             not wheel.is_symlink() and wheel.is_file() and digest(wheel) == sha,
             "Wheel differs from approved lock",
         )
+        subject = signed_name(args.target, package, name)
         identity = f"https://github.com/{repo}/.github/workflows/{workflow}"
         data = bundle(args.provenance / (package + ".json"))
         local = folder / "bundle.json"
@@ -255,8 +348,9 @@ def check(args, folder):
             statement = verified["statement"]
             require(
                 statement["predicateType"] == PREDICATE
-                and statement["subject"] == [dict(name=name, digest={"sha256": sha})],
-                "Signed subject mismatch",
+                and statement["subject"]
+                == [dict(name=subject, digest={"sha256": sha})],
+                "Signed subject mismatch: " + package,
             )
             require(
                 any(t["type"] == "Tlog" for t in verified["verifiedTimestamps"]),
@@ -281,11 +375,16 @@ def check(args, folder):
         results[package] = dict(
             wheel=name, sha256=sha, signer=identity, source_revision=revision
         )
-        if args.native:
+        if expanded:
             results[package]["status"] = "VERIFIED_PUBLICATION"
-    if args.native:
+            if subject != name:
+                results[package].update(
+                    status="VERIFIED_DIGEST_TAG_ORDER_DIFFERS", signed_name=subject
+                )
+    if expanded:
+        differences = sum("signed_name" in item for item in results.values())
         print(
-            f"Publication records only: {len(expected)} verified; {len(NATIVE_GAPS)} unverified. Not release approval.",
+            f"Publication records only: {len(expected) - differences} exact; {differences} digest with reordered tags; {len(NATIVE_GAPS)} unverified. Not release approval.",
             file=sys.stderr,
         )
     return results
@@ -293,7 +392,18 @@ def check(args, folder):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    scope = parser.add_mutually_exclusive_group()
+    scope.add_argument(
+        "--target",
+        choices=sorted(REVIEWED),
+        help="Review platform wheels plus both portable scanners, without running target code",
+    )
     parser.add_argument(
+        "--portable-wheels",
+        type=Path,
+        help="Separate directory for GGUF Radar and ModelAudit",
+    )
+    scope.add_argument(
         "--native",
         action="store_true",
         help="Include every platform-specific Mac wheel, reporting unverified entries separately",

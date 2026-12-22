@@ -1713,3 +1713,59 @@ remains open. No scanner dependency changed.
 | macOS ARM64 experimental archive | `b92a41cf596575332ed385c7cead029aff15263c90fa22bbc3bbdca67c51a529` |
 | Linux ARM64 experimental archive | `c9e51fec3c4655e2e7401e57c7be6a1609a1f26326093c5fedee1af0a4d3e463` |
 | Review SHA256SUMS | `dbe21c5e111f1da0143daed8c67fafb5c178e494cd2c090429d3e14a50e79499` |
+
+### Dev33 publication checks across platforms
+
+22 December 2026 · Compared publication records with the [dev33
+inventories](#dev33-packaging) for all 24 platform-specific runtime wheels
+in each lock, plus the same two portable scanner wheels (GGUF Radar and
+Promptfoo ModelAudit). This is a publisher check on a Mac. It neither runs
+foreign binaries nor qualifies a platform. It leaves out other portable
+dependencies and build tools.
+
+| Wheel set and evidence | Exact signed name and SHA-256 | Verified SHA-256, tag order differs | No PyPI record | Unsupported publisher |
+|---|---:|---:|---:|---:|
+| [Mac ARM64](../results/mac-publishers-dev19.json) | 19 | 0 | 6 | 1 |
+| [Linux ARM64](../results/linux-arm64-publishers-dev33.json) | 18 | 1 | 6 | 1 |
+| [Linux x86-64 candidate](../results/linux-x86_64-publishers-dev33.json) | 18 | 1 | 6 | 1 |
+| [Windows x86-64 candidate](../results/windows-x86_64-publishers-dev33.json) | 19 | 0 | 6 | 1 |
+
+All 104 rows matched the inventory filenames and hashes. Counting shared
+wheels once gives **98 distinct files**: 68 exact matches, two with the
+same verified digest but a different filename, and 28 without verified
+publication. The previous Mac results reproduced byte for byte. On each
+target, cffi, grpcio, protobuf, pydantic-core, PyYAML and Safetensors had
+no provenance record for the reviewed file. The google-crc32c record uses
+Google rather than the reviewed GitHub workflow identity. Those results
+are gaps in evidence, not tampering findings.
+
+**Linux YARA.** The signed subjects for yara-python 4.5.4 list the same
+two [platform tags](https://peps.python.org/pep-0425/#compressed-tag-sets)
+in reverse order from each locked filename. The verifier retains both
+names, checks the exact reviewed order for each architecture, compares
+[parsed wheel identities](https://packaging.pypa.io/en/stable/utils.html#packaging.utils.parse_wheel_filename)
+and verifies each signed digest against its own wheel. No other rename is
+accepted. Neither a publication signature nor a matching filename resolves
+the [native OpenSSL review](#openssl-advisory-comparison).
+
+**Reproduce on macOS.** Follow the [offline verifier instructions](#dev18-mac-publisher-verification)
+with the same reviewed tool and root. Collect the [PyPI Integrity API](https://docs.pypi.org/api/integrity/)
+responses separately for each target's exact filenames. Save HTTP 200
+bodies as PROJECT.json and the six HTTP 404 bodies as PROJECT.json.response,
+using canonical package names. A saved error body documents the dated
+observation, not a signed denial or a check of present availability.
+Recheck changed evidence rather than relabelling it.
+
+    python3.12 -IB tests/publisher_cli.py --target linux-arm64 \
+      --gh /absolute/path/to/gh --gh-sha256 GH_DIGEST \
+      --root ROOT.jsonl --root-sha256 ROOT_DIGEST \
+      --wheels TARGET_WHEELS --portable-wheels SHARED_WHEELS \
+      --provenance TARGET_RESPONSES
+
+Other targets: `macos-arm64`, `linux-x86_64`, `windows-x86_64`.
+Omit `--portable-wheels` if both shared wheels are in TARGET_WHEELS.
+The original six-wheel command and Mac `--native` mode remain available.
+Each expanded run checked 19 publications twice, with 19 wrong workflow
+identities and 19 altered signatures rejected between those checks.
+All 31 release tests passed, including rejection of changed tags, wrong
+architectures, mismatched error bodies and conflicting evidence.
