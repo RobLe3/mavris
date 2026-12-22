@@ -1447,3 +1447,41 @@ bytes against the recorded baseline after the two additional runs.
 The previous release survived an interrupted upgrade and an invalid
 configuration. Repair restored the missing extension and launcher.
 Uninstallation preserved all six runs and the unrelated marker.
+
+### Mac provisioning descendants
+
+The [provisioning test](../tests/mac_provision_tree.py) checks whether
+the installer's network restriction reaches subprocesses such as the pip
+process started by ensurepip. Unlike the individual Xcode traces, it runs
+the archive's setup in a temporary home with the normal venv and pip
+command lines. In the setup interpreter only, the test checks the three
+sandbox prefixes and adds a fatal response to outbound IP attempts.
+This makes a refused connection visible even when the caller ignores
+the return value, provided the parent propagates the child's failure.
+Neither the archive nor the installed application changes.
+
+On macOS 27.3 ARM64 with CPython 3.12.16, the dev35 archive passed
+venv creation, hash-locked installation and pip check. The test verified
+235 checksums, 90 wheels, 141 installed notices and 159 native members.
+Both launchers passed doctor. The existing offline tests also passed
+the template-change example, damaged scanner repair and uninstall.
+
+| Grandchild loopback probe | Allowed deliveries | Standard sandbox: permission denied | Test sandbox: terminated |
+|---|---:|---:|---:|
+| TCP connect, IPv4 and IPv6 | 8/8 | 4/4 | 4/4 |
+| UDP send, IPv4 and IPv6 | 8/8 | 4/4 | 4/4 |
+
+The controls ran before and after installation. Each restricted pair
+was bracketed by successful delivery of an inert marker. Neither
+restricted variant delivered data. To repeat with the same private
+test artifact, supply its independently verified path:
+
+```sh
+python3.12 -IB tests/mac_provision_tree.py "$ARCHIVE" \
+  96d68b29d3176ec9f6f6e153f0289a774fb94eb4c0cc38a3fbacd05b9e006199
+```
+
+This tests inherited denial, not a complete log of network attempts.
+It cannot rule out ignored child failures or requests through system
+services. The stricter profile does not cover the installer parent,
+doctor or scanner workers. C05 and setup case 19 remain open.
