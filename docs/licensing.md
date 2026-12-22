@@ -2257,6 +2257,21 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `fed02d5040becab39846ca6602ee42a425bdf5f41702ec1368f0e7da4e80debb` |
+| Linux ARM64 experimental archive | `445d441d4956a06a92db9234e11c2191cdcc6079090d43b2a82d0cac11c3f59c` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `da1bc3096415f6d1cb47f1b84f6799fbf471794a2131287768bd087c4e665cdc` |
+| Review SHA256SUMS | `b163b888ddbcfa37b63c60b66d6c3c8104d562e794963f5b2ec63feb22fac5f9` |
+
+Only the inventory, CycloneDX JSON and inner checksum manifest changed
+inside each archive to include [PickleScan source references](#rust-references-in-the-release-sbom).
+The installer, application, dependency wheels and notice texts are unchanged.
+
+### Dev35 installed notices build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `1d99197565720a7685c2911b807cd6409e666f1bbe714c5ff87921080752ce96` |
 | Linux ARM64 experimental archive | `2018bb2155dada60e2ed0174498d960fb9908443757cf9b1902a8d36f22ae0d5` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
@@ -2574,6 +2589,11 @@ inspection logic was required.
 | Local YARA 4.5.4 wheel | `8137e8ea42b266798d52358e3ea514b15be25474a368d71abb20e988f408ba63` |
 | Normalized wheel cases, both builds | `79b344e62553f970f463446817053965e231ec550bacfe433d1303bc0831a0f8` |
 
+The trial requires the earlier Mac inventory with SHA-256
+`daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece`,
+before the Rust reference fields were added. It intentionally rejects
+the newer inventory.
+
 For the trial only, run the [probe](../tests/native_images.py) from the
 reference checkout with the separate trial environment's Python:
 
@@ -2592,3 +2612,51 @@ also passed. The trial omits the optional hash module and PE Authenticode
 parser. The tested cases do not establish equivalence for all YARA users,
 compatibility on macOS 15, redistribution rights or approval of the build
 and delivery process.
+
+### Rust references in the release SBOM
+
+The release builder now binds the [PickleScan review](#picklescan-rust-source-notices)
+to the target, wheel name, version, source URL, wheel digest and exact
+native member name and digest. A different build requires a new review.
+The source inventory reproduced byte for byte from the pinned offline
+inputs. Its SHA-256 is
+`9f270b696fcc49b354547cefe2f63cbff6d3b692e9edeaea0d5bfdb930b9fd77`.
+
+In `inventory.json`, open `modelaudit-picklescan.rust_reference`. In
+CycloneDX JSON or XML, look under the native extension for properties
+starting with `mavris:rust:source:`. Each crate record contains its
+source URL, archive hash, declared license expression, notice hashes,
+lockfile basis and a flag for a version string observed in this binary.
+
+| Wheel target | Source references | Version markers observed |
+|---|---:|---:|
+| Apple Silicon | 19 | 7 |
+| Linux ARM64 | 19 | 8 |
+| Linux x86-64 candidate | 19 | 8 |
+| Windows x86-64 candidate | 19 | 5 |
+
+The 19 references comprise 14 companion lock entries and five Rust
+library references. They are marked `SOURCE_EVIDENCE_ONLY`, not added
+as confirmed dependencies. A version marker is not a linker record.
+The 42 crate notice hashes do not deliver the license texts. Native
+linkage, applicable terms and redistribution clearance remain open.
+
+All six XML files validated against the CycloneDX 1.6 schema. The
+builder compared the properties in JSON and XML with the inventory.
+All 46 release tests passed. Removing only the new Rust reference
+field reproduced the prior parsed runtime inventories. The two build
+inventories were unchanged. The private-content check covered 593 text
+records; dependency wheels were checked by lock only. All 221 review
+checksums matched.
+
+The previously pinned PyPI snapshot returned no matches or unresolved
+comparisons for 97 releases against the new manifest. The separate
+[OpenSSL comparison](#openssl-advisory-comparison) still returned 20
+and reproduced the prior advisory report exactly. These were offline
+rechecks, not a refresh of either database.
+
+Both ARM64 offline archives passed the [installed notice checks](experimental-setup.md#dev35-notice-delivery-checks)
+again. The Mac run also exercised scanner repair and the changed-template
+example. The network-disabled Debian container exercised reset, history
+retention on reinstall and confirmed removal. The nine Python advisory
+regressions passed.

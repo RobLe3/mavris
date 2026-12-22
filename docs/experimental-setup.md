@@ -1518,7 +1518,7 @@ test artifact, supply its independently verified path:
 
 ```sh
 python3.12 -IB tests/mac_provision_tree.py "$ARCHIVE" \
-  1d99197565720a7685c2911b807cd6409e666f1bbe714c5ff87921080752ce96
+  fed02d5040becab39846ca6602ee42a425bdf5f41702ec1368f0e7da4e80debb
 ```
 
 This tests inherited denial, not a complete log of network attempts.

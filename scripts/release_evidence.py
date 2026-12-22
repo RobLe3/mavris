@@ -201,6 +201,38 @@ def attach_source_notices(rows, app):
         )
 
 
+# Locked source references are not proven dependencies of the native binary.
+PICKLESCAN_REFERENCE = (
+    "9f270b696fcc49b354547cefe2f63cbff6d3b692e9edeaea0d5bfdb930b9fd77"
+)
+
+
+def attach_rust_reference(row, target):
+    profile = {"darwin": "macos-arm64", "linux": "linux-arm64"}.get(target, target)
+    data = json.loads(
+        setup.pinned_bytes(
+            "results/picklescan-notices-dev33.json", PICKLESCAN_REFERENCE
+        )
+    )
+    wheels = data.pop("wheels")
+    require(profile in wheels, "No PickleScan source review for target")
+    ref = wheels[profile]
+    require(
+        row["name"] == "modelaudit-picklescan"
+        and row["version"] == "0.2.0"
+        and all(row[k] == ref[k] for k in ("wheel", "sha256", "source"))
+        and row["native"] == {ref["member"]: ref["member_sha256"]},
+        "Repeat PickleScan native source review",
+    )
+    row["rust_reference"] = dict(
+        data,
+        reviewed_sha256=PICKLESCAN_REFERENCE,
+        member=ref["member"],
+        member_sha256=ref["member_sha256"],
+        version_markers=ref["version_markers"],
+    )
+
+
 def notice_properties(row):
     props = {}
     for key, prefix in (("notice_evidence", ""), ("source_notice", "external:")):
@@ -906,10 +938,30 @@ def check_notice_copy(name, path, notices):
 
 
 def library_properties(row, member):
-    return {
+    props = {
         "mavris:native:" + k: v
         for k, v in row.get("native_notices", {}).get(member, {}).items()
     }
+    reference = row.get("rust_reference")
+    if reference and reference["member"] == member:
+        prefix = "mavris:rust:source:"
+        for field in (
+            "status",
+            "reviewed_sha256",
+            "companion_source",
+            "rust_reference",
+            "rust_reference_version",
+        ):
+            props[prefix + field] = reference[field]
+        for name, checksum in reference["inputs"].items():
+            props[prefix + "input:" + name] = checksum
+        for key, crate in reference["crates"].items():
+            props[prefix + "crate:" + key] = json.dumps(
+                dict(crate, version_marker=key in reference["version_markers"]),
+                sort_keys=True,
+                separators=(",", ":"),
+            )
+    return props
 
 
 def component(row):
@@ -1373,6 +1425,7 @@ def generate(args, out):
                 not (set(rows) & (set(assets) | {"mavris"})), "Reserved release name"
             )
             attach_source_notices(rows, app)
+            attach_rust_reference(rows["modelaudit-picklescan"], target)
             check_closure(dict(rows, mavris=app, **assets), target, ("mavris",))
         if system in CANDIDATES:
             # Do not describe the application as installed on a candidate.

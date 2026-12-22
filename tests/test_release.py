@@ -78,6 +78,52 @@ class EvidenceTests(unittest.TestCase):
                     [release.YARA_PARSER[wheel][:2], release.YARA_CRYPTO[wheel][:2]],
                 )
 
+    def test_picklescan_source_scope_in_native_sbom(self):
+        import json
+
+        evidence = json.loads(
+            (release.ROOT / "results/picklescan-notices-dev33.json").read_bytes()
+        )
+        for target, count in (
+            ("darwin", 7),
+            ("linux", 8),
+            ("linux-x86_64", 8),
+            ("windows-x86_64", 5),
+        ):
+            name = {"darwin": "macos-arm64", "linux": "linux-arm64"}.get(target, target)
+            ref = evidence["wheels"][name]
+            member = ref["member"]
+            row = dict(
+                name="modelaudit-picklescan",
+                version="0.2.0",
+                native={member: ref["member_sha256"]},
+                **{k: ref[k] for k in ("wheel", "sha256", "source")},
+            )
+            release.attach_rust_reference(row, target)
+            props = release.library_properties(row, member)
+            prefix = "mavris:rust:source:"
+            self.assertEqual(props[prefix + "status"], "SOURCE_EVIDENCE_ONLY")
+            crates = [
+                json.loads(v)
+                for key, v in props.items()
+                if key.startswith(prefix + "crate:")
+            ]
+            self.assertEqual(len(crates), 19)
+            self.assertEqual(sum(r["version_marker"] for r in crates), count)
+            self.assertEqual(sum(len(r["notices"]) for r in crates), 42)
+            self.assertEqual(release.library_properties(row, "different.so"), {})
+            for field, value in (
+                ("native", {member: "0" * 64}),
+                ("source", "unknown"),
+                ("version", "0.2.1"),
+                ("sha256", "0" * 64),
+                ("wheel", "other.whl"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Repeat PickleScan"):
+                    release.attach_rust_reference({**row, field: value}, target)
+            with self.assertRaisesRegex(RuntimeError, "No PickleScan"):
+                release.attach_rust_reference(row, "unsupported")
+
     def test_companion_inventory_requires_locked_bytes_and_safe_members(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

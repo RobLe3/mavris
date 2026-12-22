@@ -308,6 +308,26 @@ def exercise(archive, expected, root, removal, *, observe=None):
             for item in component["properties"]
             if item["name"].startswith(prefix)
         } == record
+    companion = inventory["modelaudit-picklescan"]
+    if "rust_reference" in companion:
+        reference = companion["rust_reference"]
+        assert reference["status"] == "SOURCE_EVIDENCE_ONLY"
+        (pkg,) = (c for c in sbom["components"] if c["name"] == "modelaudit-picklescan")
+        (child,) = pkg["components"]
+        assert child["name"] == reference["member"]
+        assert child["hashes"][0]["content"] == reference["member_sha256"]
+        prefix = "mavris:rust:source:crate:"
+        records = {
+            p["name"].removeprefix(prefix): json.loads(p["value"])
+            for p in child["properties"]
+            if p["name"].startswith(prefix)
+        }
+        assert len(records) == 19
+        assert (
+            sorted(k for k, v in records.items() if v.pop("version_marker"))
+            == reference["version_markers"]
+        )
+        assert records == reference["crates"]
     yara = inventory["yara-python"]["native_notices"]
     (crypto,) = (key for key in yara if "libcrypto" in key)
     assert yara[crypto]["marker"].startswith("OpenSSL ")
