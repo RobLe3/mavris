@@ -1137,6 +1137,18 @@ worker supervision, not a scanner or dependency upgrade.
     source                c5ec60c51133c91fa2c23b6f3928e316e3965d0b7b55d600d4ee49d696d5ecfc
     wheel                 6bb0d663cd670ab0e8e96a2e3a555c7a01a81817d15874062fc51f4ae4b7c67a
     setup.py              9e88501ff8f1c6f52fd04b6b3bf13b6793ee52a964adf7f84edf642cdcac5fab
+    SHA256SUMS            e387b0e008e7ff3b1d3c62e3fd45b65007794c7de6375915a20e1546dd676a06
+    macOS arm64 archive   483f86dc9d72e8a196594a67d442ab32ab3fca215a6ebca944d51bea077be755
+    Linux arm64 archive   bb639c08a572456385a4b65ce992c9224bdb18e68a9fbfceb141d11129b7dc45
+
+The current private archives include refreshed SBOMs and the Mac bundle
+adds the upstream libquadmath text. All 212 manifest entries verified.
+The 97 dependency advisory results were unchanged. No code, wheel or
+source distribution changed during this notice update.
+
+**Superseded archives from a55b3db.** For reproducing the earlier tests
+only. Do not mix the following digests with the new files.
+
     SHA256SUMS            85647020a8887e2de09cf37d37a05d84aae3e4df54be504b95ded7c9be95a2d3
     macOS arm64 archive   3c5ad19f4923bf901ddeea46f1e51e657f24ee325a0713597fc77305c55255a9
     Linux arm64 archive   f48ef7b461ec798cdef6983e61ae8126dec10dd3e39d8c9a6cba25abc5769175
@@ -1145,3 +1157,56 @@ The source and wheel passed the package content checks. All 211 manifest
 entries verified. The same December advisory snapshot reproduced the
 dev19 results for 97 pins. This does not resolve native patch status
 or redistribution rights.
+
+### Mac SciPy library comparison
+
+The three runtime libraries in the SciPy 1.18.1 Apple Silicon wheel
+match the bodies of the corresponding libraries in the Homebrew
+**GCC 13.4.0, ARM64 Sonoma, rebuild 4** bottle. The comparison covers
+code and data, not just version strings. None of the three complete files
+is identical. The [machine-readable results](../results/mac-scipy-bottle-dev20.json)
+include both sets of SHA-256 digests and exact byte ranges.
+
+| Library | Matched bytes | Other than signature regions and header sizes, what differs? |
+|---|---:|---|
+| libgcc_s.1.1.dylib | 145,824 | Install name. The single-slice container prefix matches. |
+| libgfortran.5.dylib | 1,866,768 | Install name, two loader-relative paths and removal of the corresponding search path. |
+| libquadmath.0.dylib | 341,864 | Install name. |
+
+The [reference formula](https://github.com/Homebrew/homebrew-core/blob/cd5d1cfa7c8f16545c3c14e3d7607c960c890be1/Formula/g/gcc%4013.rb)
+pins the bottle and GCC source archive. The bottle's SPDX record names
+the same source archive digest. Homebrew also applies a
+[Darwin patch](https://github.com/Homebrew/homebrew-core/blob/cd5d1cfa7c8f16545c3c14e3d7607c960c890be1/Patches/gcc/gcc-13.4.0.diff)
+that touches all three runtime trees, including libquadmath build files.
+A pristine GCC tarball alone does not describe these inputs.
+
+| Reference | SHA-256 |
+|---|---|
+| Formula | 1c3595ba11bd6b8080e43a8f0d5099c520eb71034ca8f8d0cf987034b1fb7b6b |
+| Darwin patch | 60b22ae7f5f78b41e12c51d8c6e99ba933a7e124454fe8cdbff7200505167949 |
+| [Bottle](https://ghcr.io/v2/homebrew/core/gcc/13/blobs/sha256:f2db2c23a0aacfde2469ff19581157974a3c4dbacf9ebe4120589b50b3c7f29b) | f2db2c23a0aacfde2469ff19581157974a3c4dbacf9ebe4120589b50b3c7f29b |
+| [Upstream component license](https://github.com/gcc-mirror/gcc/blob/99677969d463d75a562f94460ea75e9f6a016b4f/libquadmath/COPYING.LIB) | 32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b |
+
+**What the Mac installer includes.** The original SciPy notice remains
+intact. Its [filename pattern](#scipy-runtime-notices-on-apple-silicon)
+does not cover the dylib. The Mac archive separately includes the
+[unaltered libquadmath license text](../LICENSES/GCC-13.4.0-libquadmath-COPYING.LIB)
+from GCC 13.4.0. The inventory and CycloneDX component record its source,
+digest and limited scope. The source tree's
+[quadmath.h](https://github.com/gcc-mirror/gcc/blob/99677969d463d75a562f94460ea75e9f6a016b4f/libquadmath/quadmath.h)
+references Library GPL version 2 or later; the component's COPYING.LIB
+contains LGPL 2.1. Do not assign the whole compiler's runtime exception to
+this library by default. Per-file rights, corresponding source, relinking
+and redistribution obligations still need review before release.
+
+**Reproduction.** Obtain the pinned bottle as data, not an installed
+compiler. Run the [offline comparison](../tests/scipy_bottle.py) in the
+release review environment with the locked Mac wheels:
+
+    python3.12 -IB tests/scipy_bottle.py BOTTLE.tar.gz MAC_WHEEL_DIRECTORY
+
+The check verifies the archive hashes before parsing, compares the
+reviewed Mach-O command differences and all bytes through the start of
+each signature region, and rejects nine synthetic changes across the
+three pairs. It does not authenticate code signatures, rebuild GCC,
+execute either library or prove the exact compiler used to build SciPy.

@@ -64,6 +64,29 @@ class EvidenceTests(unittest.TestCase):
             if not applies:
                 self.assertIn("UNRESOLVED", row["scope"])
 
+                self.assertEqual(
+                    row["supplemental_notice_sha256"], release.QUADMATH_NOTICE
+                )
+            else:
+                self.assertNotIn("supplemental_notice_sha256", row)
+
+    def test_quadmath_supplement_matches_source_only(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "LICENSES").mkdir()
+            path = folder / release.QUADMATH_PATH
+            output = folder / "LICENSES" / (release.QUADMATH_NOTICE + ".txt")
+            path.write_bytes(b"not the approved notice")
+            with self.assertRaises(RuntimeError):
+                release.quadmath_notice(folder, folder)
+            self.assertFalse(output.exists())
+            path.unlink()
+            path.symlink_to(release.ROOT / release.QUADMATH_PATH)
+            with self.assertRaises(RuntimeError):
+                release.quadmath_notice(folder, folder)
+            release.quadmath_notice(release.ROOT, folder)
+            self.assertEqual(output.read_bytes(), path.read_bytes())
+
     def test_scipy_mac_rejects_substitutions(self):
         libs = release.SCIPY_MAC_LIBS
         wheel = release.SCIPY_MAC_WHEEL

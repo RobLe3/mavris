@@ -230,7 +230,13 @@ def exercise(archive, expected, root, removal):
         runtime = inventory["scipy"]["native_notices"]
         assert len(runtime) == 3
         assert sum("terms" in record for record in runtime.values()) == 2
-        assert "terms" not in runtime["scipy/.dylibs/libquadmath.0.dylib"]
+        quad = runtime["scipy/.dylibs/libquadmath.0.dylib"]
+        assert "terms" not in quad and "UNRESOLVED" in quad["scope"]
+        extra = quad["supplemental_notice_sha256"]
+        assert (
+            extra == "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+        )
+        assert digest(base / "LICENSES" / (extra + ".txt")) == extra
     for package, row in inventory.items():
         for member, notice in row.get("native_notices", {}).items():
             checksum = notice["notice_sha256"]

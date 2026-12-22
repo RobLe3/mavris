@@ -425,6 +425,7 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
         native_notices = crypto_evidence(expected, crypto, out)
     elif name == "scipy" and target == "darwin":
         native_notices = scipy_mac_evidence(expected, native, notices)
+        quadmath_notice(ROOT, out)
     declared = declaration(meta)
     gaps = ["redistribution review pending"]
     if name == "scipy" and native_notices:
@@ -504,6 +505,26 @@ SCIPY_MAC_LIBS = {
 }
 
 
+QUADMATH_NOTICE = "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
+QUADMATH_SOURCE = "https://github.com/gcc-mirror/gcc/blob/99677969d463d75a562f94460ea75e9f6a016b4f/libquadmath/COPYING.LIB"
+QUADMATH_PATH = "LICENSES/GCC-13.4.0-libquadmath-COPYING.LIB"
+
+
+def quadmath_notice(root, out):
+    """Preserve the component text without expanding the wheel's .so notice."""
+    source = root / QUADMATH_PATH
+    require(
+        not source.is_symlink() and source.is_file() and source.stat().st_size <= 65536,
+        "Unsafe libquadmath notice",
+    )
+    data = source.read_bytes()
+    require(
+        hashlib.sha256(data).hexdigest() == QUADMATH_NOTICE,
+        "Changed libquadmath notice",
+    )
+    (out / "LICENSES" / (QUADMATH_NOTICE + ".txt")).write_bytes(data)
+
+
 def scipy_mac_evidence(wheel_digest, native, notices):
     require(wheel_digest == SCIPY_MAC_WHEEL, "Unreviewed macOS SciPy wheel")
     require(notices.get(SCIPY_MAC_LICENSE) == SCIPY_MAC_NOTICE, "SciPy notice changed")
@@ -527,7 +548,13 @@ def scipy_mac_evidence(wheel_digest, native, notices):
                 else "libgfortran*"
             ),
         )
-        if not quad:
+        if quad:
+            evidence[member].update(
+                supplemental_source=QUADMATH_SOURCE,
+                supplemental_notice_sha256=QUADMATH_NOTICE,
+                supplemental_scope="Upstream libquadmath COPYING.LIB only; binary redistribution unresolved",
+            )
+        else:
             evidence[member]["terms"] = "GPL-3.0-or-later WITH GCC-exception-3.1"
     return evidence
 
@@ -833,9 +860,11 @@ def bundle(system, wheels, out):
         for value in sorted(
             {v for r in rows.values() for v in r.get("notices", {}).values()}
             | {
-                v["notice_sha256"]
+                v[key]
                 for r in rows.values()
                 for v in r.get("native_notices", {}).values()
+                for key in ("notice_sha256", "supplemental_notice_sha256")
+                if key in v
             }
         ):
             item = "LICENSES/" + value + ".txt"

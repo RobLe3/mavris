@@ -1,0 +1,2 @@
+# Preserve the exact upstream license bytes, including original line endings and spaces.
+LICENSES/GCC-13.4.0-libquadmath-COPYING.LIB -text -whitespace

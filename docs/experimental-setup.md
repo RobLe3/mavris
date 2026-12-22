@@ -787,3 +787,22 @@ history preservation passed. Default uninstall kept the sample model,
 registry, settings, reports and unmanaged marker. No installed model
 or live registry was used. Setup passed 18/18 controls and release
 tooling passed 22/22. Full installer network observation is still open.
+
+### Dev20 runtime notice refresh
+
+22 December 2026 · [Current offline archive hashes](licensing.md#dev20-packaging).
+The Apple Silicon archive passed 226 checksums, including the additional
+[component notice](licensing.md#mac-scipy-library-comparison).
+The local Debian 13 ARM64 container passed 225 checksums for both the
+original and refreshed dev20 archives. The Linux inventory was unchanged;
+the JSON SBOM differed in metadata and serial number.
+
+Both refreshed installers passed the 90-wheel checks, rejected missing,
+altered and external wheels, and verified 141 installed notice files
+plus 159 native members on Mac and 160 on Linux. Both launchers passed
+doctor, with no automatic audit. Synthetic quick, inventory, full, reuse,
+CLI documentation and default removal checks passed. Both Linux runs
+observed the grandchild controls before and after the rehearsal with
+no covered egress during setup. These are the [same observation limits](#dev4-offline-connection-checks)
+as before. Mac installer-wide observation and redistribution remain open.
+The release suite passed 23/23, including changed and linked notice refusal.
