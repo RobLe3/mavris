@@ -18,7 +18,7 @@ import hashlib
 # Exact reviewed vendor pages. Recheck format, completeness and ranges on refresh.
 SNAPSHOTS = {
     "3.5": (76, "afd1b36bee0752b2f6d8dbf79a58f3a8e154088bb96aab6919d9e56990f981b1"),
-    "4.1": (19, "999623fef575c57cb5c7192105c562102ec542322768b58d0b920009aabb201a"),
+    "4.1": (19, "2c222b399422868271b639a13a47a2ab945dc51de047fa467e4e16afe1a27d11"),
     "1.1.1": (68, "b49e31da72430e456041b6a9136177ec519e13cb2b355da4773f09a0acefcc88"),
 }
 TARGETS = {

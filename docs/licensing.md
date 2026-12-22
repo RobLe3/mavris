@@ -1412,7 +1412,7 @@ from comparing Python package versions against OSV. It does not show
 that a particular operation is reachable through MAVRIS or that an
 incident occurred.
 
-22 December 2026 · [Current matches and member digests](../results/native-advisories-dev35.json).
+22 December 2026 · [Current matches and member digests](../results/native-advisories-dev40.json).
 Counts are per version marker, not per installation or unique issue.
 Severity comes from OpenSSL.
 
@@ -1420,24 +1420,40 @@ Severity comes from OpenSSL.
 |---|---|---:|---:|---:|---:|
 | Mac ARM64 yara-python libcrypto | [3.5.0](https://openssl-library.org/news/vulnerabilities-3.5/) | 76 | 3 | 11 | 62 |
 | Both Linux yara-python libcrypto files | [1.1.1w](https://openssl-library.org/news/vulnerabilities-1.1.1/) | 68 | 2 | 2 | 32 |
-| cryptography extensions in all four inventories | [4.1.1](https://openssl-library.org/news/vulnerabilities-4.1/) | 19 | 0 | 0 | 2 |
+| cryptography extensions in all four inventories | [4.1.1](https://openssl-library.org/news/vulnerabilities-4.1/) | 19 | 0 | 0 | 3 |
 
 The [22 December advisory](https://openssl-library.org/news/secadv/20261222.txt)
-adds two Low matches to each row. Neither appeared in the
-[earlier comparison](../results/native-advisories-dev26.json). No older
-range or severity changed. The new issues have distinct preconditions:
+was corrected after the [first comparison](../results/native-advisories-dev35.json).
+The revised upper bound for CVE-2026-121481 is **4.1.2**, not 4.1.1.
+This adds one Low match for the cryptography wheel in every inventory.
+The other two ranges and all wheel digests are unchanged.
 
-* **CVE-2026-95690** concerns DTLS endpoints. An ordinary HTTPS request
-  is not evidence that the DTLS path runs.
-* **CVE-2026-120664** concerns certificate path validation that continues
-  after errors involving a malformed RFC 3779 extension. The presence
-  of libcrypto does not establish that a caller waives these errors.
+**Mac release decision for the three Low matches.** The required
+conditions are absent from the following reviewed dev40 paths. This
+is a scoped applicability finding, not a patch claim or a waiver for
+other uses of the same libraries.
 
-OpenSSL lists 3.5.11, 4.1.2 and 1.1.1zl as the respective upper bounds
-for those two ranges. A third entry, **CVE-2026-121481**, stops before
-4.1.1 and does not count against that marker. Review the actual builds
-and usage before making a reachability decision. Do not edit the locks
-or replace individual native files in an installation.
+| Advisory | Condition | MAVRIS use |
+|---|---|---|
+| CVE-2026-95690 | DTLS handshake reassembly | Registry and wheel downloads use HTTPS over TCP. Offline pack verification uses no transport. |
+| CVE-2026-120664 | Certificate callback accepts an invalid RFC 3779 extension | Neither client supplies a custom verification callback. The [CPython 3.12.16 callback](https://github.com/python/cpython/blob/v3.12.16/Modules/_ssl.c#L2957-L2979) preserves verification failures. The pack verifier does not use a certificate chain. |
+| CVE-2026-121481 | A very large input passed to the affected OpenSSL encoding operation | Not in the 3.5 host range. The [pack verifier](../signatures/verify.py) uses a raw 32-byte public key, a 64-byte signature and at most 16 KiB of manifest bytes. It does not call that encoder. |
+
+The [loopback test](../tests/https_cli.py) exercised the installed
+registry client and the checkout installer's wheel collector on macOS
+27.3 ARM64 with Homebrew CPython 3.12.16. Both standard and private
+trial environments accepted two valid responses and rejected four
+invalid connections each (wrong issuer or hostname), before sending
+an HTTP request. The test substitutes local TCP destinations and
+synthetic trust roots, not the TLS implementation. It does not send
+malformed certificates or test the advisories directly. Run
+`python3.12 -IB tests/https_cli.py` from the installed review environment.
+
+The trial omits the standard YARA libcrypto member. Its remaining host
+and cryptography markers still require review on any new dependency,
+interpreter or application path. No inference about third-party
+scanner internals follows from the HTTPS tests. Prefer patched builds
+when available; do not replace individual libraries in a deployment.
 
 For Mac review, prioritize [CVE-2025-15467](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2025-15467),
 [CVE-2026-45447](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2026-45447)
@@ -1462,10 +1478,10 @@ Ranges include the lower bound and exclude the upper bound. An exit of
 within scope. These are review-tool statuses, not model decisions.
 
 The current run returned 20 twice with identical results (SHA-256
-`b9a7188a01c2e9a135e5ed8b48a89bccdf74d361130e608b53e8f041b82a5e0b`).
-The superseded snapshot returned 30 without output. All 44 release tests
-passed. The dated vendor advisory had SHA-256
-`1e9705db087b57259290fdf8b44a34f3801ac9d9b89e8968404d48320a356edb`.
+`bc08f1df48e8bcbeec56474e424f5d929da3735c8fb66713afdea46f4a6ff746`).
+The superseded snapshot returned 30 without output. All 51 release tests
+passed. The corrected vendor advisory had SHA-256
+`4e036c2a868fd0ca0f5618476877f2e48ac9f4df8f1d06df000f55feb3fecbe3`.
 
 ### Separate host library check
 
