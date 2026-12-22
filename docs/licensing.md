@@ -2257,6 +2257,24 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `4b6131b423920947532d1975266db1ba80def3a4abcd5aa57a2d819a1cbdce09` |
+| Linux ARM64 experimental archive | `75338b4b50a17272a00d5b8687e66c96d8060a1787a74c09fcfec9771f853702` |
+| Wheel | `9b8715871dcf237f776243c2bf27efa701ede9bb8faf491833f3e489183055b6` |
+| Source distribution | `bbb41e1bb80c69a9c914cf5681fe0f0de7985276d2edeb602c68d7acd09f1c0e` |
+| Checkout setup script | `2260a2a363a64353ce4b5d348faf79f584eadb27e5c3ee33877d2b6da8c12e1f` |
+| Review SHA256SUMS | `f0b7aa2367fe38ca42b42265d92840a3eecd7a400dce762b5b6f7ec429d7d897` |
+
+The [state preflight](experimental-setup.md#retained-state-preflight)
+changed the setup script and both archives, not the application wheel or
+source distribution. All 221 manifest entries matched. The review checked
+593 text records and verified dependency wheels against their locks.
+The same PyPI snapshot found zero matches and no unresolved versions
+across 97 releases. The native advisory results below were unchanged.
+
+### Initial dev36 packaging · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `2e533c439d06c90f45afbae3763058a17f32b9e89326cabbbcb386aaf682549a` |
 | Linux ARM64 experimental archive | `a6708baf409fc00ae45234a70c8eac18a6fd2ea115495abf91952b66e6b31747` |
 | Wheel | `9b8715871dcf237f776243c2bf27efa701ede9bb8faf491833f3e489183055b6` |

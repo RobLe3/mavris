@@ -33,6 +33,9 @@ download files, test access to the package host, build the application
 or run scanner probes. On Linux the distribution ID is informational. A kernel
 or library version alone does not demonstrate enforced isolation.
 
+If you have used MAVRIS before, [check the existing data](#retained-state-preflight)
+before reinstalling. The installer will not recreate a missing audit lock.
+
 If setup stops before staging:
 
 * On macOS, the pinned yara-python 4.5.4 wheel targets macosx_15_0_arm64.
@@ -211,6 +214,33 @@ audit lock and opens the enrolled SQLite file without create permission.
 Only an unactivated staging environment can initialize a missing registry.
 The source deployment and unmanaged development wheels do not use this
 enrollment mechanism.
+
+### Retained state preflight
+
+If setup reports missing files, **stop and locate the original state
+directory**. Check your home directory and, on Linux, `XDG_DATA_HOME`.
+Do not create empty files or delete the remaining reports to get past
+the check. If another audit holds the lock, wait for it to finish.
+
+Before staging, setup checks the permissions of an existing state
+directory, its configuration, registry and audit lock. It tries to
+acquire the existing lock without creating a new one, then releases it.
+A successful dry run does not reserve the lock, parse the configuration
+or verify SQLite contents. The installer repeats checks during setup.
+Doctor still verifies the registry before activation.
+
+On 22 December 2026 a temporary Mac home containing reports but no audit
+lock previously passed `--dry-run`. The real offline install stopped only
+after creating a setup directory. With the revised installer, both
+commands returned 40, named the missing lock and left the installation
+prefix absent. The [setup tests](../tests/test_setup.py) also remove the
+configuration and registry one at a time, check both modes, and verify
+that a held lock prevents preflight until released. The tests passed on
+Mac ARM64 (34/34) and Debian 13 ARM64 (33/33 applicable, Mac sandbox
+test skipped). The [revised archives](licensing.md#dev36-packaging) use
+the same application wheel. On Mac the offline installation, repair and
+default uninstall passed. On Linux the offline archive passed reset,
+reinstall with history retained and explicit removal of synthetic data.
 
 ### Dev36 Mac state selection
 

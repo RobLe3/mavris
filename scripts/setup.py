@@ -589,11 +589,14 @@ def safe_dir(path):
 
 
 @contextlib.contextmanager
-def lock(path):
+def lock(path, *, create=True):
     import fcntl
 
+    flags = os.O_NOFOLLOW | os.O_RDWR | os.O_NONBLOCK
+    if create:
+        flags |= os.O_CREAT
     with os.fdopen(
-        os.open(path, os.O_NOFOLLOW | os.O_CREAT | os.O_RDWR | os.O_NONBLOCK, 0o600),
+        os.open(path, flags, 0o600),
         "r+",
     ) as stream:
         info = os.fstat(stream.fileno())
@@ -604,6 +607,24 @@ def lock(path):
             raise RuntimeError("Setup or audit active; retry when finished") from exc
         require(private_file(path)[:2] == (info.st_dev, info.st_ino), "Replaced lock")
         yield
+
+
+def check_existing_state(state):
+    """Do not initialize missing files or open SQLite during setup preflight."""
+    if not os.path.lexists(state):
+        return
+    safe_dir(state)
+    require(not state.stat().st_mode & 0o077, "Existing state directory must be private")
+    try:
+        for name in ("audit.lock", "config.toml", "registry.sqlite3"):
+            private_file(state / name)
+        with lock(state / "audit.lock", create=False):
+            pass
+    except FileNotFoundError as exc:
+        raise RuntimeError(
+            f"Existing state incomplete: missing {Path(exc.filename).name}. "
+            "Locate the original state before setup. Do not initialize a replacement."
+        ) from exc
 
 
 def switch(current, release):
@@ -1068,7 +1089,7 @@ def check_release_files(plan, *, delete=False):
 def remove(lib, current, commands, state, mode="keep"):
     if mode != "keep":
         private_file(state / "audit.lock")
-    with lock(state / "audit.lock"):
+    with lock(state / "audit.lock", create=False):
         identities = {}
         plan = {}
         active = file_stamp(current.lstat())
@@ -1116,6 +1137,7 @@ def remove(lib, current, commands, state, mode="keep"):
 def install(args):
     preflight(args.uninstall)
     home, lib, current, commands, state = plan(args)
+    check_existing_state(state)
     if args.uninstall:
         print(
             {
@@ -1178,11 +1200,7 @@ def install(args):
     lib.mkdir(mode=0o700, parents=True, exist_ok=True)
     with lock(lib / "setup.lock"), tempfile.TemporaryDirectory() as tmp:
         plan(args)
-        if state.exists():
-            safe_dir(state)
-            require((state / "audit.lock").is_file(), "Existing state incomplete")
-            with lock(state / "audit.lock"):
-                pass
+        check_existing_state(state)
         scratch = Path(tmp).resolve()
         folder = prepare(args, scratch)
         release = Path(tempfile.mkdtemp(prefix="release-", dir=lib))
@@ -1221,7 +1239,7 @@ def install(args):
             manifest = json.dumps(contents(release), sort_keys=True).encode()
             require(len(manifest) <= MANIFEST_LIMIT, "Oversized release record")
             (release / ".mavris-files.json").write_bytes(manifest)
-            with lock(state / "audit.lock"):
+            with lock(state / "audit.lock", create=False):
                 require(
                     expected == registry_binding(state),
                     "Registry changed during installation",

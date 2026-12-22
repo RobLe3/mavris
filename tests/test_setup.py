@@ -312,6 +312,47 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
                 self.assertNotIn("[y/N]", proc.stdout)
                 self.assertEqual(list(home.iterdir()), [])
 
+    def test_retained_state_preflight_does_not_create_or_download(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as d:
+            home = Path(d).resolve()
+            parent = "Library/Application Support" if sys.platform == "darwin" else ".local/share"
+            state = home / parent / "mavris"
+            state.mkdir(mode=0o700, parents=True)
+            names = ("audit.lock", "config.toml", "registry.sqlite3")
+            for name in names:
+                (state / name).touch(mode=0o600)
+            args = SimpleNamespace(
+                uninstall=False, repair=False, upgrade=False, prefix=None,
+                offline=False, wheel=None, wheelhouse=[], yes=True, dry_run=True,
+            )
+            with (
+                patch.object(Path, "home", return_value=home),
+                patch.dict(os.environ, {"XDG_DATA_HOME": str(state.parent)}),
+                patch.object(setup, "prepare", side_effect=AssertionError("staging")),
+                patch.object(setup, "download", side_effect=AssertionError("download")),
+            ):
+                # Metadata only: dry-run must not open even an empty SQLite fixture.
+                setup.install(args)
+                for name in names:
+                    path = state / name
+                    path.unlink()
+                    for args.dry_run in (True, False):
+                        with self.assertRaisesRegex(RuntimeError, "missing " + name):
+                            setup.install(args)
+                        self.assertFalse(path.exists())
+                        self.assertFalse((home / ".local/lib").exists())
+                    path.touch(mode=0o600)
+                args.dry_run = True
+                with (state / "audit.lock").open() as stream:
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    with self.assertRaisesRegex(RuntimeError, "active"):
+                        setup.install(args)
+                setup.install(args)
+                self.assertEqual(sorted(p.name for p in state.iterdir()), sorted(names))
+                self.assertTrue(all(not p.stat().st_size for p in state.iterdir()))
+
     def test_require_non_root_and_complete_python(self):
         with patch.object(setup.os, "geteuid", return_value=0):
             with self.assertRaisesRegex(RuntimeError, "not root"):
@@ -925,6 +966,11 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
                 for folder in releases:
                     self.assertEqual((folder / "component").read_text(), "installed")
 
+            with self.assertRaises(FileNotFoundError):
+                setup.remove(base, current, {}, state)
+            self.assertFalse((state / "audit.lock").exists())
+            self.assertTrue(current.is_symlink())
+            (state / "audit.lock").touch(mode=0o600)
             for record in (marker, manifest):
                 alias = base / "alias"
                 record.rename(alias)
@@ -1055,6 +1101,7 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             base = Path(d).resolve()
             state = base / "state"
             state.mkdir()
+            (state / "audit.lock").touch(mode=0o600)
             current = base / "current"
             user_file = base / "example.gguf"
             user_file.write_bytes(b"GGUF")
