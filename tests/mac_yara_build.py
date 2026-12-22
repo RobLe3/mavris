@@ -294,7 +294,7 @@ def stage_trial(work, scanner):
     script = (
         checked(
             checkout / "scripts/setup.py",
-            "73443ae8f1939915bef9d996d06f2323506006299fe9a222b7aea88072732a22",
+            "ae5ba526577fce2bef0c574a21438005714b37f18e5a914f1c8798ce7db96cae",
         )
         .read()
         .decode()
@@ -319,19 +319,19 @@ def stage_trial(work, scanner):
         )
         .replace(
             "    if BUNDLE_ONLY or args.offline:",
-            '    require(args.offline, "Disposable review only: offline required")\n'
+            '    require(MANAGED or args.offline, "Disposable review only: offline required")\n'
             "    if BUNDLE_ONLY or args.offline:",
         )
         .replace(
             '    require(not BUNDLE_ONLY, "Offline installer cannot download dependencies")',
-            '    raise RuntimeError("Reviewer installer cannot download")',
+            '    require(MANAGED and not BUNDLE_ONLY, "Reviewer installer cannot download")',
         )
     )
     (work / "scripts").mkdir()
     installer = work / "scripts/setup.py"
     installer.write_bytes(script.encode())
     checked(
-        installer, "357f9f48ca88104fd0fd1d955c9b5a42ab889c9e132dcbc5296e079672b2fffa"
+        installer, "fe7b1af63d995718df4ca87aec064f42734aabd7e43d538310a0af3700ff771d"
     )
     shutil.copy2(checkout / "install.sh", work)
     shutil.copytree(checkout / "LICENSES", work / "LICENSES", dirs_exist_ok=True)
@@ -369,13 +369,13 @@ def restore_test(work, runtime):
     )
 
 
-def bundle(work, review, runtime, output):
+def bundle(work, review, runtime, output, managed=False):
     """Reuse the release builder on a private copy. Never change the installer's pins."""
     import email
     import json
 
     checkout = Path(__file__).resolve().parents[1]
-    assert output.parent.resolve(strict=True) == checkout / "evidence"
+    assert output.parent.resolve(strict=True).is_relative_to(checkout / "evidence")
     manifest = checked(
         review / "SHA256SUMS",
         "3c51de972434c1d95896fe4927368203fadc77c8d601883e8692a3a035a721b4",
@@ -416,7 +416,7 @@ def bundle(work, review, runtime, output):
     (out / "macos-arm64").rename(out / "baseline")
     guide = out / "README.md"
     guide.write_text(
-        "> **Private Mac trial only.** Not for distribution. Use only the bundled offline installer in a disposable account. The YARA hash module and PE Authenticode parser are absent. Do not use the standard build checksums or checkout installer for this trial.\n\n"
+        "> **Private Mac trial only.** Not for distribution. Use only the supplied installer in a disposable account. The YARA hash module and PE Authenticode parser are absent. Do not use the standard build checksums or checkout installer for this trial.\n\n"
         + guide.read_text()
         .replace("1.1.0.dev40-macos", "1.1.0.dev40+yara15opt-macos")
         .replace("1.1.0.dev40-py3", "1.1.0.dev40+yara15opt-py3")
@@ -428,15 +428,15 @@ def bundle(work, review, runtime, output):
         (scripts / "setup.py")
         .read_text()
         .replace(
-            'require(args.offline, "Disposable',
-            'require(BUNDLE_ONLY or args.offline, "Disposable',
+            'require(MANAGED or args.offline, "Disposable',
+            'require(BUNDLE_ONLY or MANAGED or args.offline, "Disposable',
         )
     )
     parser = setup.COMMON_NOTICES.pop(release.YARA_PARSER_NOTICE)
     installer = out / "scripts/setup.py"
     installer.write_text("".join(i for i in script.splitlines(True) if parser not in i))
     checked(
-        installer, "5e74f6d5fb145ae13e62f9e5a73e9b21f57c97cdb8134ff26a4c0ec6485a2ebb"
+        installer, "40c3787264f9295b5202bb1040cad69297c4dfd7c9da8143c86bc61e5a579d45"
     )
     wheels = work / "dist"
     dst = out / setup.WHEEL
@@ -486,7 +486,7 @@ def bundle(work, review, runtime, output):
     )
     release.attach_source_notices(rows, app)
     release.export(rows, "darwin", "macos-arm64", out)
-    release.bundle("darwin", [wheels, runtime], out)
+    release.bundle("darwin", [wheels, runtime], out, managed=managed)
     (archive,) = out.glob("*.tar.gz")
     assert output.name == archive.name
     with archive.open("rb") as src, output.open("xb") as dest:
@@ -517,7 +517,14 @@ if __name__ == "__main__":
         metavar=("REVIEW", "MAC_RUNTIME_WHEELS", "OUTPUT"),
         help="Create a private offline trial with the reviewed dev40 inputs",
     )
+    parser.add_argument(
+        "--managed",
+        action="store_true",
+        help="Bundle only MAVRIS and the local scanner; fetch remaining pinned dependencies at setup",
+    )
     args = parser.parse_args()
+    if args.managed and not args.bundle:
+        parser.error("--managed requires --bundle")
     if args.bundle and not args.application:
         parser.error("--bundle requires --application")
     if args.restore_test and not args.application:
@@ -557,4 +564,4 @@ if __name__ == "__main__":
             if args.restore_test:
                 restore_test(work, args.restore_test.resolve(strict=True))
             if args.bundle:
-                bundle(work, *args.bundle)
+                bundle(work, *args.bundle, managed=args.managed)

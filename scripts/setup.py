@@ -18,6 +18,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
+MANAGED = False  # Set only by the dependency-managed archive builder.
 # Private build with third-party notices. Refresh only after source and wheel review.
 VERSION = "1.1.0.dev40"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
@@ -70,7 +71,7 @@ PLATFORM_NOTICES = {
 def native_notices(system):
     verified = {}
     for checksum, filename in (COMMON_NOTICES | PLATFORM_NOTICES[system]).items():
-        member = checksum + ".txt" if BUNDLE_ONLY else filename
+        member = checksum + ".txt" if BUNDLE_ONLY or MANAGED else filename
         try:
             verified[filename] = pinned_bytes("LICENSES/" + member, checksum)
         except (OSError, RuntimeError) as exc:
@@ -257,7 +258,9 @@ def check_inputs(args, required):
             try:
                 info = source.lstat()
             except OSError as exc:
-                raise RuntimeError("Missing or unreadable local wheel: " + name) from exc
+                raise RuntimeError(
+                    "Missing or unreadable local wheel: " + name
+                ) from exc
             require(
                 stat.S_ISREG(info.st_mode) and info.st_size <= limit,
                 "Invalid local wheel: " + name,
@@ -300,6 +303,7 @@ def collect(profile, args, folder):
                         not (BUNDLE_ONLY or args.offline),
                         "Offline wheel missing: " + name,
                     )
+                    require(url is not None, "Missing local-only wheel: " + name)
                     if client is None:
                         client = stack.enter_context(
                             contextlib.closing(
@@ -622,7 +626,9 @@ def check_existing_state(state):
     if not os.path.lexists(state):
         return
     safe_dir(state)
-    require(not state.stat().st_mode & 0o077, "Existing state directory must be private")
+    require(
+        not state.stat().st_mode & 0o077, "Existing state directory must be private"
+    )
     try:
         for name in ("audit.lock", "config.toml", "registry.sqlite3"):
             private_file(state / name)
@@ -1190,7 +1196,9 @@ def install(args):
                 "Missing or unreadable dependency lock or source list; restore the reviewed checkout"
             ) from exc
     notices = native_notices(sys.platform)
-    if not BUNDLE_ONLY and (args.dry_run or args.offline or args.wheel or args.wheelhouse):
+    if not BUNDLE_ONLY and (
+        args.dry_run or args.offline or args.wheel or args.wheelhouse
+    ):
         # Diagnose missing files before asking for consent. Only dry runs
         # hash here; a real install still verifies the private staging copy.
         check_inputs(args, required)
@@ -1287,18 +1295,24 @@ def install(args):
     print("Quick triage returns 30, not approval. Use --full before first use.")
 
 
-def offline_profile(args):
-    """The offline archive never falls back to checkout installation."""
+def archive_profile(args):
+    """An archive never falls back to checkout installation."""
+    require(BUNDLE_ONLY != MANAGED, "Invalid archive mode")
+    require(
+        not MANAGED or not args.offline or args.uninstall,
+        "For offline setup use the complete offline archive",
+    )
+    script = "scripts/managed_setup.py" if MANAGED else "scripts/offline_setup.py"
     require(
         not args.wheel and not args.wheelhouse,
-        "Offline archive uses its own wheels only",
+        "Setup archive uses its own wheels only",
     )
     manifest = ROOT / "SHA256SUMS"
     require(
         manifest.is_file()
         and not manifest.is_symlink()
         and manifest.stat().st_size <= 128 << 10,
-        "Missing or invalid offline manifest",
+        "Missing or invalid installer manifest",
     )
     expected = {}
     for line in (
@@ -1310,18 +1324,18 @@ def offline_profile(args):
             and re.fullmatch("[0-9a-f]{64}", checksum)
             and re.fullmatch(r"[a-zA-Z0-9+._/-]+", name)
             and name not in expected,
-            "Invalid offline manifest entry",
+            "Invalid installer manifest entry",
         )
         expected[name] = checksum
     actual = {}
     for path in ROOT.rglob("*"):
-        require(not path.is_symlink(), "Unexpected link in offline archive")
+        require(not path.is_symlink(), "Unexpected link in installer archive")
         if path.is_dir() or path == manifest:
             continue
         name = path.relative_to(ROOT).as_posix()
         require(
             path.is_file() and name in expected and path.stat().st_size <= 128 << 20,
-            "Unexpected file in offline archive",
+            "Unexpected file in installer archive",
         )
         hasher = hashlib.sha256()
         for chunk in local_chunks(path, 128 << 20):
@@ -1329,16 +1343,16 @@ def offline_profile(args):
         actual[name] = hasher.hexdigest()
     require(
         expected == actual,
-        "Offline archive incomplete or changed; restore the verified archive",
+        "Setup archive incomplete or changed; restore the verified archive",
     )
     require(
         sys.platform in LOCKS
         and (ROOT / "TARGET").read_text("ascii") == sys.platform + "-arm64\n",
-        "Wrong offline archive for this platform",
+        "Wrong installer archive for this platform",
     )
     required = {
         "install.sh",
-        "scripts/offline_setup.py",
+        script,
         "LICENSE",
         "NOTICE.md",
         "THIRD_PARTY_NOTICES.md",
@@ -1359,9 +1373,11 @@ def offline_profile(args):
         "inventory.json",
         *LOCKS[sys.platform][::2],
     }
-    require(required <= actual.keys(), "Offline installer resources incomplete")
+    require(required <= actual.keys(), "Installer resources incomplete")
     approved = {
-        "wheels/" + name: checksum for name, checksum, _ in pins(LOCKS[sys.platform])
+        "wheels/" + name: checksum
+        for name, checksum, url in pins(LOCKS[sys.platform])
+        if not MANAGED or url is None
     }
     approved["wheels/" + WHEEL] = DIGEST
     require(
@@ -1369,12 +1385,15 @@ def offline_profile(args):
         == {
             name: value for name, value in actual.items() if name.startswith("wheels/")
         },
-        "Unapproved or missing offline wheels",
+        "Unapproved or missing installer wheels",
     )
-    args.offline = True
+    args.offline = BUNDLE_ONLY or args.offline
     args.wheelhouse = [ROOT / "wheels"]
     args.wheel = ROOT / "wheels" / WHEEL
-    print("Offline manifest and pinned wheel set verified", flush=True)
+    if MANAGED:
+        print("Managed manifest and bundled wheels verified", flush=True)
+    else:
+        print("Offline manifest and pinned wheel set verified", flush=True)
 
 
 def main():
@@ -1439,8 +1458,8 @@ def main():
     args.removal = args.removal or "keep"
     if BUNDLE_ONLY or args.offline:
         guard_offline_parent()
-    if BUNDLE_ONLY:
-        offline_profile(args)
+    if BUNDLE_ONLY or MANAGED:
+        archive_profile(args)
     else:
         require(
             Path(__file__).name == "setup.py" and not os.path.lexists(ROOT / "TARGET"),

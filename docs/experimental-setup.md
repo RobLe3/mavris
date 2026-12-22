@@ -1820,3 +1820,46 @@ The original was the [preflight revision](licensing.md#dev39-preflight-revision)
 * All eight runs remained after application removal. The test compared
   earlier database rows, JSON and HTML report bytes, configuration,
   supplemental rule, inert incident trace and fixture fingerprints.
+
+### Apple Silicon managed installer
+
+**Private qualification builds, not downloads.** Both variants use the
+[dev40+yara15opt application and scanner](licensing.md#dev40-private-mac-installer).
+Both require CPython 3.12. After verifying and extracting the appropriate
+archive, run `./install.sh --dry-run` to check prerequisites or `./install.sh`
+to install. No virtual environment activation or manual scanner setup is needed.
+
+| Variant | Archive bytes | Included wheels | Setup downloads |
+|---|---:|---:|---|
+| Managed | 683,401 | MAVRIS and YARA | 88 pinned wheels, 88,759,327 bytes before transport overhead |
+| Offline | 88,069,523 | All 90 | No dependency downloads required |
+
+Managed setup connects to files.pythonhosted.org after confirmation. It
+rejects redirects and checks each file against the same SHA-256 lock as
+offline setup. Missing or modified bundled wheels stop installation instead
+of triggering a download. Use the complete archive for offline installation.
+Both inventories and SBOMs describe the installed software, including the
+dependencies not shipped in the managed archive.
+
+**22 December 2026 · macOS 27.3 ARM64, CPython 3.12.16.** Two fresh managed
+installs in temporary homes took 20.93 and 21.65 seconds with `--yes`,
+excluding extraction. Both commands passed doctor. Removal retained the
+registry byte for byte. The second install and the offline rehearsal both
+returned PASS for the trusted synthetic package, BLOCK for a changed template
+in Targeted and Full, then REVIEW without an independent template reference.
+The offline build also recovered from a missing scanner library. These checks
+do not establish [process-wide network observation](#mac-provisioning-descendants)
+or redistribution rights.
+
+To reproduce, use the [private builder](licensing.md#dev40-private-mac-installer)
+with a fresh output directory under evidence/. For the managed variant add
+`--managed` and replace the filename suffix `-experimental.tar.gz` with
+`-experimental-managed.tar.gz`. Verify each new build separately. The
+[managed test](../tests/mac_managed_cli.py) requires explicit online access:
+
+    python3.12 -IB tests/mac_managed_cli.py --online "$ARCHIVE" "$SHA256"
+
+SHA-256 of the tested archives (unsigned):
+
+* Managed: `be0407a1787ccb3138ef2019e6cb50feeabc9d208f7afe8d3fb8c38beafcf962`
+* Offline: `c1355e7a11faec378624400e9f1c076991146df635982bb27362b6cd985675af`

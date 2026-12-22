@@ -844,7 +844,7 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
             patch.object(setup, "ROOT", Path(d)),
             patch.object(sys, "argv", ["setup.py", "--yes"]),
         ):
-            with self.assertRaisesRegex(RuntimeError, "offline manifest"):
+            with self.assertRaisesRegex(RuntimeError, "installer manifest"):
                 setup.main()
             install.assert_not_called()
             guard.assert_called_once()
@@ -852,6 +852,30 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
                 setup.download(
                     "https://files.pythonhosted.org/example", Path(d) / "file", None
                 )
+            https.assert_not_called()
+
+    def test_managed_archive_requires_its_own_pinned_inputs(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(setup, "MANAGED", True),
+            patch.object(setup.http.client, "HTTPSConnection") as https,
+            patch.object(setup, "ROOT", Path(d)),
+            patch.object(setup, "install") as install,
+            patch.object(sys, "argv", ["setup.py", "--yes"]),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "installer manifest"):
+                setup.main()
+            args = SimpleNamespace(offline=True, uninstall=False, wheelhouse=[])
+            with self.assertRaisesRegex(RuntimeError, "complete offline archive"):
+                setup.archive_profile(args)
+            args.offline = False
+            with patch.object(setup, "pins", return_value=[("local.whl", "0" * 64, None)]):
+                with self.assertRaisesRegex(RuntimeError, "Missing local-only wheel"):
+                    setup.collect(setup.LOCKS[sys.platform], args, Path(d))
+            with patch.object(setup, "BUNDLE_ONLY", True):
+                with self.assertRaisesRegex(RuntimeError, "Invalid archive mode"):
+                    setup.archive_profile(args)
+            install.assert_not_called()
             https.assert_not_called()
 
     def test_refuse_redirect(self):

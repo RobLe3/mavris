@@ -1210,13 +1210,15 @@ def verify_installer_notices(system, rows):
     )
 
 
-def bundle(system, wheels, out):
+def bundle(system, wheels, out, *, managed=False):
     """Construct a private installer from the same inventory and pinned artifacts."""
     target = ("macos" if system == "darwin" else system) + "-arm64"
     inventory = out / target / "inventory.json"
     rows = json.loads(inventory.read_bytes())
     verify_installer_notices(system, rows)
     name = f"mavris-{setup.VERSION}-{target}-experimental"
+    if managed:
+        name += "-managed"
     with tempfile.TemporaryDirectory(dir=out.parent) as tmp:
         base = Path(tmp) / name
         base.mkdir(mode=0o700)
@@ -1270,7 +1272,9 @@ def bundle(system, wheels, out):
             item = "LICENSES/" + value + ".txt"
             add(out / item, item, value)
         add(out / setup.WHEEL, "wheels/" + setup.WHEEL, setup.DIGEST)
-        for filename, checksum, _ in setup.pins(setup.LOCKS[system]):
+        for filename, checksum, url in setup.pins(setup.LOCKS[system]):
+            if managed and url is not None:
+                continue
             source = next(
                 (d / filename for d in wheels if (d / filename).is_file()), None
             )
@@ -1278,22 +1282,28 @@ def bundle(system, wheels, out):
             add(source, "wheels/" + filename, checksum)
         # A renamed or misplaced archive installer must never enter source mode.
         source = (out / "scripts/setup.py").read_text()
-        marker = "\nBUNDLE_ONLY = False  #"
-        require(source.count(marker) == 1, "Missing or ambiguous offline build flag")
-        installer = base / "scripts/offline_setup.py"
+        flag = "MANAGED" if managed else "BUNDLE_ONLY"
+        marker = f"\n{flag} = False  #"
+        require(source.count(marker) == 1, "Missing or ambiguous archive build flag")
+        script = "scripts/managed_setup.py" if managed else "scripts/offline_setup.py"
+        installer = base / script
         installer.parent.mkdir(mode=0o700)
-        installer.write_text(source.replace(marker, "\nBUNDLE_ONLY = True  #"))
+        installer.write_text(source.replace(marker, f"\n{flag} = True  #"))
         launcher = (out / "install.sh").read_text()
         require(
             launcher.count("scripts/setup.py") == 1, "Unexpected installer launcher"
         )
-        (base / "install.sh").write_text(
-            launcher.replace("scripts/setup.py", "scripts/offline_setup.py")
-        )
+        (base / "install.sh").write_text(launcher.replace("scripts/setup.py", script))
         (base / "install.sh").chmod(0o700)
         (base / "TARGET").write_text(system + "-arm64\n")
         (base / "RELEASE_NOTES.md").write_text(
             f"# {name}\n\n"
+            + (
+                "Internet required for pinned dependency wheels from files.pythonhosted.org. "
+                "The SBOM describes the installed environment, not just this archive.\n\n"
+                if managed
+                else ""
+            )
             + (out / "REVIEW.txt").read_text()
             + "\nNeeds CPython 3.12 with venv and ensurepip. "
             + (

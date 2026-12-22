@@ -1,0 +1,96 @@
+"""Private online setup test. Requires an explicit, independently pinned Mac archive."""
+
+from pathlib import Path
+import hashlib
+import os
+import subprocess
+import sys
+import tarfile
+import tempfile
+import time
+
+
+def main(archive, sha256):
+    assert sys.platform == "darwin" and os.geteuid() and sys.flags.isolated
+    os.umask(0o077)
+    with tempfile.TemporaryDirectory() as work:
+        root = Path(work).resolve()
+        home = root / "Mac trial Ω"
+        home.mkdir()
+        with archive.open("rb") as stream:
+            assert hashlib.file_digest(stream, "sha256").hexdigest() == sha256
+            stream.seek(0)
+            with tarfile.open(fileobj=stream) as tar:
+                tar.extractall(root, filter="data")
+        base = root / archive.name.removesuffix(".tar.gz")
+        script = base / "install.sh"
+        wheels = sorted((base / "wheels").iterdir())
+        assert len(wheels) == 2 and wheels[0].name.startswith("mavris-")
+        assert wheels[1].name.startswith("yara_python-")
+        env = dict(
+            HOME=str(home),
+            PATH=f"{home}/.local/bin:/usr/bin:/bin",
+            MAVRIS_PYTHON=sys.executable,
+        )
+
+        def run(*cmd, status=0):
+            start = time.monotonic()
+            result = subprocess.run(
+                cmd,
+                env=env,
+                cwd="/",
+                stdin=subprocess.DEVNULL,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                timeout=600,
+            )
+            assert result.returncode == status, (cmd[1:], result.stdout[-500:])
+            print(
+                Path(cmd[0]).name,
+                *cmd[1:2],
+                status,
+                round(time.monotonic() - start, 2),
+                flush=True,
+            )
+            return result.stdout
+
+        assert b"Downloads needed: 88" in run(script, "--dry-run")
+        assert b"complete offline archive" in run(script, "--offline", status=40)
+        assert b"own wheels" in run(script, "--wheelhouse", root, status=40)
+        saved = root / "saved.whl"
+        wheels[1].rename(saved)
+        assert b"incomplete or changed" in run(script, "--yes", status=40)
+        wheels[1].write_bytes(b"changed")
+        assert b"incomplete or changed" in run(script, "--yes", status=40)
+        saved.replace(wheels[1])
+        assert not list(home.iterdir())
+        assert b"MAVRIS installed" in run(script, "--yes")
+        assert run("mavris", "--doctor") == run("model-audit", "--doctor")
+        model = root / "inert.gguf"
+        model.write_bytes(b"GGUF")
+        run("mavris", "--quick", "--model", model, status=30)
+        assert model.read_bytes() == b"GGUF"
+        (registry,) = home.rglob("registry.sqlite3")
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+        from offline_cli import template_demo
+
+        config = registry.parent / "config.toml"
+        template_demo(
+            lambda cmd, code: run(*cmd, status=code),
+            home,
+            registry.parent,
+            config,
+            config.read_text(),
+            first_run=2,
+        )
+        before = registry.read_bytes()
+        run(script, "--uninstall", "--yes")
+        assert registry.read_bytes() == before
+        for cli in ("mavris", "model-audit"):
+            assert not os.path.lexists(home / ".local/bin" / cli)
+
+
+if __name__ == "__main__":
+    if not __debug__ or len(sys.argv) != 4 or sys.argv[1] != "--online":
+        raise SystemExit("Use -IB tests/mac_managed_cli.py --online ARCHIVE SHA256")
+    main(Path(sys.argv[2]), sys.argv[3])
