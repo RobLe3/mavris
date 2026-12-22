@@ -1430,6 +1430,28 @@ class TestAudit(unittest.TestCase):
             self.assertEqual(self.scan(), "INCOMPLETE")
             worker.assert_not_called()
 
+    def test_mac_framework_read_is_one_regular_file(self):
+        interpreter = self.b / "python3"
+        root = self.b / "Python.framework/Versions/3.12"
+        root.mkdir(parents=True)
+        library = root / "Python"
+        resolve = A.isolation.mac_runtime
+        self.assertEqual(resolve(root, interpreter, ""), interpreter)
+        with self.assertRaises(OSError):
+            resolve(root, interpreter, "Python")
+        other = self.put("marker", b"inert")
+        library.symlink_to(other)
+        with self.assertRaises(OSError):
+            resolve(root, interpreter, "Python")
+        library.unlink()
+        library.write_bytes(b"inert")
+        self.assertEqual(resolve(root, interpreter, "Python"), library)
+        (self.b / "Python").write_bytes(b"inert")
+        with self.assertRaises(OSError):
+            resolve(self.b, interpreter, "Python")
+        self.assertIn('(literal (param "PYTHON_RUNTIME"))', A.isolation.PROFILE)
+        self.assertNotIn('(subpath (param "PYTHON_RUNTIME"))', A.isolation.PROFILE)
+
     def test130_isolation_preflight_requires_network_and_fork_controls(self):
         if A.isolation.LINUX:
             with patch.object(

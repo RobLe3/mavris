@@ -27,6 +27,7 @@ PROFILE = r"""(version 1)
     (literal (param "WORKER"))
     (literal (param "RULES"))
     (literal (param "INTERPRETER"))
+    (literal (param "PYTHON_RUNTIME"))
     (subpath (param "PYLIB"))
     (subpath (param "VENV"))
     (subpath "/System/Library")
@@ -51,6 +52,22 @@ def environment():
         "OMP_NUM_THREADS": "1",
         "VECLIB_MAXIMUM_THREADS": "1",
     }
+
+
+def mac_runtime(base, interpreter, framework):
+    """Framework CPython links a file named Python, not a .dylib."""
+    if framework != "Python":
+        return interpreter
+    root = Path(base).resolve(strict=True)
+    library = root / "Python"
+    if (
+        root.parent.name != "Versions"
+        or root.parent.parent.name != "Python.framework"
+        or library.is_symlink()
+        or not library.is_file()
+    ):
+        raise OSError("Unrecognized Python framework layout")
+    return library
 
 
 def command(target, probe=None):
@@ -89,12 +106,16 @@ def command(target, probe=None):
             str(WORKER),
             str(RULES),
         ]
+    interpreter = Path(sys.executable).resolve(strict=True)
     options = []
     for key, value in dict(
         TARGET=p,
         WORKER=WORKER,
         RULES=RULES,
-        INTERPRETER=Path(sys.executable).resolve(),
+        INTERPRETER=interpreter,
+        PYTHON_RUNTIME=mac_runtime(
+            sys.base_prefix, interpreter, getattr(sys, "_framework", "")
+        ),
         PYLIB=(Path(sys.base_prefix) / "lib").resolve(),
         VENV=prefix,
     ).items():

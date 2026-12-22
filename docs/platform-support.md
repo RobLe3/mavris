@@ -8,7 +8,7 @@ second test matrix.
 | Target | Observed runtime | Scanner isolation | Status |
 |---|---|---|---|
 | macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | QUALIFIED for [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
-| macOS arm64, 1.1 development | 27.2.1 and [27.3](#dev16-regression), CPython 3.12.8 | same provider | EXPERIMENTAL |
+| macOS arm64, 1.1 development | 27.2.1 and [27.3](#dev16-regression), CPython 3.12.8 and [Homebrew 3.12.16](#dev24-framework-python) | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
 | Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, private wheel CLI |
 | Linux x86-64 | Candidate wheels only | Unverified | NOT_TESTED |
@@ -846,3 +846,32 @@ was exercised in this dev20 run; the Linux tests used the source tree
 and pinned local wheels.
 
     app/host.py SHA-256  9b182c436442cec16a56f1a96e98344b5d57799e8ca9af389acbd71d65b5b5ca
+
+## Dev24 framework Python
+
+22 December 2026 · Apple Silicon, macOS 27.3. On an anonymous clone of
+5fada9a, installation with Homebrew CPython 3.12.16 verified the wheels
+but failed Doctor (exit 40). A marker-only probe ran outside the sandbox.
+Inside it, the dynamic loader could not read the Python framework library.
+The filename is `Python`, without a dylib extension.
+
+Dev24 grants read access to that one file under the resolved interpreter
+prefix for framework CPython. It checks the expected framework layout and
+rejects a missing or symlinked library. It does not grant directory access
+to the framework root. Other Mac builds reuse the interpreter path for
+the extra literal. Linux uses its existing provider.
+
+The same probe worked after the change. The installed control suite
+confirmed selected-file access, denial of unrelated marker reads, writes,
+permission changes and fork, and the environment marker check. Synthetic
+IPv4 and IPv6 TCP and UDP delivery worked before and after each restricted
+control, and failed inside it. These controls cover scanner workers, not
+installer-wide network observation.
+
+The [dev24 Mac archive](licensing.md#dev24-packaging) passed the offline
+rehearsal with Homebrew Python, including both launchers, inventory, Quick,
+Full, reuse, the [template comparison](preview/README.md) and removal.
+Source setup in a clean staged checkout with spaces and Unicode in the
+home path took 31.77 s. The four-byte Quick fixture took 0.11 s and returned
+30 with a readable local report. This is one run, not a speedup estimate.
+The Linux archive has not been run for this revision.

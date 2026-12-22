@@ -1296,3 +1296,22 @@ record. This does **not** clear native libraries. Output SHA-256:
 | macOS ARM64 experimental archive | `5069793885a6ec084d9f1bedce7e87f196fc46179460b612dba8c2802bfa3dc0` |
 | Linux ARM64 experimental archive | `4cccc47a60d856e5474ffbc481e947da62e85360464be42829fa8848144d9686` |
 | Review SHA256SUMS | `728adcb304c692849c63ae56734c94b8558fc0ed2911526554411eec8de804b4` |
+
+## Dev24 packaging
+
+22 December 2026 · Local builds only. Source and wheel allowlists passed.
+Six XML SBOMs validated, and 212/212 review manifest entries matched.
+The [December 22 advisory comparison](#dev17-advisory-comparison-against-release-inventories)
+against all six inventories and locks again returned zero matches and zero
+ambiguous versions across 97 package/version pairs. Only 27 had relevant
+records. Result SHA-256 `c719e79412fcade8fe36bc02f4b8c6fd64ce105560d19bf7ac0db868137e07b7`.
+The native review remains open. These are unsigned test builds.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `c51d4e12c0be756cc0db030e29da561824ebc55a4a562a948d7a486271747d69` |
+| Wheel | `0b871d48b93ecbc31ba750061657c6374b4a52aacdf0a171c8332aaf34f9b9f5` |
+| Setup script (checkout) | `132af4521eeb966e4aff7945567e836ff13e2302cf789abcb7648dcff22e0c8c` |
+| macOS ARM64 experimental archive | `bfd05bf831ecb3ec11dd84d0ec9026f40d6d81f070e639cfd7f908d018716ccb` |
+| Linux ARM64 experimental archive | `98a20dbd44de287f24db0de889cb4cd4389c790070fc37da182d675fb552c295` |
+| Review SHA256SUMS | `f85182fb269ee17f9d0f1c54ef3cbd874129f149651c88d441758f1a55c6b481` |

@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev24 · source preview
+
+- Fix scanner startup on Apple Silicon with framework builds of CPython.
+  Allow the exact Python runtime file, not its surrounding directory.
+  The installation still stops if any required isolation control fails.
+
 ## 1.1.0.dev23 · source preview
 
 - Link to a worked example of unchanged weights and a changed template.
