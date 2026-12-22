@@ -2623,6 +2623,57 @@ This does not test loader selection, calling conventions, runtime
 compatibility or fixes for [OpenSSL advisories](#openssl-advisory-comparison).
 The x86-64 profile remains untested on native hardware.
 
+### Dev36 Linux loader observations
+
+**The library named in a wheel is not necessarily the one that supplies
+a function at runtime.** In two SciPy import orders, glibc resolved two
+OpenBLAS references through a different bundled Fortran library than the
+one named in the dependency table. Both libraries matched their inventory
+hashes. This needs compatibility review. It is not evidence of malware
+or a finding against a model.
+
+[Sanitized binding counts](../results/linux-bindings-dev36.json) ·
+22 December 2026 · Debian 13 ARM64 container, glibc 2.41, CPython 3.12.13.
+Two network-disabled runs produced identical summaries. The expanded
+controls imported a fixed list of trusted modules in forward and reverse
+order, each in a fresh process. This changes the explicit import order,
+not necessarily the order of every transitive import.
+
+| Input | Loaded wheel images | Direct pairs observed / declared for loaded importers | Other pairs | Distinct bindings to bundled libraries |
+|---|---:|---:|---:|---:|
+| Inert Python comment | 5 | 3/3 | 0 | 172 |
+| Single-tensor GGUF | 10 | 3/3 | 0 | 172 |
+| Single-tensor Safetensors | 10 | 3/3 | 0 | 172 |
+| Expanded imports, forward | 84 | 22/24 | 2 | 7,362 |
+| Expanded imports, reverse | 84 | 22/24 | 2 | 7,362 |
+
+For all three scans, YARA bound 115 symbols to its own libcrypto and
+two NumPy extensions bound 57 to NumPy's OpenBLAS. None of those scans
+loaded the two SciPy Fortran libraries. The expanded controls alone
+showed these differences:
+
+- SciPy OpenBLAS named the library starting with `libgfortran-daac5196`
+  but bound two symbols to `libgfortran-e1b7dfc8`. The former also bound
+  211 symbols to the latter. Both ship with the same SciPy wheel.
+- No binding from SciPy's `_fblas` to its named Fortran library appeared.
+  A declared dependency need not supply a symbol during this test.
+
+To repeat in the disposable Linux ARM64 wheel environment, use the
+[static report above](#dev36-linux-versioned-imports) and matching
+[dev36 inventory](#dev36-packaging):
+
+    /path/to/venv/bin/python -IB tests/native_images.py /path/to/linux-arm64/inventory.json --linux-bindings /path/to/links.json
+
+The [probe](../tests/native_images.py) verifies the report digest and
+all 160 native inventory members, then enables glibc binding diagnostics
+only for the isolated test processes. It counts distinct symbol records
+per importer and provider, excluding self-bindings and system providers.
+The summary flags differences with `review_required`. A successful
+probe means it collected evidence, not that every relationship matched.
+No raw loader trace is published. The counts do not show how often a
+function ran, prove ABI compatibility or settle licensing. Do not remove
+a bundled library based on these results.
+
 ### Dev35 ARM64 worker images
 
 The [shared probe](../tests/native_images.py) compared fresh, isolated

@@ -62,9 +62,7 @@ before = images()
 mode = sys.argv[1]
 del sys.argv[:2]
 if mode == "controls":
-    import scipy.odr, google_crc32c, yara
-    if sys.platform == "linux":
-        import scipy.linalg
+    # FIXED_CONTROL_IMPORTS
 elif mode == "worker":
     runpy.run_path(sys.argv[0], run_name="__main__")
 else:
@@ -169,7 +167,86 @@ def compare_trial(root, expected, raw, linux):
     return trial
 
 
-def measure(inventory, trial=False):
+# Test-only glibc diagnostics. The production environment never sets LD_DEBUG.
+LINKS = "2e66a860b8caf88f53fd9ee77389e0ca4014d7d3b66281eac972a34cb5a4c2bd"
+CONTROL = ("scipy.odr", "google_crc32c", "yara")
+EXTRA = (
+    "numpy.linalg.lapack_lite",
+    "scipy.integrate._odepack",
+    "scipy.integrate._vode",
+    "scipy.interpolate._dierckx",
+    "scipy.optimize._lbfgsb",
+    "scipy.optimize._slsqplib",
+    "scipy.optimize._trlib._trlib",
+    "scipy.sparse.linalg._propack",
+    "scipy.sparse.linalg._dsolve._superlu",
+    "scipy.sparse.linalg._eigen.arpack._arpacklib",
+)
+
+
+def routes(report, expected):
+    with report.open("rb") as stream:
+        raw = stream.read((2 << 20) + 1)
+    if hashlib.sha256(raw).hexdigest() != LINKS:
+        raise ValueError("review the static link report first")
+    rows = json.loads(raw)["targets"]["linux-arm64"]
+    if {r["member"]: r["sha256"] for r in rows} != expected:
+        raise ValueError("static import inventory differs")
+    return {
+        (r["member"], e["member"])
+        for r in rows
+        for e in r.get("companions", {}).values()
+    }
+
+
+def bindings(trace, root, images, declared):
+    """Count distinct cross-image bindings to private wheel providers, not calls."""
+    observed = {}
+    paths = {}
+
+    def member(name):
+        if name not in paths:
+            path = Path(name)
+            if not path.is_relative_to(root):
+                raise ValueError("unexpected external binding")
+            key = path.resolve(strict=True).relative_to(root).as_posix()
+            if key not in images:
+                raise ValueError("binding outside loaded inventory")
+            paths[name] = key
+        return paths[name]
+
+    for line in trace.splitlines():
+        if b"binding file " not in line or b".libs/" not in line:
+            continue
+        source, target = (
+            line.decode("ascii").split("binding file ")[1].split(" [0] to ")
+        )
+        provider, detail = target.split(" [0]: ")
+        if ".libs/" not in provider or source == provider:
+            continue
+        edge = member(source), member(provider)
+        if edge[0] == edge[1]:
+            continue
+        if not detail.startswith("normal symbol ") or not companion(edge[1]):
+            raise ValueError("unexpected private binding")
+        observed.setdefault(edge, set()).add(detail)
+    required = {pair for pair in declared if pair[0] in images}
+    if not required or not observed or any(b not in images for a, b in required):
+        raise ValueError("missing loader evidence")
+    return dict(
+        review_required=required != observed.keys(),
+        matched=sum(pair in declared for pair in observed),
+        not_observed=sorted(required - observed.keys()),
+        observed=[
+            dict(
+                importer=a, provider=b, direct=(a, b) in declared, symbols=len(symbols)
+            )
+            for (a, b), symbols in sorted(observed.items())
+        ],
+    )
+
+
+def measure(inventory, trial=False, links=None):
     negative_controls()
     root = Path(sysconfig.get_path("platlib")).resolve(strict=True)
     checkout = Path(__file__).resolve().parents[1]
@@ -236,6 +313,9 @@ def measure(inventory, trial=False):
         ).ljust(64, b"\0")
         + struct.pack("<f", 1),
     }
+    if links:
+        declared = routes(links, expected)
+        fixtures["controls_reverse"] = b""
     rows = {}
     with tempfile.TemporaryDirectory() as work:
         for fmt, content in fixtures.items():
@@ -250,10 +330,20 @@ def measure(inventory, trial=False):
                 st.st_mtime_ns,
                 st.st_ctime_ns,
             ]
-            control = fmt == "controls"
+            control = fmt.startswith("controls")
+            env = isolation.environment()
+            modules = CONTROL + (("scipy.linalg",) if linux else ())
+            if links:
+                env["LD_DEBUG"] = "bindings"
+                modules += EXTRA
+                if fmt == "controls_reverse":
+                    modules = modules[::-1]
+            probe = PROBE.replace(
+                "# FIXED_CONTROL_IMPORTS", "import " + ", ".join(modules)
+            )
             result = subprocess.run(
                 [
-                    *isolation.command(path, PROBE),
+                    *isolation.command(path, probe),
                     "controls" if control else "worker",
                     str(isolation.WORKER),
                     str(path),
@@ -265,7 +355,7 @@ def measure(inventory, trial=False):
                 ],
                 timeout=25,
                 cwd=work,
-                env=isolation.environment(),
+                env=env,
                 stdin=subprocess.DEVNULL,
                 capture_output=True,
             )
@@ -304,6 +394,12 @@ def measure(inventory, trial=False):
                 images=sorted(seen),
                 **({} if linux else {"homebrew_libcrypto": host}),
             )
+            if links:
+                rows[fmt]["bindings"] = bindings(result.stderr, root, seen, declared)
+                if control and not {src for src, _ in declared} <= seen:
+                    raise ValueError("control missed a private library importer")
+                # The inventory already identifies members; retain only the binding summary.
+                del rows[fmt]["images"]
     verify(root, expected)
     print(
         json.dumps(
@@ -331,6 +427,7 @@ def measure(inventory, trial=False):
                     else {"macos": platform.mac_ver()[0]}
                 ),
                 observations=rows,
+                **({"link_report": LINKS} if links else {}),
             ),
             sort_keys=True,
             indent=2,
@@ -346,7 +443,14 @@ if __name__ == "__main__":
         action="store_true",
         help="Check the exact local dev35 trial against the standard Mac inventory; not release verification",
     )
+    parser.add_argument(
+        "--linux-bindings",
+        type=Path,
+        help="Record glibc private bindings against the reviewed Linux ARM64 static link report",
+    )
     args = parser.parse_args()
+    if args.linux_bindings and (sys.platform != "linux" or args.mac_yara_trial):
+        parser.error("Linux binding probe requires Linux ARM64")
     if (
         (sys.platform, platform.machine())
         not in {("darwin", "arm64"), ("linux", "aarch64")}
@@ -354,4 +458,4 @@ if __name__ == "__main__":
         or not sys.flags.isolated
     ):
         parser.error("use the disposable ARM64 wheel environment with -IB")
-    measure(args.inventory, args.mac_yara_trial)
+    measure(args.inventory, args.mac_yara_trial, args.linux_bindings)

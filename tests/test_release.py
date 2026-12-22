@@ -19,6 +19,7 @@ import picklescan_notices as companion
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publisher_cli as publisher
+import native_images
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
 import host
@@ -893,6 +894,37 @@ DynamicSection [ (2 entries)
         for data in (b"[]", b"[{}]", b"["):
             with self.assertRaises(RuntimeError):
                 native_links.elf_requirements(data, deps, fmt, arch)
+
+    def test_observed_private_bindings_are_not_static_declarations(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work).resolve()
+            source, direct, other = "a.so", "a.libs/libX.so", "a.libs/libY.so"
+            images = {source, direct, other}
+            (root / "a.libs").mkdir()
+            for name in images:
+                (root / name).touch()
+            declared = {(source, direct)}
+
+            def trace(target):
+                return (
+                    f"  1: binding file {root / source} [0] to {root / target} [0]: "
+                    "normal symbol `fixture' [V_1]\n"
+                ).encode()
+
+            parse = native_images.bindings
+            result = parse(trace(direct) * 2, root, images, declared)
+            self.assertFalse(result["review_required"])
+            self.assertEqual(result["observed"][0]["symbols"], 1)
+            result = parse(trace(other), root, images, declared)
+            self.assertTrue(result["review_required"])
+            self.assertEqual(result["not_observed"], [(source, direct)])
+            self.assertFalse(result["observed"][0]["direct"])
+            self.assertEqual(result["observed"][0]["provider"], other)
+            for bad in (b"", trace(other), trace(direct).replace(b"normal", b"unknown")):
+                with self.assertRaises(ValueError):
+                    parse(bad, root, {source, direct}, declared)
+            with self.assertRaises(ValueError):
+                native_images.routes(root / source, {})
 
     def test_linux_versioned_symbol_table(self):
         table = (

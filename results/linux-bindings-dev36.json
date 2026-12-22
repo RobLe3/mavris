@@ -1,0 +1,423 @@
+{
+  "inventory": "a08e703fcaf5274cd23f2984ec51afc31bc7f28af0f536af658266548e5db1f1",
+  "libc": [
+    "glibc",
+    "2.41"
+  ],
+  "link_report": "2e66a860b8caf88f53fd9ee77389e0ca4014d7d3b66281eac972a34cb5a4c2bd",
+  "linux": "Debian GNU/Linux 13 (trixie)",
+  "observations": {
+    "controls": {
+      "bindings": {
+        "matched": 22,
+        "not_observed": [
+          [
+            "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "scipy.libs/libgfortran-daac5196-038a5e3c.so.5.0.0"
+          ],
+          [
+            "scipy/linalg/_fblas.cpython-312-aarch64-linux-gnu.so",
+            "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0"
+          ]
+        ],
+        "observed": [
+          {
+            "direct": true,
+            "importer": "google_crc32c/_crc32c.cpython-312-aarch64-linux-gnu.so",
+            "provider": "google_crc32c.libs/libcrc32c-f753397d.so.1.1.0",
+            "symbols": 1
+          },
+          {
+            "direct": true,
+            "importer": "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 22
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 35
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/lapack_lite.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 6
+          },
+          {
+            "direct": false,
+            "importer": "scipy.libs/libgfortran-daac5196-038a5e3c.so.5.0.0",
+            "provider": "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+            "symbols": 211
+          },
+          {
+            "direct": false,
+            "importer": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "provider": "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+            "symbols": 2
+          },
+          {
+            "direct": true,
+            "importer": "scipy/integrate/_odepack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 4
+          },
+          {
+            "direct": true,
+            "importer": "scipy/integrate/_vode.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 12
+          },
+          {
+            "direct": true,
+            "importer": "scipy/interpolate/_dierckx.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_batched_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 132
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_fblas.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1644
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_flapack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1638
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_internal_matfuncs.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 42
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/cython_blas.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 150
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/cython_lapack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1500
+          },
+          {
+            "direct": true,
+            "importer": "scipy/odr/__odrpack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+            "symbols": 8
+          },
+          {
+            "direct": true,
+            "importer": "scipy/odr/__odrpack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1638
+          },
+          {
+            "direct": true,
+            "importer": "scipy/optimize/_lbfgsb.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 7
+          },
+          {
+            "direct": true,
+            "importer": "scipy/optimize/_slsqplib.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 17
+          },
+          {
+            "direct": true,
+            "importer": "scipy/optimize/_trlib/_trlib.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 9
+          },
+          {
+            "direct": true,
+            "importer": "scipy/sparse/linalg/_dsolve/_superlu.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 40
+          },
+          {
+            "direct": true,
+            "importer": "scipy/sparse/linalg/_eigen/arpack/_arpacklib.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 92
+          },
+          {
+            "direct": true,
+            "importer": "scipy/sparse/linalg/_propack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 36
+          },
+          {
+            "direct": true,
+            "importer": "yara.cpython-312-aarch64-linux-gnu.so",
+            "provider": "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+            "symbols": 115
+          }
+        ],
+        "review_required": true
+      },
+      "native_count": 84
+    },
+    "controls_reverse": {
+      "bindings": {
+        "matched": 22,
+        "not_observed": [
+          [
+            "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "scipy.libs/libgfortran-daac5196-038a5e3c.so.5.0.0"
+          ],
+          [
+            "scipy/linalg/_fblas.cpython-312-aarch64-linux-gnu.so",
+            "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0"
+          ]
+        ],
+        "observed": [
+          {
+            "direct": true,
+            "importer": "google_crc32c/_crc32c.cpython-312-aarch64-linux-gnu.so",
+            "provider": "google_crc32c.libs/libcrc32c-f753397d.so.1.1.0",
+            "symbols": 1
+          },
+          {
+            "direct": true,
+            "importer": "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 22
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 35
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/lapack_lite.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 6
+          },
+          {
+            "direct": false,
+            "importer": "scipy.libs/libgfortran-daac5196-038a5e3c.so.5.0.0",
+            "provider": "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+            "symbols": 211
+          },
+          {
+            "direct": false,
+            "importer": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "provider": "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+            "symbols": 2
+          },
+          {
+            "direct": true,
+            "importer": "scipy/integrate/_odepack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 4
+          },
+          {
+            "direct": true,
+            "importer": "scipy/integrate/_vode.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 12
+          },
+          {
+            "direct": true,
+            "importer": "scipy/interpolate/_dierckx.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_batched_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 132
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_fblas.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1644
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_flapack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1638
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/_internal_matfuncs.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 42
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/cython_blas.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 150
+          },
+          {
+            "direct": true,
+            "importer": "scipy/linalg/cython_lapack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1500
+          },
+          {
+            "direct": true,
+            "importer": "scipy/odr/__odrpack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+            "symbols": 8
+          },
+          {
+            "direct": true,
+            "importer": "scipy/odr/__odrpack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 1638
+          },
+          {
+            "direct": true,
+            "importer": "scipy/optimize/_lbfgsb.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 7
+          },
+          {
+            "direct": true,
+            "importer": "scipy/optimize/_slsqplib.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 17
+          },
+          {
+            "direct": true,
+            "importer": "scipy/optimize/_trlib/_trlib.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 9
+          },
+          {
+            "direct": true,
+            "importer": "scipy/sparse/linalg/_dsolve/_superlu.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 40
+          },
+          {
+            "direct": true,
+            "importer": "scipy/sparse/linalg/_eigen/arpack/_arpacklib.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 92
+          },
+          {
+            "direct": true,
+            "importer": "scipy/sparse/linalg/_propack.cpython-312-aarch64-linux-gnu.so",
+            "provider": "scipy.libs/libscipy_openblas-b7e2810b.so",
+            "symbols": 36
+          },
+          {
+            "direct": true,
+            "importer": "yara.cpython-312-aarch64-linux-gnu.so",
+            "provider": "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+            "symbols": 115
+          }
+        ],
+        "review_required": true
+      },
+      "native_count": 84
+    },
+    "gguf": {
+      "bindings": {
+        "matched": 3,
+        "not_observed": [],
+        "observed": [
+          {
+            "direct": true,
+            "importer": "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 22
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 35
+          },
+          {
+            "direct": true,
+            "importer": "yara.cpython-312-aarch64-linux-gnu.so",
+            "provider": "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+            "symbols": 115
+          }
+        ],
+        "review_required": false
+      },
+      "native_count": 10
+    },
+    "safetensors": {
+      "bindings": {
+        "matched": 3,
+        "not_observed": [],
+        "observed": [
+          {
+            "direct": true,
+            "importer": "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 22
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 35
+          },
+          {
+            "direct": true,
+            "importer": "yara.cpython-312-aarch64-linux-gnu.so",
+            "provider": "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+            "symbols": 115
+          }
+        ],
+        "review_required": false
+      },
+      "native_count": 10
+    },
+    "source": {
+      "bindings": {
+        "matched": 3,
+        "not_observed": [],
+        "observed": [
+          {
+            "direct": true,
+            "importer": "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 22
+          },
+          {
+            "direct": true,
+            "importer": "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+            "provider": "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+            "symbols": 35
+          },
+          {
+            "direct": true,
+            "importer": "yara.cpython-312-aarch64-linux-gnu.so",
+            "provider": "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+            "symbols": 115
+          }
+        ],
+        "review_required": false
+      },
+      "native_count": 5
+    }
+  },
+  "python": "3.12.13",
+  "wheel": "9b8715871dcf237f776243c2bf27efa701ede9bb8faf491833f3e489183055b6"
+}
