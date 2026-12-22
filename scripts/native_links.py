@@ -628,6 +628,81 @@ def elf_requirements(data, deps, fmt, arch):
     )
 
 
+def elf_versioned_symbols(data):
+    """Only the explicit versioned imports and default exports in these wheels."""
+    lines = data.decode("ascii").strip().splitlines()
+    header = (
+        re.fullmatch(
+            r"Symbol table '\.dynsym' contains ([1-9][0-9]{0,5}) entries:", lines[0]
+        )
+        if lines
+        else None
+    )
+    setup.require(
+        header
+        and len(lines) == int(header[1]) + 2
+        and lines[1].split() == "Num: Value Size Type Bind Vis Ndx Name".split(),
+        "Incomplete ELF dynamic symbols",
+    )
+    needs, provides = set(), set()
+    for index, line in enumerate(lines[2:]):
+        fields = line.split()
+        setup.require(
+            len(fields) == (8 if index else 7) and fields[0] == f"{index}:",
+            "Unexpected ELF symbol record",
+        )
+        if not index:
+            setup.require(
+                fields[3:] == ["NOTYPE", "LOCAL", "DEFAULT", "UND"],
+                "Missing ELF null symbol",
+            )
+            continue
+        if "@" not in fields[7]:
+            continue
+        kind, binding, visibility, section, name = fields[3:]
+        match = re.fullmatch(r"([a-zA-Z0-9_.$]+)(@@?)([a-zA-Z0-9_.+-]+)", name)
+        imported = section == "UND"
+        setup.require(
+            match
+            and match[2] == ("@" if imported else "@@")
+            and visibility == "DEFAULT"
+            and kind in ("FUNC", "OBJECT")
+            and (binding == "GLOBAL" or (imported and binding == "WEAK"))
+            and (imported or section == "ABS" or section.isdecimal()),
+            "Unexpected versioned ELF symbol",
+        )
+        if section == "ABS":
+            continue  # Version definition labels are not addressable objects.
+        item = (match[3], match[1], kind)
+        target = needs if imported else provides
+        setup.require(item not in target, "Duplicate versioned ELF symbol")
+        target.add(item)
+    return needs, provides
+
+
+def match_linux_versions(rows):
+    """Require the named same-wheel provider, not an export elsewhere in the set."""
+    members = {row["member"]: row for row in rows}
+    for row in rows:
+        versions = row.get("version_needs", {})
+        for dep, edge in row.get("companions", {}).items():
+            if dep not in versions:
+                continue  # No provider attribution for unversioned references.
+            labels = set(versions[dep])
+            setup.require(
+                labels
+                and all(labels.isdisjoint(v) for k, v in versions.items() if k != dep),
+                "Ambiguous private ELF version",
+            )
+            needs = {s for s in row.get("_needs", ()) if s[0] in labels}
+            exports = members[edge["member"]].get("_provides", set())
+            setup.require(
+                {s[0] for s in needs} == labels and needs <= exports,
+                "Missing versioned ELF companion symbol",
+            )
+            edge["versioned_symbols"] = len(needs)
+
+
 def invoke(tool, args, data, limit=1 << 20):
     result = subprocess.run(
         [tool, *args], input=data, capture_output=True, env={"LC_ALL": "C"}, timeout=15
@@ -791,6 +866,25 @@ def inspect(tool, wheels, target):
                                         arch,
                                     )
                                 )
+                                if ".libs/" in i.filename or any(
+                                    dep not in ELF_EXTERNAL
+                                    and not dep.startswith("ld-linux-")
+                                    for dep in row["version_needs"]
+                                ):
+                                    row["_needs"], row["_provides"] = (
+                                        elf_versioned_symbols(
+                                            invoke(
+                                                tool,
+                                                [
+                                                    "--dyn-symbols",
+                                                    "--elf-output-style=GNU",
+                                                    "-",
+                                                ],
+                                                data,
+                                                8 << 20,
+                                            )
+                                        )
+                                    )
                         except (RuntimeError, UnicodeError, subprocess.TimeoutExpired):
                             row.update(status="UNRESOLVED")
                         else:
@@ -804,6 +898,7 @@ def inspect(tool, wheels, target):
                 match_mac_symbols(rows)
             elif fmt.startswith("elf"):
                 bind_linux(rows, arch)
+                match_linux_versions(rows)
             else:
                 bind_windows(rows)
         except RuntimeError as err:
@@ -811,6 +906,9 @@ def inspect(tool, wheels, target):
                 if "imports" in row:
                     row.pop("companions", None)
                     row.update(status="UNRESOLVED", binding_error=str(err))
+    for row in rows:
+        row.pop("_needs", None)
+        row.pop("_provides", None)
     if target in ("windows-x86_64", "macos-arm64"):
         for row in rows:
             if "exports" in row:

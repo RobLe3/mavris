@@ -894,6 +894,64 @@ DynamicSection [ (2 entries)
             with self.assertRaises(RuntimeError):
                 native_links.elf_requirements(data, deps, fmt, arch)
 
+    def test_linux_versioned_symbol_table(self):
+        table = (
+            b"Symbol table '.dynsym' contains 5 entries:\n"
+            b"Num: Value Size Type Bind Vis Ndx Name\n"
+            b"0: 0000 0 NOTYPE LOCAL DEFAULT UND\n"
+            b"1: 0000 0 FUNC GLOBAL DEFAULT UND read_it@DEMO_1\n"
+            b"2: 0001 4 OBJECT GLOBAL DEFAULT 4 data@@DEMO_2\n"
+            b"3: 0000 0 OBJECT GLOBAL DEFAULT ABS DEMO_2@@DEMO_2\n"
+            b"4: 0000 0 FUNC GLOBAL DEFAULT UND other\n"
+        )
+        parse = native_links.elf_versioned_symbols
+        self.assertEqual(
+            parse(table),
+            ({("DEMO_1", "read_it", "FUNC")}, {("DEMO_2", "data", "OBJECT")}),
+        )
+        for old, new in (
+            (b"NOTYPE LOCAL", b"FUNC GLOBAL"),
+            (b"4: 0000 0 FUNC GLOBAL DEFAULT UND other", b""),
+            (b"5 entries", b"4 entries"),
+            (b"2:", b"1:"),
+            (b"@@DEMO_2", b"@DEMO_2"),
+            (b"DEFAULT 4", b"HIDDEN 4"),
+            (b"read_it@", b"read_it@@"),
+            (b"other", b"read_it@DEMO_1"),
+        ):
+            with self.subTest(old=old), self.assertRaises(RuntimeError):
+                parse(table.replace(old, new))
+
+    def test_linux_requires_exact_versioned_export_from_paired_provider(self):
+        check = native_links.match_linux_versions
+        need = ("DEMO_1", "read_it", "FUNC")
+        source = dict(
+            member="caller.so",
+            companions={"lib.so": {"member": "a/lib.so"}},
+            version_needs={"lib.so": ["DEMO_1"]},
+            _needs={need},
+        )
+        correct = dict(member="a/lib.so", _provides={need})
+        unrelated = dict(member="b/lib.so", _provides={need})
+        check([source, correct])
+        self.assertEqual(source["companions"]["lib.so"]["versioned_symbols"], 1)
+        for bad in (
+            set(),
+            {("DEMO_2", "read_it", "FUNC")},
+            {("DEMO_1", "other", "FUNC")},
+            {("DEMO_1", "read_it", "OBJECT")},
+        ):
+            with self.assertRaises(RuntimeError):
+                check([source, dict(correct, _provides=bad), unrelated])
+        for extra in ({"other.so": ["DEMO_1"]}, {"lib.so": ["DEMO_1", "DEMO_2"]}):
+            with self.assertRaises(RuntimeError):
+                check(
+                    [
+                        dict(source, version_needs=source["version_needs"] | extra),
+                        correct,
+                    ]
+                )
+
     def test_mac_symbol_providers(self):
         dep = "@loader_path/yara_python.dylibs/libcrypto.3.dylib"
         system = "/usr/lib/libSystem.B.dylib"

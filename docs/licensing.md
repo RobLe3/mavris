@@ -2581,6 +2581,48 @@ runs with LLVM 23.1.8 produced identical output (SHA-256
 All 40 release tests passed. This checks declarations, not the host
 loader's choices, licensing completeness or x86-64 execution.
 
+### Dev36 Linux versioned imports
+
+A matching filename alone cannot tell you whether the library supplies
+the requested function. The [native link review](../scripts/native_links.py)
+now checks the symbol name, version and kind (function or object) against
+the default exports of the specific library paired above. For example,
+the YARA extension requires 108 functions and seven objects from its
+own libcrypto on each Linux architecture.
+
+| Private library relationship | ARM64 matched references | x86-64 candidate matched references |
+|---|---:|---:|
+| YARA → libcrypto | 115/115 | 115/115 |
+| SciPy ODR → libgfortran | 8/8 | 8/8 |
+| SciPy OpenBLAS → libgfortran | 2/2 | 2/2 |
+| Two libgfortran builds → their respective libquadmath builds | No such dependency | 35/35 each |
+| Total | 125/125 | 195/195 |
+
+These are references per importer, not unique functions. Only 3 of 24
+private ARM64 imports and 5 of 26 private x86-64 imports declare version
+requirements. The other 21 on each architecture still have file and
+search-path checks, not symbol attribution. Version labels must identify
+one declared provider within an importer. An unrelated export, a different
+version or a version definition label is insufficient.
+
+22 December 2026 · Use the [four-profile command](#native-import-evidence--dev6)
+with LLVM 23.1.8. The review reads the GNU-style dynamic symbol table
+from the locked wheel bytes without loading them. In the JSON, look for
+`companions` entries with `versioned_symbols`. The [release tests](../tests/test_release.py)
+cover truncated tables, duplicate records, hidden exports, provider
+mix-ups, ambiguous labels and wrong symbol names, kinds or versions.
+
+All 48 release tests passed. Two network-denied runs produced identical
+JSON (SHA-256 `2e66a860b8caf88f53fd9ee77389e0ca4014d7d3b66281eac972a34cb5a4c2bd`).
+Removing just the new counts reproduced the previous four-profile digest
+recorded under [Mac companion symbols](#dev35-mac-companion-symbols).
+A second view, `llvm-objdump -T` on the same pinned members, confirmed all
+eight importer/provider counts and symbol matches. Both tools use LLVM.
+
+This does not test loader selection, calling conventions, runtime
+compatibility or fixes for [OpenSSL advisories](#openssl-advisory-comparison).
+The x86-64 profile remains untested on native hardware.
+
 ### Dev35 ARM64 worker images
 
 The [shared probe](../tests/native_images.py) compared fresh, isolated
