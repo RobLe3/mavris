@@ -435,6 +435,31 @@ def exercise(archive, expected, root, removal, *, observe=None):
     )
     assert b"startup OK" in doctor and b"match local wheel RECORD" in doctor
     assert run(["model-audit", "--doctor"]) == doctor
+    if not dev or int(dev[1]) >= 35:
+        # Disposable installation only: replace one native member at a time
+        # with same-size inert data. No version or RECORD changes.
+        release = (home / ".local/lib/mavris-wheels/current").resolve(strict=True)
+        assert release.parent == home / ".local/lib/mavris-wheels"
+        site = release / "lib/python3.12/site-packages"
+        for member, checksum in inventory["yara-python"]["native"].items():
+            path = site / member
+            assert path.resolve(strict=True) == path and path.is_relative_to(site)
+            assert digest(path) == checksum
+            with tempfile.TemporaryDirectory(dir=home) as safe:
+                saved = Path(safe) / "original"
+                path.rename(saved)
+                try:
+                    with path.open("xb") as f:
+                        f.truncate(saved.stat().st_size)
+                    failure = run(["mavris", "--doctor"], 40)
+                    assert b"yara-python native files" in failure
+                finally:
+                    saved.replace(path)
+            assert run(["mavris", "--doctor"]) == doctor
+        print(
+            "Doctor rejected same-size native YARA drift and accepted restoration",
+            flush=True,
+        )
     assert not run(["mavris", "--history"]).strip()
     fixture = home / "inert.gguf"
     fixture.write_bytes(b"GGUF")

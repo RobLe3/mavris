@@ -21,7 +21,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev34** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev35** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
@@ -223,13 +223,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev34-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev35-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev34-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev35-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev34-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev35-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -251,7 +251,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev34-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev35-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -904,7 +904,10 @@ especially in third-party readers that reopen a file by name.
 
 The doctor and audit compare the release lock's SHA-256 with the pinned value
 and check all locked package versions, including transitive dependencies.
-This checks installed version metadata, not every installed file. A mismatch
+They also hash the YARA extension and its bundled libcrypto against the
+reviewed wheel members. A different build can have the same version.
+This is a startup check, not a guarantee about libraries loaded later.
+It does not cover every installed file. A mismatch
 or failed isolation control stops worker launch and reuse of prior approvals.
 The doctor fails with 40; an affected assessment is INCOMPLETE (30).
 For installed wheels, doctor also compares the MAVRIS package files
@@ -914,7 +917,8 @@ with both files and metadata. It does not authenticate the interpreter,
 bytecode, launchers or every dependency file. Source checkouts have no
 wheel RECORD. Startup checks do not qualify every model format.
 Rebuild the approved environment rather than editing the lock. Quick and
-inventory read dependency metadata without launching scanner workers.
+inventory check dependency metadata and these two native files without
+launching scanner workers. These reads are separate from model bytes.
 The loopback-bind and fork controls run separately in tests/controls.py.
 The LM Studio CLI inventory and supervisor are outside that child profile.
 No assumption of safety against parser vulnerabilities or active local attackers.

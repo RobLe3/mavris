@@ -78,6 +78,48 @@ class HostIdentity(unittest.TestCase):
                 self.assertEqual(audit.dependency_status()["state"], "lock unavailable")
         self.assertEqual(audit.dependency_status()["state"], "matched")
 
+    def test_yara_native_identity(self):
+        from types import SimpleNamespace
+
+        host = audit.host
+        target = ("test", "arch")
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work).resolve()
+            first, second = folder / "test.so", folder / "lib/test.dylib"
+            first.write_bytes(b"fixture")
+            second.parent.mkdir()
+            second.write_bytes(b"library")
+            pins = tuple(
+                (
+                    str(p.relative_to(folder)),
+                    p.stat().st_size,
+                    audit.sha(p.read_bytes()),
+                )
+                for p in (first, second)
+            )
+            spec = SimpleNamespace(origin=str(first))
+            with (
+                patch.dict(host.YARA_NATIVE, {target: pins}),
+                patch("sysconfig.get_path", return_value=str(folder)),
+                patch("importlib.util.find_spec", return_value=spec),
+            ):
+                self.assertTrue(host.yara_matches(target))
+                for member in (first, second):
+                    original = member.read_bytes()
+                    member.write_bytes(b"x" * len(original))
+                    self.assertFalse(host.yara_matches(target))
+                    member.unlink()
+                    self.assertFalse(host.yara_matches(target))
+                    other = member.with_suffix(".original")
+                    other.write_bytes(original)
+                    member.symlink_to(other)
+                    self.assertFalse(host.yara_matches(target))
+                    member.unlink()
+                    member.write_bytes(original)
+                    self.assertTrue(host.yara_matches(target))
+                spec.origin = str(first.with_suffix(".original"))
+                self.assertFalse(host.yara_matches(target))
+
     def test_macos_mount_policy(self):
         mounts = [
             (Path(p), ok)

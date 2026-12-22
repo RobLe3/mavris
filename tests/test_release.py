@@ -20,6 +20,9 @@ import picklescan_notices as companion
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publisher_cli as publisher
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+import host
+
 
 def record(archive, corrupt=False):
     rows = []
@@ -36,6 +39,22 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_native_yara_runtime_matches_locked_release_inventory(self):
+        self.assertEqual(set(host.RUNTIME_LOCKS), set(host.YARA_NATIVE))
+        for system, profile in release.setup.LOCKS.items():
+            target = host.target(system, "arm64")
+            with self.subTest(target=target):
+                self.assertEqual(host.RUNTIME_LOCKS[target], profile[:2])
+                (wheel,) = (
+                    digest
+                    for filename, digest, _ in release.setup.pins(profile)
+                    if filename.startswith("yara_python-")
+                )
+                self.assertEqual(
+                    [(name, digest) for name, _, digest in host.YARA_NATIVE[target]],
+                    [release.YARA_PARSER[wheel][:2], release.YARA_CRYPTO[wheel][:2]],
+                )
+
     def test_companion_inventory_requires_locked_bytes_and_safe_members(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)

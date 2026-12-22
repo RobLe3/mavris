@@ -1672,6 +1672,20 @@ class TestAudit(unittest.TestCase):
         )
         self.assertEqual(self.scan(), "PASS")
 
+    def test172_same_version_yara_drift_refuses_approval(self):
+        self.put(trust=True)
+        self.assertEqual(self.scan(), "PASS")
+        with (
+            patch.object(A.host, "yara_matches", return_value=False),
+            patch.object(A, "worker") as worker,
+        ):
+            self.assertEqual(A.dependency_status()["yara_native"], "unverified")
+            self.assertEqual(self.scan(), "INCOMPLETE")
+            self.assertEqual(self.s["unchanged"], 0)
+            worker.assert_not_called()
+            self.assertIn("YARA native", self.m["findings"][0]["explanation"])
+        self.assertEqual(self.scan(), "PASS")
+
     def test129_missing_transitive_dependency_stops_scanner(self):
         self.put(trust=True)
         installed = A.version

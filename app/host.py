@@ -628,6 +628,79 @@ RUNTIME_LOCKS = {
 }
 
 
+# Uncompressed native members from the reviewed ARM64 runtime wheels.
+# These distinguish builds with identical distribution versions and tags.
+YARA_NATIVE = {
+    ("macos", "arm64"): (
+        (
+            "yara.cpython-312-darwin.so",
+            631024,
+            "a2549193ca14573d9c3dce9bc6d26e622c779d06ec343eddc89ca940d63f2a8e",
+        ),
+        (
+            "yara_python.dylibs/libcrypto.3.dylib",
+            4718192,
+            "a751bf32228956bbfb8f5827b9748b57b51725dbeca63ef84488e97c3781829a",
+        ),
+    ),
+    ("linux", "arm64"): (
+        (
+            "yara.cpython-312-aarch64-linux-gnu.so",
+            2771073,
+            "4747f87a1ea112ff4d36231f89d4d70113f4d26bb52dd847db4ed25911b7e474",
+        ),
+        (
+            "yara_python.libs/libcrypto-a9ea90e2.so.1.1",
+            3337881,
+            "4a951ac398367b488f9e89596d80e4fe234a2e586c29ca6f62f1d1c9cbf1627a",
+        ),
+    ),
+}
+
+
+def yara_matches(target):
+    """Check selected extension and bundled library without importing YARA."""
+    import hashlib
+    import importlib.util
+    import sysconfig
+
+    try:
+        pins = YARA_NATIVE[target]
+        site = Path(sysconfig.get_path("platlib")).resolve(strict=True)
+        spec = importlib.util.find_spec("yara")
+        if (
+            not spec
+            or not spec.origin
+            or Path(spec.origin).resolve(strict=True) != site / pins[0][0]
+        ):
+            return False
+        for member, size, expected in pins:
+            path = site / member
+            if path.resolve(strict=True) != path:
+                return False
+            with read_file(path) as stream:
+                before = stream_identity(stream)
+                if before[2] != size:
+                    return False
+                digest = hashlib.sha256()
+                remaining = size
+                while remaining:
+                    block = stream.read(min(remaining, 256 << 10))
+                    if not block:
+                        return False
+                    digest.update(block)
+                    remaining -= len(block)
+                if (
+                    digest.hexdigest() != expected
+                    or stream_identity(stream) != before
+                    or artifact_identity(regular(path)) != before
+                ):
+                    return False
+        return True
+    except (OSError, KeyError, ImportError, ValueError, RuntimeError, TypeError):
+        return False
+
+
 @contextlib.contextmanager
 def packing_input(payload, base):
     if not payload:

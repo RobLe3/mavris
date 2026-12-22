@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev35 · source preview
+
+- Verify the YARA extension and bundled libcrypto by SHA-256, including
+  before incremental reuse. Refuse mismatches even at the expected version.
+- Keep existing runtime pins. This detects drift, not unpatched libraries.
+
 ## 1.1.0.dev34 · source preview
 
 - Apply the installer’s macOS 15 minimum at startup. Reject missing or

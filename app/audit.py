@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev34"
+APP = "1.1.0.dev35"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -869,7 +869,7 @@ def assess(key, files, args, c, rules, cache, counts):
             gap(
                 m,
                 files[0],
-                "mandatory scanner dependency versions unavailable or unapproved",
+                "mandatory scanner dependency versions or YARA native files unavailable or unapproved",
             )
         return decide(m)
     packing = None
@@ -1295,7 +1295,7 @@ def inventory_class(files):
 
 
 def dependency_status():
-    """Check release pins, not installed file integrity or distributor trust."""
+    """Check version pins and reviewed YARA members, not distributor trust."""
     try:
         info = host.environment()
         filename, expected_hash = host.RUNTIME_LOCKS[info["os"], info["architecture"]]
@@ -1314,7 +1314,11 @@ def dependency_status():
             actual = None
         if actual != expected:
             mismatches.append(name)
+    native_ok = host.yara_matches((info["os"], info["architecture"]))
+    if not native_ok:
+        mismatches.append("yara-python native files")
     return dict(
+        yara_native="matched" if native_ok else "unverified",
         state="drift" if mismatches else "matched",
         sha256=digest,
         mismatches=mismatches,
@@ -1974,7 +1978,7 @@ def locked_request(args):
         ):
             pass
         say(
-            "Dependency versions, imports, registry, rules and sandbox startup OK. No guarantee of containment."
+            "Dependency versions, YARA native files, imports, registry, rules and sandbox startup OK. No guarantee of containment."
         )
         return 0
     return run(BASE, args, c, versions, rules, db, config_digest=sha(raw_config))

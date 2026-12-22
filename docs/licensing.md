@@ -1828,7 +1828,7 @@ These checks do not assess unknown vulnerabilities or establish binary contents.
 
 ## Dev34 packaging
 
-**22 December 2026 · Current test archives after the lexer notice review.**
+**22 December 2026 · Historical test archives after the lexer notice review.**
 The wheel, source archive, setup script and runtime pins are unchanged.
 These are unsigned local tests, not approved downloads.
 
@@ -2201,3 +2201,27 @@ A separate [offline upgrade test](experimental-setup.md#same-version-yara-replac
 The local source label is not an approved download URL. Distribution
 still requires a reviewed build and delivery path, native license review,
 and verification of installation, repair and rollback.
+
+
+## Dev35 packaging
+
+**22 December 2026 · Unsigned test builds only.** Compare an authorized
+test archive against a separately trusted copy of this record before
+extraction. The table identifies the builds. It does not authenticate
+the publisher or grant redistribution approval.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `aef6ce18731f9c7844f15640c27c3d21f2087c1bccdcf8456e3ddca3c7337437` |
+| Linux ARM64 experimental archive | `56d11a636272f5827487219cb739addd9fd3b401d92a35a99f1516a38353964d` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `e2fc3e4741734c22f3d7053ce0391bba39467b0b8cf2c5760acc6d3e4f328f83` |
+| Review SHA256SUMS | `d7d6f3c15fceb34ad4ab31cfeafbb384cd5c1e65e61ca4529d2bff8f0bd6ee76` |
+
+All 221 manifest entries matched. The private-content check covered 592
+text records and verified dependency wheels against their locks only.
+The runtime dependencies did not change. The native advisory comparison
+returned 20 with the same results as [the earlier review](../results/native-advisories-dev26.json).
+Verifying a scanner's bytes cannot resolve those advisory matches.
+See [native scanner checks](platform-support.md#dev35-native-scanner-checks).
