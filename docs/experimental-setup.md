@@ -806,3 +806,32 @@ observed the grandchild controls before and after the rehearsal with
 no covered egress during setup. These are the [same observation limits](#dev4-offline-connection-checks)
 as before. Mac installer-wide observation and redistribution remain open.
 The release suite passed 23/23, including changed and linked notice refusal.
+
+### Offline Python guard
+
+Bundled setup and the source installer's `--offline` mode register a
+[CPython audit hook](https://docs.python.org/3.12/library/sys.html#sys.addaudithook)
+after argument parsing and before checking the archive or installing.
+Setup confirms registration with a local event. Missing registration
+or a Python socket, HTTP connection or URL request event stops setup
+with exit 40. Event arguments are not printed or saved.
+
+This catches accidental calls in the setup interpreter. It is not a
+sandbox. It does not cover interpreter startup, arbitrary native code,
+child interpreters or the doctor's process tree. Build restrictions and
+worker isolation remain separate. The Mac whole-tree observation gate
+is still open.
+
+22 December 2026 · dev20. Source-mode controls exercised both sides of
+the flag with a stub install callback and isolated local listeners.
+TCP and UDP delivery worked before and after the restricted run. With
+the flag, both pre-existing sockets were denied, as were a numeric
+address lookup and new socket creation. Refusal to register the hook
+also failed closed. Setup passed 19/19 controls and release tests 23/23.
+
+The [updated offline builds](licensing.md#dev20-packaging) confirmed
+registration during preflight and installation. Mac ARM64 verified
+226 checksums, Debian ARM64 in a local container 225. Both verified
+90 wheels and passed both doctors, synthetic quick and full checks,
+inventory, reuse and removal. The Linux observer saw both controls and
+no covered egress during the run.

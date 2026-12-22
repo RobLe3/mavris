@@ -353,6 +353,75 @@ with socket.socket() as sock:
                     listener.settimeout(2)
                     listener.accept()[0].close()
 
+    def test_offline_parent_rejects_network_and_missing_hook(self):
+        # Hooks last for the interpreter lifetime. Never add one to the test
+        # runner. All real traffic is confined to this local synthetic listener.
+        import socket
+
+        code = """
+import sys, socket
+sys.path.insert(0,sys.argv[1])
+import setup
+address=('127.0.0.1',int(sys.argv[2]))
+udp_address=('127.0.0.1', int(sys.argv[4]))
+with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
+    offline = sys.argv[3] == 'deny'
+    def exercise(args):
+        assert args.offline is offline
+        assert setup.digest(setup.ROOT/'install.sh')
+        if not offline:
+            tcp.connect(address)
+            tcp.sendall(b'ok')
+            udp.sendto(b'ok', udp_address)
+            assert socket.getaddrinfo(*address)
+            return
+        for attempt in (lambda: tcp.connect(address), lambda: udp.sendto(b'no',udp_address),
+                        lambda: socket.getaddrinfo(*address), lambda: socket.socket()):
+            try:
+                attempt()
+            except setup.OfflineNetworkAttempt:
+                continue
+            raise AssertionError('unguarded network event')
+    setup.install = exercise
+    sys.argv = ['setup.py', '--yes'] + (['--offline'] if offline else [])
+    setup.main()
+"""
+        with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
+            tcp.bind(("127.0.0.1", 0))
+            tcp.listen(3)
+            udp.bind(("127.0.0.1", 0))
+            for mode in ("allow", "deny", "allow"):
+                subprocess.run(
+                    [
+                        sys.executable,
+                        "-IB",
+                        "-c",
+                        code,
+                        str(setup.ROOT / "scripts"),
+                        str(tcp.getsockname()[1]),
+                        mode,
+                        str(udp.getsockname()[1]),
+                    ],
+                    timeout=8,
+                    check=True,
+                    env={"PATH": "/usr/bin:/bin"},
+                )
+                tcp.settimeout(0.15 if mode == "deny" else 2)
+                udp.settimeout(0.15 if mode == "deny" else 2)
+                if mode == "deny":
+                    with self.assertRaises(TimeoutError):
+                        tcp.accept()
+                    with self.assertRaises(TimeoutError):
+                        udp.recv(8)
+                else:
+                    with tcp.accept()[0] as conn:
+                        conn.settimeout(2)
+                        self.assertEqual(conn.recv(8), b"ok")
+                    self.assertEqual(udp.recv(8), b"ok")
+        with patch.object(sys, "addaudithook", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "guard unavailable"):
+                setup.guard_offline_parent()
+
     def test_offline_never_downloads(self):
         with (
             tempfile.TemporaryDirectory() as d,
@@ -375,6 +444,7 @@ with socket.socket() as sock:
         with (
             tempfile.TemporaryDirectory() as d,
             patch.object(setup, "BUNDLE_ONLY", True),
+            patch.object(setup, "guard_offline_parent") as guard,
             patch.object(setup.http.client, "HTTPSConnection") as https,
             patch.object(setup, "install") as install,
             patch.object(setup, "ROOT", Path(d)),
@@ -383,6 +453,7 @@ with socket.socket() as sock:
             with self.assertRaisesRegex(RuntimeError, "offline manifest"):
                 setup.main()
             install.assert_not_called()
+            guard.assert_called_once()
             with self.assertRaisesRegex(RuntimeError, "cannot download"):
                 setup.download(
                     "https://files.pythonhosted.org/example", Path(d) / "file"

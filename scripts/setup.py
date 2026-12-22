@@ -75,6 +75,31 @@ def pins(profile):
     require(not urls, "Unexpected dependency source")
 
 
+class OfflineNetworkAttempt(BaseException):
+    """Stop setup even if a library would suppress a failed network request."""
+
+
+def guard_offline_parent():
+    """Catch accidental Python socket use in this process only, not a sandbox."""
+    ready = False
+
+    def guard(event, args):
+        nonlocal ready
+        if event == "mavris.offline.probe":
+            ready = True
+        elif event.startswith("socket.") or event in (
+            "http.client.connect",
+            "urllib.Request",
+        ):
+            raise OfflineNetworkAttempt
+
+    sys.addaudithook(guard)
+    # An existing hook can silently prevent registration.
+    sys.audit("mavris.offline.probe")
+    require(ready, "Offline Python network guard unavailable")
+    print("Offline Python network guard active (setup process only).", flush=True)
+
+
 def download(url, dest):
     require(not BUNDLE_ONLY, "Offline installer cannot download dependencies")
     # No redirect, proxy, cookies, credentials, index lookup or sdist.
@@ -1106,6 +1131,8 @@ def main():
     args = parser.parse_args()
     require(args.removal is None or args.uninstall, "Data options require --uninstall")
     args.removal = args.removal or "keep"
+    if BUNDLE_ONLY or args.offline:
+        guard_offline_parent()
     if BUNDLE_ONLY:
         offline_profile(args)
     else:
@@ -1119,6 +1146,11 @@ def main():
 if __name__ == "__main__":
     try:
         main()
+    except OfflineNetworkAttempt:
+        print(
+            "Setup stopped: offline Python network operation refused", file=sys.stderr
+        )
+        sys.exit(40)
     except (
         RuntimeError,
         OSError,

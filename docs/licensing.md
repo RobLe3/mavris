@@ -1136,12 +1136,23 @@ worker supervision, not a scanner or dependency upgrade.
 
     source                c5ec60c51133c91fa2c23b6f3928e316e3965d0b7b55d600d4ee49d696d5ecfc
     wheel                 6bb0d663cd670ab0e8e96a2e3a555c7a01a81817d15874062fc51f4ae4b7c67a
+    setup.py              7a40055574044972c991d468f46dc3a80db0e6703397994875366108d7909e2c
+    SHA256SUMS            bb4c0ed5e723e8aa4fdd8494f116458e0764d11b24c970ed9298a2fd8d033ea4
+    macOS arm64 archive   0808cfd4aa48000ac12e2da8c1ee85755089c179f0a274536631310ea471e75b
+    Linux arm64 archive   76d8fc3057bb0e8052279b42c1c92dfb3b5ab23fadfc5b9e5b17671b5df79d3a
+
+The latest installer adds a Python network guard in offline mode.
+All 212 entries verified and the six inventories are byte-identical to
+the preceding notice refresh. The scanner wheel and sdist are unchanged.
+
+**Superseded notice refresh from d1c070d.** For reproducing tests only.
+
     setup.py              9e88501ff8f1c6f52fd04b6b3bf13b6793ee52a964adf7f84edf642cdcac5fab
     SHA256SUMS            e387b0e008e7ff3b1d3c62e3fd45b65007794c7de6375915a20e1546dd676a06
     macOS arm64 archive   483f86dc9d72e8a196594a67d442ab32ab3fca215a6ebca944d51bea077be755
     Linux arm64 archive   bb639c08a572456385a4b65ce992c9224bdb18e68a9fbfceb141d11129b7dc45
 
-The current private archives include refreshed SBOMs and the Mac bundle
+The notice refresh included refreshed SBOMs and the Mac bundle
 adds the upstream libquadmath text. All 212 manifest entries verified.
 The 97 dependency advisory results were unchanged. No code, wheel or
 source distribution changed during this notice update.

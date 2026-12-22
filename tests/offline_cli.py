@@ -281,7 +281,9 @@ def exercise(archive, expected, root, removal):
         )
         return proc.stdout if stdout_only else proc.stdout + proc.stderr
 
-    assert b"Offline manifest" in run([script, "--dry-run"])
+    preflight = run([script, "--dry-run"])
+    assert b"Offline manifest" in preflight
+    assert b"Offline Python network guard active (setup process only)." in preflight
     installer = base / "scripts/offline_setup.py"
     if b"\nBUNDLE_ONLY = True  #" in installer.read_bytes():
         renamed = installer.with_name("setup.py")
@@ -305,7 +307,9 @@ def exercise(archive, expected, root, removal):
     print(
         "Missing, altered and external wheels rejected before installation", flush=True
     )
-    assert b"MAVRIS installed" in run([script, "--yes"])
+    installation = run([script, "--yes"])
+    assert b"Offline Python network guard active (setup process only)." in installation
+    assert b"MAVRIS installed" in installation
     print(
         "Installed member digests verified:",
         installed_members(home, inventory),
