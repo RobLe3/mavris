@@ -1087,3 +1087,43 @@ rejected. The original six-entry result was unchanged.
 The 151 members are covered by their enclosing wheel digests, not 151
 independent build attestations. No license, native vulnerability or
 redistribution decision follows from these counts.
+
+### Mac YARA library comparison
+
+22 December 2026 · [Offline comparison result](../results/mac-bottle-dev19.json).
+The libcrypto in the pinned macOS ARM64 yara-python 4.5.4 wheel matches
+the body of the library in Homebrew's OpenSSL 3.5.0 ARM64 Sequoia bottle.
+**The files do not have the same whole-file digest.** This comparison
+supports a common build, not a claim about how the wheel was produced.
+
+The reference is the `arm64_sequoia` SHA-256 from the
+[Homebrew formula at fb5804c](https://github.com/Homebrew/homebrew-core/blob/fb5804c29b3c7b101c090a657d091e4e214c168e/Formula/o/openssl%403.rb).
+The bottle's SPDX record identifies the same OpenSSL source archive
+digest as the formula. Its license text is byte-identical to the
+[OpenSSL notice already included](../LICENSES/OpenSSL-3.5.0.txt).
+Neither the source archive nor a compiler was used to reproduce the build.
+
+* Both files are 4,718,192 bytes. LLVM's load-command listing showed
+  the same Mach-O UUID. The install name differs, as do the associated
+  command size and total command size. The shorter header has zero padding.
+  The check compares all other header fields and load commands.
+* Bytes from offset 1,672 up to but excluding 4,663,520 match exactly,
+  including the code section. The remaining 54,672 bytes form the
+  code-signature region. It differs and was not authenticated by this
+  test. Both complete member hashes are pinned independently.
+* The check rejected changes to a header field, install name, padding,
+  first code byte and last compared byte, and rejected the wrong archive.
+  A second comparison under network denial reproduced the same result.
+  Neither library was loaded.
+
+To reproduce, separately obtain the [public bottle](https://ghcr.io/v2/homebrew/core/openssl/3/blobs/sha256:7bbac0e84510570ec550deee1dce185569917378411263a9d1329ae395f52d70)
+as data, not an installed package. The registry may require anonymous
+pull authorization. Use the reviewed release environment and wheel set:
+
+    python3.12 -IB tests/mac_bottle.py BOTTLE.tar.gz MAC_WHEEL_DIRECTORY
+
+The [check](../tests/mac_bottle.py) reads only the pinned archives and
+notice. It is specific to these files, not a general executable verifier.
+The 3.5.0 reference makes the [patch review](#bundled-native-libraries)
+more important. It does not show that affected functionality is reachable
+through MAVRIS, or resolve the other native dependencies.

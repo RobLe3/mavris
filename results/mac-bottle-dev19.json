@@ -1,0 +1,17 @@
+{
+  "bottle_sha256": "7bbac0e84510570ec550deee1dce185569917378411263a9d1329ae395f52d70",
+  "declared_source_sha256": "344d0a79f1a9b08029b0744e2cc401a43f9c90acd1044d09a530b4885a8e9fc0",
+  "homebrew_member_sha256": "b95b5e06e972ef81a616a1882d271f8356630cd30363993f61694f8a346f1444",
+  "license_sha256": "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a",
+  "matched_bytes": 4661848,
+  "matched_range": [
+    1672,
+    4663520
+  ],
+  "matched_sha256": "b70fd5017dcb7df13828bff194b34dfbc36ee2e1b74e0bdd181cf405e106df57",
+  "negative_controls": 5,
+  "signature_verified": false,
+  "wheel_member_sha256": "a751bf32228956bbfb8f5827b9748b57b51725dbeca63ef84488e97c3781829a",
+  "wheel_sha256": "92b233aae320ee9e59728ee23f9faf4a423ae407d4768b47c8f0e472a34dbae2",
+  "whole_file_match": false
+}
