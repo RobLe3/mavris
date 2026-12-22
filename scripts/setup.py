@@ -54,16 +54,46 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
+def local_chunks(path, limit):
+    """Bound reads to the regular file checked at open, even if it grows."""
+    before = path.lstat()
+    require(
+        stat.S_ISREG(before.st_mode) and before.st_size <= limit,
+        "Expected a size-limited regular installer input",
+    )
+    identity = file_stamp(before)
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(path, flags), "rb") as stream:
+        require(
+            file_stamp(os.fstat(stream.fileno())) == identity,
+            "Installer input changed before read",
+        )
+        left = before.st_size
+        while left:
+            chunk = stream.read(min(left, 1 << 20))
+            require(chunk, "Installer input truncated")
+            left -= len(chunk)
+            yield chunk
+        require(
+            not stream.read(1)
+            and file_stamp(os.fstat(stream.fileno())) == identity
+            and file_stamp(path.lstat()) == identity,
+            "Installer input changed during read",
+        )
+
+
+def stage_wheel(source, dest, limit):
+    # Only the private staging copy is hashed against the pin and given to pip.
+    with dest.open("xb") as target:
+        for chunk in local_chunks(source, limit):
+            target.write(chunk)
+
+
 def pinned_bytes(name, expected):
     # Parse only the bytes we hashed. Never reopen the original as pip input.
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
-    with os.fdopen(os.open(ROOT / name, flags), "rb") as stream:
-        require(
-            stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "Invalid dependency file"
-        )
-        data = stream.read((128 << 10) + 1)
+    data = b"".join(local_chunks(ROOT / name, 128 << 10))
     require(
-        len(data) <= (128 << 10) and hashlib.sha256(data).hexdigest() == expected,
+        hashlib.sha256(data).hexdigest() == expected,
         "Unapproved dependency lock or sources",
     )
     return data
@@ -162,16 +192,12 @@ def collect(profile, args, folder):
                     (
                         base / name
                         for base in args.wheelhouse
-                        if (base / name).is_file()
+                        if os.path.lexists(base / name)
                     ),
                     None,
                 )
                 if source:
-                    require(
-                        not source.is_symlink() and source.stat().st_size <= 128 << 20,
-                        "Invalid local wheel",
-                    )
-                    shutil.copyfile(source, dest)
+                    stage_wheel(source, dest, 128 << 20)
                 else:
                     require(
                         not (BUNDLE_ONLY or args.offline),
@@ -313,7 +339,7 @@ def prepare(args, scratch):
             and args.wheel.stat().st_size < 4 << 20,
             "Expected " + WHEEL,
         )
-        shutil.copyfile(args.wheel, folder / WHEEL)
+        stage_wheel(args.wheel, folder / WHEEL, (4 << 20) - 1)
     else:
         collect(BUILD, args, folder)
         python = provision(scratch / "builder", BUILD, folder, scratch)
@@ -331,7 +357,7 @@ def prepare(args, scratch):
             ],
             scratch,
         )
-        shutil.copyfile(scratch / "out" / WHEEL, folder / WHEEL)
+        stage_wheel(scratch / "out" / WHEEL, folder / WHEEL, (4 << 20) - 1)
     require(
         digest(folder / WHEEL) == DIGEST,
         "Application wheel does not match the reviewed build",
@@ -1147,7 +1173,9 @@ def offline_profile(args):
         "Missing or invalid offline manifest",
     )
     expected = {}
-    for line in manifest.read_text("ascii").splitlines():
+    for line in (
+        b"".join(local_chunks(manifest, 128 << 10)).decode("ascii").splitlines()
+    ):
         checksum, separator, name = line.partition("  ")
         require(
             separator
@@ -1167,7 +1195,10 @@ def offline_profile(args):
             path.is_file() and name in expected and path.stat().st_size <= 128 << 20,
             "Unexpected file in offline archive",
         )
-        actual[name] = digest(path)
+        hasher = hashlib.sha256()
+        for chunk in local_chunks(path, 128 << 20):
+            hasher.update(chunk)
+        actual[name] = hasher.hexdigest()
     require(
         expected == actual,
         "Offline archive incomplete or changed; restore the verified archive",

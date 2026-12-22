@@ -121,6 +121,20 @@ Missing local files stop offline setup. This mode requires a prepared
 checkout and compatible Python. The archive procedure above is separate.
 Do not place wheels or environments under version control.
 
+### Local installer inputs
+
+Use regular files for the application wheel and local dependencies.
+If a wheel filename is a symbolic link, even a broken one, replace it
+with a verified copy of the wheel before retrying. Setup stops rather
+than silently looking for that linked dependency online.
+
+Setup checks each file before opening it, compares the opened file
+with that identity and checks again after reading. It reads at most
+the original size plus one byte to detect growth. The application wheel
+must be smaller than 4 MiB and each dependency at most 128 MiB. The
+staged copies must still match their pinned hashes. These checks do
+not authenticate a checkout or protect against an untrusted installer.
+
 ## Verification and maintenance
 
 The default prefix is ~/.local. Both commands point into one active
@@ -1478,10 +1492,31 @@ test artifact, supply its independently verified path:
 
 ```sh
 python3.12 -IB tests/mac_provision_tree.py "$ARCHIVE" \
-  96d68b29d3176ec9f6f6e153f0289a774fb94eb4c0cc38a3fbacd05b9e006199
+  5fd0387a5171295e3df64262d21b63cdd535454bbba18538ed766561a0a20912
 ```
 
 This tests inherited denial, not a complete log of network attempts.
 It cannot rule out ignored child failures or requests through system
 services. The stricter profile does not cover the installer parent,
 doctor or scanner workers. C05 and setup case 19 remain open.
+
+### Dev35 local staging results
+
+The [setup regressions](../tests/test_setup.py) passed on Apple Silicon
+(30/30) and Debian 13 ARM64 (29/29 applicable, one Mac-only skip).
+They include replacement, growth and truncation between chunks, an
+oversized input, a linked application wheel and a dangling dependency
+link. The previous installer copied the linked application wheel and
+then rejected its digest. The new installer refused the link before
+copying its contents. All 44 release tests passed on the Mac.
+
+The [rebuilt test archives](licensing.md#dev35-packaging) passed the
+Mac provisioning test above and the Linux offline removal exercise
+with its inherited network filter. Linux verified 233 checksums, 90
+wheels, 141 notices and 160 native members. Reset, reinstall with
+retained history and confirmed removal ran in a disposable home.
+
+On the same Mac, a separate offline checkout install with local build
+and runtime wheels took 23.67 seconds. Both commands produced identical
+doctor output from outside the checkout. Default uninstall kept the
+single registry. This is one local run, not a download benchmark.

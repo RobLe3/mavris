@@ -381,12 +381,66 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
         with tempfile.TemporaryDirectory() as d, patch.object(setup, "ROOT", Path(d)):
             f = Path(d) / "pin"
             f.symlink_to(Path(__file__).resolve().parents[1] / setup.BUILD[0])
-            with self.assertRaises(OSError):
+            with self.assertRaisesRegex(RuntimeError, "regular installer input"):
                 setup.pinned_bytes("pin", setup.BUILD[1])
             f.unlink()
             os.mkfifo(f)
-            with self.assertRaisesRegex(RuntimeError, "Invalid dependency"):
+            with self.assertRaisesRegex(RuntimeError, "regular installer input"):
                 setup.pinned_bytes("pin", setup.BUILD[1])
+
+    def test_local_wheel_read_limits_and_replacement(self):
+        with tempfile.TemporaryDirectory() as d:
+            source = Path(d) / "fixture.whl"
+            target = Path(d) / "staged.whl"
+            data = b"x" * ((1 << 20) + 32)
+            source.write_bytes(data)
+            setup.stage_wheel(source, target, len(data))
+            self.assertEqual(target.read_bytes(), data)
+            with self.assertRaises(FileExistsError):
+                setup.stage_wheel(source, target, len(data))
+            with self.assertRaisesRegex(RuntimeError, "regular installer input"):
+                list(setup.local_chunks(source, len(data) - 1))
+            for change in ("grow", "replace", "truncate"):
+                with self.subTest(change=change):
+                    source.write_bytes(data)
+                    chunks = setup.local_chunks(source, len(data))
+                    self.assertEqual(len(next(chunks)), 1 << 20)
+                    if change == "grow":
+                        with source.open("ab") as stream:
+                            stream.write(b"x")
+                    elif change == "replace":
+                        replacement = Path(d) / "other"
+                        replacement.write_bytes(data)
+                        replacement.replace(source)
+                    else:
+                        source.write_bytes(b"")
+                    with self.assertRaisesRegex(RuntimeError, "Installer input"):
+                        list(chunks)
+
+    def test_reject_indirect_wheels_without_fallback(self):
+        with (
+            tempfile.TemporaryDirectory() as d,
+            patch.object(setup.http.client, "HTTPSConnection") as https,
+        ):
+            root = Path(d)
+            source = root / "source"
+            source.mkdir()
+            ordinary = source / "ordinary"
+            ordinary.write_bytes(b"fixture")
+            wheel = source / setup.WHEEL
+            wheel.symlink_to(ordinary)
+            with self.assertRaisesRegex(RuntimeError, "regular installer input"):
+                setup.prepare(SimpleNamespace(wheel=wheel), root)
+            name = next(setup.pins(setup.BUILD))[0]
+            dependency = source / name
+            dependency.symlink_to(source / "absent")
+            with self.assertRaisesRegex(RuntimeError, "regular installer input"):
+                setup.collect(
+                    setup.BUILD,
+                    SimpleNamespace(wheelhouse=[source], offline=False),
+                    root,
+                )
+            https.assert_not_called()
 
     def test_build_controls_cover_venv_install_and_check(self):
         with tempfile.TemporaryDirectory() as d:

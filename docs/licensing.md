@@ -2257,6 +2257,22 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `5fd0387a5171295e3df64262d21b63cdd535454bbba18538ed766561a0a20912` |
+| Linux ARM64 experimental archive | `af360ac124be692ad0f207a5c1e21f10885f5c1ae1119946ed9f1f543c9efcf4` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `54730411814d3462fceb99c4f610321af46a45f11609af369b60ebf222f3e560` |
+| Review SHA256SUMS | `2b8bcd9d7eeecabcd7e2d20ddd68d123d7d36770fa0a8853d6ff14bda3cc8efd` |
+
+The [bounded staging checks](experimental-setup.md#local-installer-inputs)
+changed the installer, not the application wheel or dependency locks.
+All 221 checksums matched. The private-content check covered 593 text
+records and checked dependency wheels by lock only.
+
+### Dev35 removal build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `96d68b29d3176ec9f6f6e153f0289a774fb94eb4c0cc38a3fbacd05b9e006199` |
 | Linux ARM64 experimental archive | `60a7df3b887e622368095b97e9c8427bda8935d41410c3ad54cbc8c28a9a426d` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
