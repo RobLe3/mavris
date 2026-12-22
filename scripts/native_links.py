@@ -44,17 +44,19 @@ def imports(data, fmt, arch):
     return names
 
 
-def mac_requirements(data):
+def mac_requirements(data, *, cpu="arm64"):
+    setup.require(cpu in ("arm64", "x86_64"), "Unsupported Mach-O CPU")
     # llvm-readobj also lists LC_ID_DYLIB (the library itself) on Mach-O.
     blocks = re.split(r"(?m)^Load command (\d+)\n", data.decode("ascii"))
     header = re.findall(
-        r"(?m)^MH_MAGIC_64\s+ARM64\s+\S+\s+\S+\s+(?:BUNDLE|DYLIB)\s+(\d+)\s", blocks[0]
+        rf"(?m)^MH_MAGIC_64\s+{cpu.upper()}\s+\S+\s+\S+\s+(?:BUNDLE|DYLIB)\s+(\d+)\s",
+        blocks[0],
     )
     setup.require(
         len(header) == 1
         and 0 < int(header[0]) <= 4096
         and blocks[1::2] == [str(i) for i in range(int(header[0]))],
-        "Incomplete ARM64 commands",
+        "Incomplete Mach-O commands",
     )
     names = []
     minimum = None
@@ -66,7 +68,7 @@ def mac_requirements(data):
                 cmd[0] == "LC_BUILD_VERSION"
                 and minimum is None
                 and re.findall(r"(?m)^[ \t]*platform\b(.*)$", block) == [" macos"],
-                "Unexpected or ambiguous ARM64 platform",
+                "Unexpected or ambiguous Mach-O platform",
             )
             values = re.findall(r"(?m)^[ \t]*minos\b(.*)$", block)
             setup.require(
@@ -74,7 +76,7 @@ def mac_requirements(data):
                 and re.fullmatch(
                     r" [1-9][0-9]{0,2}\.[0-9]{1,3}(?:\.[0-9]{1,3})?", values[0]
                 ),
-                "Invalid ARM64 deployment target",
+                "Invalid Mach-O deployment target",
             )
             minimum = values[0].strip()
         if cmd[0].endswith("_DYLIB") and cmd[0] != "LC_ID_DYLIB":
@@ -83,7 +85,7 @@ def mac_requirements(data):
             )
             setup.require(len(name) == 1, "Missing library name")
             names.extend(name)
-    setup.require(minimum is not None, "Missing ARM64 deployment target")
+    setup.require(minimum is not None, "Missing Mach-O deployment target")
     version = tuple(map(int, minimum.split(".")))
     return dict(
         imports=names, minimum_macos=minimum, above_macos_15=version > (15, 0, 0)

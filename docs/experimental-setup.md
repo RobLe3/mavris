@@ -938,3 +938,20 @@ configuration and cancellation during staging kept the previous release
 usable. Both launchers retained history. Default removal left the fixture,
 configuration, registry, reports and an unmanaged marker intact. This
 does not exercise migration of a legacy source installation.
+
+### Dev30 first use
+
+22 December 2026 · On Apple Silicon, macOS 27.3 and CPython 3.12.16,
+the [first-use exercise](#dev26-first-use-and-upgrade) against an anonymous
+clone of 305a2c9 took **35.095 seconds for setup and 0.102 seconds for
+Quick** after checkout. Two commands, one confirmation, 12 download
+checkpoints and no PATH change. Terminal and HTML both prioritized the
+inert truncated fixture. Quick returned 30 and left its bytes unchanged.
+The checkout stayed clean. This is a scripted observation, not a usability
+study or an estimate for large models.
+
+Separate offline exercises verified 228 manifest entries on Apple Silicon
+and 227 on Debian ARM64, including the podcast graphic. Both passed setup,
+Doctor through both launchers, the synthetic template checks and removal.
+The Linux observer saw both controls and no covered egress during setup.
+The external podcast player is not part of offline installation.

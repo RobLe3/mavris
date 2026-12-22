@@ -1,0 +1,90 @@
+{
+  "objdump_sha256": "29ee5997db8c7cedfcff1c509d5b63af74420f991a47495d5812df35dd7d5cee",
+  "tool_sha256": "df9bd89c7dda6695f40dd1bb5dd5a141342c83f16c4e2a508630382a40060052",
+  "wheels": {
+    "yara_python-4.5.4-cp312-cp312-macosx_14_0_arm64.whl": {
+      "native": {
+        "yara.cpython-312-darwin.so": {
+          "above_macos_15": false,
+          "imports": [
+            "@loader_path/yara_python.dylibs/libcrypto.3.dylib",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "markers": [],
+          "minimum_macos": "14.0",
+          "sha256": "561c35db7630264345ed3da5dc42b095ffe7dc77c81c5212470a0eb2f74ba0fc"
+        },
+        "yara_python.dylibs/libcrypto.3.dylib": {
+          "above_macos_15": false,
+          "imports": [
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "markers": [
+            "OpenSSL 3.5.0 8 Apr 2025"
+          ],
+          "minimum_macos": "14.0",
+          "sha256": "95b694445deb9264a724c10c0b3f46e0d1f8acc6e01b908446abfdeefd7713c8"
+        }
+      },
+      "sha256": "ade234700c492bce0efda96c1cdcd763425016e40df4a8d30c4c4e6897be5ace",
+      "source": "https://files.pythonhosted.org/packages/5a/cc/deaf10b6b31ee81842176affce79d57c3b6df50e894cf6cdbb1f0eb12af2/yara_python-4.5.4-cp312-cp312-macosx_14_0_arm64.whl"
+    },
+    "yara_python-4.5.4-cp312-cp312-macosx_14_0_x86_64.whl": {
+      "native": {
+        "yara.cpython-312-darwin.so": {
+          "above_macos_15": false,
+          "imports": [
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "markers": [],
+          "minimum_macos": "14.0",
+          "sha256": "92155cc87e6bc8ad1a7337f985fd7d1ac4f8ea29267c28394550fd1d9df4c156"
+        }
+      },
+      "sha256": "e1dedd149be61992781f085b592d169d1d813f9b5ffc7c8c2b74e429b443414c",
+      "source": "https://files.pythonhosted.org/packages/b1/47/9227c56450be00db6a3a50ccf88ba201945ae14a34b80b3aae4607954159/yara_python-4.5.4-cp312-cp312-macosx_14_0_x86_64.whl"
+    },
+    "yara_python-4.5.4-cp312-cp312-macosx_15_0_arm64.whl": {
+      "native": {
+        "yara.cpython-312-darwin.so": {
+          "above_macos_15": false,
+          "imports": [
+            "@loader_path/yara_python.dylibs/libcrypto.3.dylib",
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "markers": [],
+          "minimum_macos": "15.0",
+          "sha256": "a2549193ca14573d9c3dce9bc6d26e622c779d06ec343eddc89ca940d63f2a8e"
+        },
+        "yara_python.dylibs/libcrypto.3.dylib": {
+          "above_macos_15": false,
+          "imports": [
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "markers": [
+            "OpenSSL 3.5.0 8 Apr 2025"
+          ],
+          "minimum_macos": "15.0",
+          "sha256": "a751bf32228956bbfb8f5827b9748b57b51725dbeca63ef84488e97c3781829a"
+        }
+      },
+      "sha256": "92b233aae320ee9e59728ee23f9faf4a423ae407d4768b47c8f0e472a34dbae2",
+      "source": "https://files.pythonhosted.org/packages/5b/0d/1f2e054f7ddf9fd4c873fccf63a08f2647b205398e11ea75cf44c161e702/yara_python-4.5.4-cp312-cp312-macosx_15_0_arm64.whl"
+    },
+    "yara_python-4.5.4-cp312-cp312-macosx_15_0_x86_64.whl": {
+      "native": {
+        "yara.cpython-312-darwin.so": {
+          "above_macos_15": false,
+          "imports": [
+            "/usr/lib/libSystem.B.dylib"
+          ],
+          "markers": [],
+          "minimum_macos": "15.0",
+          "sha256": "69accc34f4882fce838064031327125c1f2a555c3c161ed29d87fd6ddb3e5202"
+        }
+      },
+      "sha256": "1f238f10d26e4701559f73a69b22e1e192a6fa20abdd76f57a7054566780aa89",
+      "source": "https://files.pythonhosted.org/packages/10/ab/96e2d06c909ba07941d6d303f23624e46751a54d6fd358069275f982168c/yara_python-4.5.4-cp312-cp312-macosx_15_0_x86_64.whl"
+    }
+  }
+}

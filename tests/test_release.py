@@ -473,6 +473,11 @@ class EvidenceTests(unittest.TestCase):
         self.assertEqual(result["imports"], ["@loader_path/other.dylib"])
         self.assertEqual(result["minimum_macos"], "15.0")
         self.assertFalse(result["above_macos_15"])
+        intel = blob.replace(b"ARM64", b"X86_64")
+        self.assertEqual(native_links.mac_requirements(intel, cpu="x86_64"), result)
+        for cpu in ("x86_64", "unknown", ".*"):
+            with self.subTest(cpu=cpu), self.assertRaises(RuntimeError):
+                native_links.mac_requirements(blob, cpu=cpu)
         for version in (b"15.0.1", b"15.1", b"16.0"):
             self.assertTrue(
                 native_links.mac_requirements(blob.replace(b"15.0", version))[

@@ -121,14 +121,22 @@ target. The earlier baseline is unchanged.
 
 ## Private release review
 
+**22 December 2026 · Current scope.** The repository is public as a source
+preview. The owner accepted the retained historical contact metadata for
+that scope. This supersedes the earlier visibility hold, not the review
+of final release contents. No installer or stable release is authorized
+by that decision. E07 remains open for release artifacts. At 305a2c9 the
+reachable history check covered 178 commits with zero non-noreply author
+or committer addresses. It cannot certify deletion of unreachable objects.
+
 **21 December 2026 · E07 still open.** All 145 rewritten commits retained
 their file trees, messages and parent relationships. The sanitized clone
 passed content checks on 720 unique blobs with zero non-noreply author
 or committer addresses. Current documentation uses the remapped revisions.
 Historical result files retain the original identifiers. Do not merge an
 old clone back into this history. A direct, authenticated lookup still
-returned old metadata after the rewrite. Keep the repository private until
-server retention and the final release contents have been reviewed.
+returned old metadata after the rewrite. At that point publication was on hold
+pending review of server retention and release contents.
 
 **E06 · 83e76af, 13 December 2026.** The non-shallow checkout had one
 branch, main, no tags and one corresponding advertised remote ref.

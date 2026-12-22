@@ -1586,3 +1586,33 @@ unchanged advisory results. No scanner dependency changed.
 | macOS ARM64 experimental archive | `702472547faa88d8b3a605fe59464b4e99292603a5913dab6e8a8a5426dc962a` |
 | Linux ARM64 experimental archive | `89cbcb98abc54a9b3469c9fe6c624fd9d68eff5c6396c15aa2730750569d0a07` |
 | Review SHA256SUMS | `214d7417358bc2020bdaa8fe75dec22ba0be36daba16b05019b0b02ccf67e207` |
+
+### Mac YARA wheel alternatives
+
+22 December 2026 · Switching from the pinned macOS 15 Apple Silicon wheel
+to the macOS 14 build would **not** remove the OpenSSL 3.5.0 marker.
+Both extensions name their bundled libcrypto in the loader commands.
+The library digests differ. This is not a determination of patch status.
+
+| CPython 3.12 wheel | Native files | Direct dependencies of the YARA extension |
+|---|---:|---|
+| macOS 14 ARM64 | 2 | libSystem, bundled libcrypto |
+| macOS 15 ARM64 (pinned) | 2 | libSystem, bundled libcrypto |
+| macOS 14 x86-64 | 1 | libSystem |
+| macOS 15 x86-64 | 1 | libSystem |
+
+[Wheel sources, exact hashes and header results](../results/mac-yara-candidates-dev30.json).
+The four Mac filenames and hashes came from [PyPI's yara-python 4.5.4
+file list](https://pypi.org/project/yara-python/4.5.4/#files). Two offline
+passes over the verified wheels produced identical results. For each native
+member, the comparison used the [marker reader](../scripts/crypto_markers.py)
+and [Mach-O checks](../scripts/native_links.py) on LLVM private headers
+for the declared CPU, excluding a library's own install name. Both Intel
+extensions lacked the reviewed version marker. Neither a missing marker
+nor a shorter import list establishes the absence of static code or the
+availability of equivalent scanner features. No candidate was installed
+by this comparison. The runtime lock and Intel support status are unchanged.
+
+The release suite passed 29/29, including CPU mismatch and unsupported
+CPU controls. The default remains ARM64. The four-lock native review
+reproduced the [earlier import inventory digest](#mac-companion-libraries).
