@@ -3,9 +3,22 @@ from unittest.mock import patch
 from types import SimpleNamespace
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
-import audit as A
-import discovery as D
+INSTALLED = "--installed" in sys.argv
+if INSTALLED:
+    sys.argv.remove("--installed")
+    from mavris import audit as A, discovery as D, incidents, triage, worker as w
+
+    if not __debug__ or sys.prefix == sys.base_prefix or not all(
+        Path(module.__file__).resolve().is_relative_to(Path(sys.prefix).resolve())
+        for module in (A, D, incidents, triage, w)
+    ):
+        raise RuntimeError("Expected the installed modules from a disposable venv")
+    A.check_package()
+else:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "app"))
+    import audit as A
+    import discovery as D
+    import incidents, triage, worker as w
 
 
 def gg():
@@ -86,6 +99,8 @@ class TestAudit(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         self.b = Path(tmp.name).resolve()
+        if INSTALLED:
+            self.enterContext(patch.object(A, "BASE", self.b))
         self.d = self.b / "models"
         self.d.mkdir()
         (self.b / "reports").mkdir()
@@ -365,8 +380,6 @@ class TestAudit(unittest.TestCase):
         self.assertNotIn("sha256", result)
 
         # Test each side of the descriptor/path check independently.
-        import worker as w
-
         selected = Path(result["physical"])
         sibling = self.put("second.safetensors", selected.read_bytes())
         expected = A.host.artifact_identity(selected.stat())[:5]
@@ -507,8 +520,6 @@ class TestAudit(unittest.TestCase):
         self.assertIn("COD-001", self.codes)
 
     def test169_worker_input(self):
-        import worker as w
-
         selected = self.put("input.bin", b"012345")
         link = self.d / "alias"
         link.symlink_to(selected)
@@ -523,7 +534,6 @@ class TestAudit(unittest.TestCase):
 
     def test168_header_windows(self):
         import hashlib
-        import worker as w
 
         boundary = 4 << 20
         offsets = [boundary - 128, boundary - 2, boundary + 96]
@@ -1151,7 +1161,6 @@ class TestAudit(unittest.TestCase):
         self.assertNotIn("TPL-102", self.codes)
 
     def test50_quantized_formats_and_scales(self):
-        import worker as w
         from gguf import GGMLQuantizationType as T, GGML_QUANT_SIZES
 
         fields = {
@@ -1189,8 +1198,6 @@ class TestAudit(unittest.TestCase):
                             self.assertEqual(bad[0][2], f"x @ {offset}")
 
     def test51_budget_reaches_last_tensor(self):
-        import worker as w
-
         raw = struct.pack("<1000f", *([1] * 999 + [float("nan")]))
         with patch.object(w, "out", dict(issues=[]), create=True):
             w.numerical(
@@ -1205,8 +1212,6 @@ class TestAudit(unittest.TestCase):
             self.assertEqual(w.out["issues"][0][2], "9 @ 3996")
 
     def test52_budget_gap_and_unknown_integer(self):
-        import worker as w
-
         with patch.object(w, "out", dict(issues=[]), create=True):
             w.numerical(
                 io.BytesIO(b"\xff" * 12),
@@ -1223,8 +1228,6 @@ class TestAudit(unittest.TestCase):
             self.assertEqual(sum(x[3] == "INCOMPLETE" for x in w.out["issues"]), 2)
 
     def test53_late_block_survives_cap(self):
-        import worker as w
-
         with patch.object(w, "out", dict(issues=[]), create=True):
             for _ in range(105):
                 w.issue("WGT-001", "fixture")
@@ -1306,7 +1309,7 @@ class TestAudit(unittest.TestCase):
         self.put(trust=True)
         self.assertEqual(self.scan(), "PASS")
         self.args.quick = True
-        with patch("triage.probe", side_effect=OSError):
+        with patch.object(triage, "probe", side_effect=OSError):
             self.scan()
             self.assertIn("COV-101", self.codes)
         self.scan()
@@ -2013,7 +2016,6 @@ class TestAudit(unittest.TestCase):
             self.assertTrue(self.m["changes"]["policy_changed"])
 
     def test61_affine_order_all_widths(self):
-        import worker as w
         import numpy as np
 
         for bits in (1, 2, 3, 4, 5, 6, 8):
@@ -2359,9 +2361,7 @@ class TraceTests(unittest.TestCase):
         return str(p)
 
     def verify(self, *paths):
-        from incidents import correlate
-
-        return correlate(self.a, paths, self.codes, [])
+        return incidents.correlate(self.a, paths, self.codes, [])
 
     def test77_distinct_actions_and_private_ids(self):
         result = self.verify(self.trace("load", "request", "file_write"))
@@ -2453,10 +2453,8 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(self.verify(str(self.root / "missing"))["status"], "UNKNOWN")
 
     def test83_runtime_logs_are_not_trusted_exports(self):
-        from incidents import correlate
-
         p = self.trace("load", "request", "process_exec")
-        result = correlate(self.a, [], self.codes, [p])
+        result = incidents.correlate(self.a, [], self.codes, [p])
         self.assertEqual(result["status"], "POSSIBLE")
         self.assertFalse(result["load_observed"])
         self.assertFalse(result["execution_linked"])
@@ -2470,8 +2468,6 @@ class TraceTests(unittest.TestCase):
             self.assertIn(str(p), result["unreadable"])
 
     def test85_scoped_native_leads_not_execution(self):
-        import incidents
-
         specs = []
         for kind, body in [
             ("shell", ": 1767225600:0;placeholder private-test-value"),
@@ -2495,8 +2491,6 @@ class TraceTests(unittest.TestCase):
         self.assertEqual(result["evidence"][0]["time"], "2026-01-01T00:00:00+00:00")
 
     def test86_conflicting_evidence_sources_rejected(self):
-        import incidents
-
         source = self.trace("load")
         with self.assertRaises(ValueError):
             incidents.validate_config(
@@ -2513,8 +2507,6 @@ class TraceTests(unittest.TestCase):
             )
 
     def test87_unrelated_evidence_excluded(self):
-        import incidents
-
         result = incidents.correlate(
             self.a,
             [],
@@ -2531,8 +2523,6 @@ class TraceTests(unittest.TestCase):
         self.assertFalse(result["evidence"])
 
     def test88_permissions_not_execution(self):
-        import incidents
-
         result = incidents.impact(
             dict(id=self.code, behavior="download and execute content"),
             {"shell": False},

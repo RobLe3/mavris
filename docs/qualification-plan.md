@@ -37,7 +37,7 @@ Refresh source and wheel pins after reviewing packaged README changes.
 
 ## Order and evidence
 
-1. **Reopened: macOS arm64 baseline.** Verify the [metadata correction](platform-support.md#dev38-metadata-inspection) for A16 and A18. See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),
+1. **Reopened: macOS arm64 baseline.** [A16 rechecks](../results/STATUS.md#dev38-mac-candidate-recheck) cover the [metadata correction](platform-support.md#dev38-metadata-inspection). Complete A18 separately. See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),
    preserve the original 30 cases and extensions, check installation and sandbox
    positive and negative controls, reconcile full inventory and real read-only
    reassessment, and record the precise revision and limitations. No changes

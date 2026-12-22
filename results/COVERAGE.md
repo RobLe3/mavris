@@ -113,6 +113,10 @@ absent from a later result is not necessarily resolved.
 
 ## A18 · macOS engineering qualification, 13 December 2026
 
+> **22 December 2026:** The following decision is historical. T175–176
+> reproduced a metadata inspection defect in rc15. The [dev38 recheck](STATUS.md#dev38-mac-candidate-recheck)
+> covers the correction, not the existing installation. A18 is reopened.
+
 **QUALIFIED for the existing per-user deployment only:** MAVRIS 1.0.0-rc15,
 [15e8509](https://github.com/RobLe3/mavris/commit/15e8509), macOS 27.2.1
 arm64, CPython 3.12.8 and the 89 release pins. This decision covers the

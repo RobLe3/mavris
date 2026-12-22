@@ -478,3 +478,82 @@ No model execution, new comprehensive scan or incident investigation.
 A16 records this revision's evidence. Reopen for material changes to the
 candidate. A18 remains a distinct requirement review, not a model approval
 quota or authorization to release.
+
+## Dev38 Mac candidate recheck
+
+**22 December 2026 · [e5579ec](https://github.com/RobLe3/mavris/commit/e5579ec) ·
+macOS 27.3 arm64 · CPython 3.12.16.** This record applies to the
+[dev38 wheel](../docs/licensing.md#dev38-packaging) in a disposable
+environment. The installed rc15 deployment has not changed. Its original
+results remain historical, including the [false PASS](../docs/platform-support.md#dev38-metadata-inspection)
+reproduced after qualification.
+
+**Local scope.** The metadata check used the prior inventory as a selection
+list, not proof of current identity. A restricted local probe called the
+installed worker’s static metadata inspector on JSON, GGUF key/value data and
+bounded Safetensors headers. It checked the current open file and pathname
+against a fresh filesystem identity before and after each read. A changed
+device number was not counted as evidence of unchanged bytes. Two inert
+positive controls confirmed that the probe could see an instruction both
+under a token field name and under an ordinary name.
+
+| Selected inputs | Distinct reads | Shared associations | Missing locations |
+|---|---:|---:|---:|
+| Safetensors headers | 108 | 1 | 3 |
+| GGUF metadata | 24 | 0 | 0 |
+| JSON sidecars | 140 | 9 | 17 |
+| Manifests | 5 | 0 | 0 |
+
+Of the fields with token-related names, the worker recognized 55 token
+tables and inspected 45 other values. No instruction marker was reported.
+Eight custom-code references and one coverage gap remained visible in the
+metadata results. The 20 missing locations remain unverified. These counts
+are not a new inventory, file fingerprints, package decisions or an estimate
+of detection accuracy. No model was loaded for inference.
+
+**End-to-end check.** Two small packages from the previous Mac recheck
+were inspected with the installed wheel and a temporary home. All six
+fresh SHA-256 values matched the prior records. Both recommendations and
+finding ID counts agreed with rc15. The GGUF case remained REVIEW (exit
+10); the sharded-package case remained INCOMPLETE (exit 30). Together the
+two full runs hashed 398,778,145 bytes, not total process I/O. Both full
+reports passed [registry and HTML reconciliation](../tests/evidence_check.py).
+
+The legacy command’s incremental run reused the GGUF assessment with zero
+bytes hashed and the explicit metadata-only label. It retried the incomplete
+package, hashing 314,671,521 bytes. Quick reported NO_NEW_SIGNAL for both
+and returned 30, not approval. The full-only verifier rejects incremental
+reports by design. Separate checks compared each of the six JSON results
+with the stored model, run status, summary and escaped HTML model section.
+The two commands agreed on help, doctor, history and findings when started
+outside the checkout. The original configuration, SQLite file and 104
+reports matched their pre-check fingerprints; SQLite integrity returned
+`ok`. This does not qualify an in-place upgrade or establish that a previous
+PASS on any other package was valid.
+
+**Installed regression controls.** Run the shared suite from the checkout
+with the Python interpreter in a disposable, hash-verified wheel environment:
+
+    "$VENV/bin/python" -IB tests/test_audit.py --installed
+    "$VENV/bin/python" -IB tests/controls.py --installed --loopback
+
+Without `--installed`, the shared suite imports the checkout. Setting an
+environment variable alone never established that the installed audit
+implementation was under test. The explicit switch loads the package,
+checks its location and file record and directs worker scratch space to
+each test’s temporary state. Matching the local installation record
+detects drift but does not authenticate a publisher.
+
+The Mac wheel passed 176/176, including the original 30 cases and T175–176.
+The installed isolation controls could read the selected marker. They
+denied sibling reads, input modification, extra file writes, loopback bind
+and fork, while the corresponding unrestricted operations succeeded.
+Local TCP and UDP messages reached both IPv4 and IPv6 listeners before
+and after restriction, not during it. These tests cover the scanner
+worker, not all installer subprocesses. See the [build record](../docs/platform-support.md#dev38-metadata-inspection)
+for additional package, reporting and upgrade tests.
+
+A16 applies only to this tested candidate. A18 still requires a separate
+decision on the Mac release. No installer qualification, model approval,
+registry migration or update to an existing installation follows from
+these checks.

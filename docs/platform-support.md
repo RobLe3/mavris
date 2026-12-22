@@ -1245,8 +1245,17 @@ nested code and template findings, and a negative control containing the
 same words in actual tokenizer data. Dev38 checks the location and shape
 of token tables. It reports REVIEW for the marked file, not confirmed
 malware or execution. This does not detect every instruction encoded as
-tokens. The A16 and A18 gates are open for the corrected Mac candidate;
-the earlier test records still describe the versions that produced them.
+tokens. The [A16 recheck](../results/STATUS.md#dev38-mac-candidate-recheck)
+covers the corrected candidate. A18 remains open. The earlier records
+still describe the versions that produced them.
+
+The dev38 wheel also passed 176/176 shared cases with `--installed` on
+Debian 13 ARM64 (CPython 3.12.13). The offline container had no checkout
+of `app/` or `signatures/`. The installed control suite verified a readable
+selected input, denied sibling reads, input modification, extra file
+writes, socket creation and fork. Local IPv4 and IPv6 TCP and UDP delivery
+worked outside the scanner restrictions before and after the denial
+checks. This is not a test of another Linux distribution or architecture.
 
 The shared suite passed 176/176 on Apple Silicon and 176/176 in a
 Debian 13 ARM64 container with networking disabled. Mac setup passed
