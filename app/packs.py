@@ -182,26 +182,10 @@ def main(argv):
         audit.check_package()
     deps = audit.dependency_status()
     require(deps["state"] == "matched", "dependency verification failed")
-    from platformdirs import PlatformDirs
-
-    expected = PlatformDirs("mavris", appauthor=False).user_data_path
-    legacy = Path.home() / ".local/share/model-audit"
-    if sys.platform == "darwin":
-        require(
-            not legacy.is_symlink() and not legacy.exists(),
-            "legacy state: signed management unavailable",
-        )
-    require(
-        host.local_check()(expected)
-        and expected.resolve() == expected
-        and (expected / "registry.sqlite3").is_file(),
-        "initialize a fresh wheel installation with --doctor first",
-    )
-    base = host.package_state(audit.CODE)
-    require(base == expected, "state binding mismatch")
-    with (base / "audit.lock").open("a") as lock:
-        host.lock_exclusive(lock)
-        with contextlib.closing(audit.dbopen(base)) as db:
+    base = host.package_state(audit.CODE, existing_wheel=True)
+    with host.audit_lock(base):
+        host.check_state_files(base)
+        with contextlib.closing(audit.dbopen(base, existing=True)) as db:
             require(
                 db.execute("PRAGMA quick_check").fetchone() == ("ok",),
                 "registry integrity check failed",

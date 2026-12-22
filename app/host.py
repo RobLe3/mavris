@@ -71,10 +71,29 @@ def unsupported(info):
     return None
 
 
-def lock_exclusive(stream):
+def audit_lock(state):
+    """Return a held lock only if the private pathname still names our descriptor."""
     import fcntl
 
-    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    path = state / "audit.lock"
+    fd = os.open(path, os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    try:
+        info = os.fstat(fd)
+        if not stat.S_ISREG(info.st_mode):
+            raise RuntimeError("invalid audit lock")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        current = path.lstat()
+        if (
+            not os.path.samestat(info, current)
+            or current.st_uid != os.getuid()
+            or current.st_nlink != 1
+            or current.st_mode & 0o077
+        ):
+            raise RuntimeError("unsafe or replaced audit lock")
+        return os.fdopen(fd, "r+")
+    except BaseException:
+        os.close(fd)
+        raise
 
 
 def rss_kib(process):
@@ -239,7 +258,7 @@ def managed_binding(state):
         raise BindingError() from exc
 
 
-def package_state(code):
+def package_state(code, *, existing_wheel=False):
     """Separate wheel assets and user state. Never fork an existing registry."""
     from platformdirs import PlatformDirs
 
@@ -247,6 +266,16 @@ def package_state(code):
         raise RuntimeError("an isolated application environment is required")
     legacy = Path.home() / ".local/share/model-audit"
     fresh = PlatformDirs("mavris", appauthor=False).user_data_path
+    if existing_wheel:
+        # Signature management must not initialize a new registry or use legacy data.
+        if sys.platform == "darwin" and (legacy.is_symlink() or legacy.exists()):
+            raise RuntimeError("legacy state: signed management unavailable")
+        if not (
+            local_check()(fresh)
+            and fresh.resolve() == fresh
+            and (fresh / "registry.sqlite3").is_file()
+        ):
+            raise RuntimeError("initialize a fresh wheel installation with --doctor first")
     if sys.platform == "linux" and not local_check()(fresh):
         raise RuntimeError("unverified Linux state filesystem")
     managed = managed_binding(fresh)

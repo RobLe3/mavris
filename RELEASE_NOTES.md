@@ -1,10 +1,14 @@
-# MAVRIS 1.1.0.dev31 · source preview
+# MAVRIS 1.1.0.dev32 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
 in a clean user account. Keep an existing legacy Mac deployment in place.
 
 ## What changed
+
+Setup and scans now reject linked, shared or replaced lock files. If a
+second request is active, wait for it to finish. Do not delete the lock.
+Signature management never creates a missing registry.
 
 Custom source findings now show where a marker appears and whether it
 matches Python call syntax. Use [the source review guide](README.md#understanding-custom-model-code)
@@ -53,7 +57,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev31-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev32-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.

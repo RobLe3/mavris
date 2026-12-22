@@ -18,6 +18,43 @@ import offline_cli
 
 
 class SetupTests(unittest.TestCase):
+    def test_private_lock_identity(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "setup.lock"
+            with setup.lock(path):
+                with self.assertRaises(RuntimeError), setup.lock(path):
+                    self.fail("competing lock acquired")
+            other = root / "other"
+            os.link(path, other)
+            with self.assertRaises(RuntimeError), setup.lock(path):
+                self.fail("hard link accepted")
+            other.unlink()
+            path.chmod(0o644)
+            with self.assertRaises(RuntimeError), setup.lock(path):
+                self.fail("public lock accepted")
+            path.chmod(0o600)
+            original = fcntl.flock
+
+            def replace(fd, flags):
+                original(fd, flags)
+                path.rename(other)
+                path.touch(mode=0o600)
+
+            with patch.object(fcntl, "flock", replace):
+                with self.assertRaises(RuntimeError), setup.lock(path):
+                    self.fail("replacement accepted")
+            path.unlink()
+            path.symlink_to(other)
+            with self.assertRaises(OSError), setup.lock(path):
+                self.fail("symlink accepted")
+            path.unlink()
+            other.rename(path)
+            with setup.lock(path):
+                pass  # Failed acquisition released the original descriptor.
+
     def test_installed_members_match_only_the_staged_bytes(self):
         with tempfile.TemporaryDirectory() as d:
             home = Path(d).resolve()

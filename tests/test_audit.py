@@ -32,6 +32,50 @@ def sf(shape=None, offsets=None, overlap=False):
 
 
 class TestAudit(unittest.TestCase):
+    def test_signature_registry_must_exist(self):
+        with contextlib.closing(A.dbopen(self.b, existing=True)) as db:
+            self.assertEqual(db.execute("PRAGMA quick_check").fetchone(), ("ok",))
+        with self.assertRaises(A.sqlite3.OperationalError):
+            A.dbopen(self.d, existing=True)
+        self.assertFalse((self.d / "registry.sqlite3").exists())
+
+    def test_private_lock_identity(self):
+        import fcntl
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            path = root / "audit.lock"
+            with A.host.audit_lock(root):
+                with self.assertRaises(BlockingIOError), A.host.audit_lock(root):
+                    self.fail("competing lock acquired")
+            other = root / "other"
+            os.link(path, other)
+            with self.assertRaises(RuntimeError), A.host.audit_lock(root):
+                self.fail("hard link accepted")
+            other.unlink()
+            path.chmod(0o644)
+            with self.assertRaises(RuntimeError), A.host.audit_lock(root):
+                self.fail("public lock accepted")
+            path.chmod(0o600)
+            original = fcntl.flock
+
+            def replace(fd, flags):
+                original(fd, flags)
+                path.rename(other)
+                path.touch(mode=0o600)
+
+            with patch.object(fcntl, "flock", replace):
+                with self.assertRaises(RuntimeError), A.host.audit_lock(root):
+                    self.fail("replacement accepted")
+            path.unlink()
+            path.symlink_to(other)
+            with self.assertRaises(OSError), A.host.audit_lock(root):
+                self.fail("symlink accepted")
+            path.unlink()
+            other.rename(path)
+            with A.host.audit_lock(root):
+                pass  # Failed acquisition released the original descriptor.
+
     def setUp(self):
         runtime = patch.object(D, "runtime", return_value=[])
         runtime.start()

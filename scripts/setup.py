@@ -18,9 +18,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev31"
+VERSION = "1.1.0.dev32"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "d790f88b9136e2bab7bf61f618a62691562f1c8a633adfe2c8e3019db73fda12"
+DIGEST = "135f58e33f2ab34ef6a3c3079a288a52927b807907f01b6aee98126d08f2d812"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -432,14 +432,13 @@ def lock(path):
         os.open(path, os.O_NOFOLLOW | os.O_CREAT | os.O_RDWR | os.O_NONBLOCK, 0o600),
         "r+",
     ) as stream:
-        require(
-            path.is_file() and os.fstat(stream.fileno()).st_uid == os.getuid(),
-            "Invalid lock",
-        )
+        info = os.fstat(stream.fileno())
+        require(private_file(path)[:2] == (info.st_dev, info.st_ino), "Invalid lock")
         try:
             fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
             raise RuntimeError("Setup or audit active; retry when finished") from exc
+        require(private_file(path)[:2] == (info.st_dev, info.st_ino), "Replaced lock")
         yield
 
 

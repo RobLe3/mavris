@@ -1008,3 +1008,28 @@ source-marker assertion. All 29 normalized rows matched the Mac results.
 The offline run verified 226 archive entries. The Linux observer saw both
 grandchild controls and no covered egress attempts during setup. These
 results do not cover native x86-64 or Windows.
+
+## Dev32 registry and lock controls
+
+The host adapter selects the state directory for scans and signature
+management. Only scans and administrative setup can initialize a registry.
+Signature commands require an existing wheel registry and open it in
+SQLite read-write mode without creation. They refuse legacy Mac state.
+
+On macOS 27.3 and Debian 13 ARM64 (local container), the 168-test audit
+run passed on each host. A separate `test_signature_registry_must_exist`
+control opened a real disposable database and rejected a missing one
+without recreating it. The two `test_private_lock_identity` controls
+in test_audit.py and test_setup.py accepted an ordinary private lock,
+refused a competing request, hard link, symlink, public permissions and
+replacement during acquisition, then reacquired the original file.
+These are acquisition checks, not protection against a malicious account
+owner changing files later.
+
+Installed [dev32](licensing.md#dev32-packaging) wheels passed packs_cli.py
+on both hosts. A missing registry stayed missing, a second hard link to
+the audit lock stopped both signature listing and the legacy history
+command with exit 40, and listing succeeded after removing the alias.
+The 29 normalized wheel_cli.py rows matched across both hosts (SHA-256
+`79b344e62553f970f463446817053965e231ec550bacfe433d1303bc0831a0f8`).
+This does not qualify Windows filesystems or process isolation.

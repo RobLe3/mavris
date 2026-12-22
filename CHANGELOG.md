@@ -4,6 +4,13 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev32 · source preview
+
+- Verify that setup, scans and signature management hold a private lock
+  on the expected file. Reject links and replacements during acquisition.
+- Resolve signature management paths through the host adapter. Require
+  an existing registry even if it disappears just before SQLite opens it.
+
 ## 1.1.0.dev31 · source preview
 
 - Clarify the limits of sandboxing, hash verification and numerical

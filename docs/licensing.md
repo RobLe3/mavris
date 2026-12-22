@@ -1679,3 +1679,20 @@ other private information, or sensitive data in a future release.
 synthetic build, wrong manifest digest, private and escaping paths,
 owner metadata, synthetic token, substituted wheel, divergent inventory
 and incorrect inner manifest. Both candidates remain unsigned and private.
+
+## Dev32 packaging
+
+22 December 2026 · Unsigned test builds only. The host adapter now checks
+private lock identity. Source and wheel contents passed
+their allowlists, six XML SBOMs validated and all 214 manifest entries
+matched. The [native advisory review](#openssl-advisory-comparison)
+remains open. No scanner dependency changed.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `fc1a06a181b96357cad87c4776ea29d7a6a301c5026d30f6f85621d0c2dfb9f7` |
+| Wheel | `135f58e33f2ab34ef6a3c3079a288a52927b807907f01b6aee98126d08f2d812` |
+| Setup script (checkout) | `a12030fb92e28424c4a35fc2c01caf88b1f41317626e73e391c44cd390845b81` |
+| macOS ARM64 experimental archive | `3bc06267da39fbeea1fca95b1e16c5be6f4f31919a552cbb4b1e983c8c7bb0cd` |
+| Linux ARM64 experimental archive | `46b83991b947461fe779949bb34216e74519c9ccf68c7948ba59b5366307ef38` |
+| Review SHA256SUMS | `aa8f56ce67fd17617290c8dae9a53977142e49a9841c982b1d6a321ff386f66b` |

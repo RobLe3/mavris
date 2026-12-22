@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev31"
+APP = "1.1.0.dev32"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1090,9 +1090,9 @@ def cli():
     return args
 
 
-def dbopen(base):
+def dbopen(base, *, existing=False):
     path = base / "registry.sqlite3"
-    if __package__ and host.managed_binding(base):
+    if (__package__ and host.managed_binding(base)) or existing:
         db = sqlite3.connect(path.as_uri() + "?mode=rw", uri=True)
     else:
         db = sqlite3.connect(path)
@@ -1839,8 +1839,13 @@ def main():
         BASE = host.package_state(CODE)
     elif args.doctor:
         say("Source checkout: wheel RECORD verification not applicable")
-    lock = open(BASE / "audit.lock", "a")
-    host.lock_exclusive(lock)
+    with host.audit_lock(BASE):
+        if __package__:
+            host.check_state_files(BASE)
+        return locked_request(args)
+
+
+def locked_request(args):
     db = dbopen(BASE)
     if args.history:
         for row in db.execute(

@@ -51,6 +51,18 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not state.exists()
     cli("--doctor")
     assert sig("list")["keys"] == []
+    registry = state / "registry.sqlite3"
+    saved = home / "saved.sqlite3"
+    registry.rename(saved)
+    sig("list", code=40)
+    assert not registry.exists()
+    saved.rename(registry)
+    alias = home / "alias"
+    alias.hardlink_to(state / "audit.lock")
+    sig("list", code=40)
+    cli("--history", code=40, alias=True)
+    alias.unlink()
+    assert sig("list")["keys"] == []
     with (state / "audit.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
         sig("pin", *scope, fixture.key.hex(), code=40)
