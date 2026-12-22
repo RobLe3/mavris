@@ -2462,3 +2462,56 @@ The [OpenSSL review](#openssl-advisory-comparison) remains open. A loaded
 library does not establish that an affected function ran. Final snapshots
 can miss transient loads and do not establish symbol resolution or what
 other formats will load.
+
+### Dev35 Mac YARA replacement trial
+
+**Private experiment, not an installer option.** The [optimized local YARA
+build](#mac-yara-scanner-comparison) removed one library from the final
+worker snapshots without changing the 29 normalized fixture results.
+This does not make the Python environment OpenSSL-free.
+
+| Inert input | [Standard dev35](../results/mac-images-dev35.json) | [Local trial](../results/mac-images-dev35-trial.json) |
+|---|---:|---:|
+| Python comment | 4 | 3 |
+| Single-tensor GGUF | 9 | 8 |
+| Single-tensor Safetensors | 9 | 8 |
+| Import control | 12 | 11 |
+
+On Apple Silicon, macOS 27.3 and CPython 3.12.16, the only difference
+in the lists of loaded wheel images was the absence of YARA's bundled
+libcrypto. A separate Homebrew libcrypto 3.5.10 was still visible in all
+three scans in both environments. These are end-of-run observations, not
+a trace of every call or evidence that all advisories have been resolved.
+
+The trial used a disposable copy of 8d2f4a7. It changed only the Mac
+YARA wheel pin and local source label, the corresponding runtime lock
+and native member checks, and the application version for the wheel.
+The separate offline test installer accepted only local wheels and
+pinned that wheel and the revised lock and source list. The public
+installer does not accept this build. No change to either scanner's
+inspection logic was required.
+
+| Review input | SHA-256 |
+|---|---|
+| MAVRIS 1.1.0.dev35+yara15opt wheel | `ced3c987edc5551533f4d1ce91900eb05c836781284823688aa38dc4eadd5992` |
+| Local YARA 4.5.4 wheel | `8137e8ea42b266798d52358e3ea514b15be25474a368d71abb20e988f408ba63` |
+| Normalized wheel cases, both builds | `79b344e62553f970f463446817053965e231ec550bacfe433d1303bc0831a0f8` |
+
+For the trial only, run the [probe](../tests/native_images.py) from the
+reference checkout with the separate trial environment's Python:
+
+    /path/to/trial/bin/python -IB tests/native_images.py --mac-yara-trial /path/to/dev35/macos-arm64/inventory.json
+
+This mode requires the exact standard inventory and trial lock. It checks
+the replacement extension, requires the old library directories to be
+absent and verifies all 158 native members before and after the probe.
+Two trial runs matched. Both cross-checks failed as required: the trial
+mode refused the standard environment and normal mode refused the trial.
+The standard Mac probe reproduced the published result.
+
+All 33 signature tests passed in the trial environment. The
+[upgrade and reuse checks](experimental-setup.md#dev35-scanner-replacement)
+also passed. The trial omits the optional hash module and PE Authenticode
+parser. The tested cases do not establish equivalence for all YARA users,
+compatibility on macOS 15, redistribution rights or approval of the build
+and delivery process.

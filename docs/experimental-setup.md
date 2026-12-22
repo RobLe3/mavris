@@ -1422,3 +1422,28 @@ exercise reset configuration, verified retained history and publisher
 pins after reinstall, refused unsafe removals, then confirmed purge of
 the test state while retaining the synthetic model. Linux also used
 `--linux-egress-control`. Neither exercise touched a real user's registry.
+
+## Dev35 scanner replacement
+
+The [same-version YARA exercise](#same-version-yara-replacement-on-apple-silicon)
+now checks what happens to incremental assessment after an upgrade.
+On 22 December 2026 a disposable Apple Silicon environment moved from
+dev35 to the [private trial](licensing.md#dev35-mac-yara-replacement-trial).
+Both reported YARA 4.5.4. The dependency lock, native extension and
+application build changed. This does not isolate a single cause of cache
+invalidation.
+
+The first pair of incremental scans followed a full investigation.
+Turning investigation off changed the policy. MAVRIS hashed both fixture
+files, then reused their metadata on the next identical request. After
+upgrade and repair, the same request required fresh hashes for both
+files despite unchanged file metadata. The next request again reused
+the evidence with zero fingerprint bytes read. All four incremental
+results retained the synthetic indicator and BLOCK decision.
+
+The [test](../tests/setup_cli.py) checked the original four database
+runs, assessments, HTML and JSON reports, supplemental rule and fixture
+bytes against the recorded baseline after the two additional runs.
+The previous release survived an interrupted upgrade and an invalid
+configuration. Repair restored the missing extension and launcher.
+Uninstallation preserved all six runs and the unrelated marker.

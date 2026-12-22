@@ -105,7 +105,9 @@ def loaded(names, root, expected):
             if member not in expected:
                 raise ValueError("unaccounted wheel image")
             found.add(member)
-        elif path.name in {Path(k).name for k in expected if companion(k)}:
+        elif path.name == "libcrypto.3.dylib" or path.name in {
+            Path(k).name for k in expected if companion(k)
+        }:
             resolved = path.resolve(strict=True)
             match = re.fullmatch(
                 r"/opt/homebrew/Cellar/openssl@3/([0-9._]+)/lib/libcrypto[.]3[.]dylib",
@@ -141,7 +143,33 @@ def negative_controls():
             raise ValueError("unexpected image accepted")
 
 
-def measure(inventory):
+def compare_trial(root, expected, raw, linux):
+    """One private Mac experiment. Keep the release inventory unmodified."""
+    if (
+        linux
+        or hashlib.sha256(raw).hexdigest()
+        != "daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece"
+    ):
+        raise ValueError("trial requires the dev35 Mac reference inventory")
+    lock = root / "mavris/requirements.lock"
+    if (
+        lock.resolve(strict=True) != lock
+        or digest(lock)
+        != "55f662c122ee25276ecb6fddb826bb706ac3d764b542b7ea41da3067f76e1c14"
+    ):
+        raise ValueError("wrong scanner trial lock")
+    for folder in ("yara_python.dylibs", "yara_python.libs"):
+        if (root / folder).exists() or (root / folder).is_symlink():
+            raise ValueError("unexpected YARA library directory")
+    trial = expected.copy()
+    del trial["yara_python.dylibs/libcrypto.3.dylib"]
+    trial["yara.cpython-312-darwin.so"] = (
+        "bd55ddbd3487ac8ce367d4712517c62f2bed546f881e0aec620091028960e2e8"
+    )
+    return trial
+
+
+def measure(inventory, trial=False):
     negative_controls()
     root = Path(sysconfig.get_path("platlib")).resolve(strict=True)
     checkout = Path(__file__).resolve().parents[1]
@@ -180,14 +208,16 @@ def measure(inventory):
         if expected.keys() & members.keys():
             raise ValueError("duplicate native member")
         expected.update(members)
+    if trial:
+        expected = compare_trial(root, expected, raw, linux)
     verify(root, expected)
     companions = {k for k in expected if companion(k)}
     crypto = "yara_python.dylibs/libcrypto.3.dylib"
     if linux:
         crypto = "yara_python.libs/libcrypto-a9ea90e2.so.1.1"
     if (len(expected), len(companions)) != (
-        (160, 6) if linux else (159, 5)
-    ) or crypto not in companions:
+        (160, 6) if linux else (158, 4) if trial else (159, 5)
+    ) or (crypto in companions) == trial:
         raise ValueError("review changed native inventory")
     from mavris import isolation
 
@@ -261,7 +291,7 @@ def measure(inventory):
                 raise ValueError("unexpected preloaded wheel image")
             seen, host = loaded(after, root, expected)
             if (
-                crypto not in seen
+                (crypto in seen) == trial
                 or control
                 and not companions <= seen
                 or fmt == "safetensors"
@@ -278,8 +308,19 @@ def measure(inventory):
     print(
         json.dumps(
             dict(
-                wheel=data["mavris"]["sha256"],
-                inventory=hashlib.sha256(raw).hexdigest(),
+                **(
+                    dict(
+                        profile="PRIVATE_MAC_YARA_TRIAL",
+                        reference_inventory=hashlib.sha256(raw).hexdigest(),
+                        trial_lock=digest(root / "mavris/requirements.lock"),
+                        trial_extension=expected["yara.cpython-312-darwin.so"],
+                    )
+                    if trial
+                    else dict(
+                        wheel=data["mavris"]["sha256"],
+                        inventory=hashlib.sha256(raw).hexdigest(),
+                    )
+                ),
                 python=platform.python_version(),
                 **(
                     {
@@ -300,6 +341,11 @@ def measure(inventory):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("inventory", type=Path)
+    parser.add_argument(
+        "--mac-yara-trial",
+        action="store_true",
+        help="Check the exact local dev35 trial against the standard Mac inventory; not release verification",
+    )
     args = parser.parse_args()
     if (
         (sys.platform, platform.machine())
@@ -308,4 +354,4 @@ if __name__ == "__main__":
         or not sys.flags.isolated
     ):
         parser.error("use the disposable ARM64 wheel environment with -IB")
-    measure(args.inventory)
+    measure(args.inventory, args.mac_yara_trial)

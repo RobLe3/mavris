@@ -348,6 +348,38 @@ with tempfile.TemporaryDirectory() as tmp:
         ]
     )
     run(["mavris", "--full", "--model", package, "--investigate"], 20)
+
+    run_count = 2
+
+    def incremental_pair(start):
+        """Unchanged files: require a fresh read, then genuine cache eligibility."""
+        first = None
+        for rid, cached in enumerate((False, True), start):
+            run(["mavris", "--new", "--model", package], 20)
+            data = json.loads((state / f"reports/{rid}.json").read_bytes())
+            assert data["mode"] == "incremental"
+            dependencies = data["dependencies"]
+            assert dependencies["state"] == "matched"
+            summary = data["summary"]
+            assert summary["unchanged"] == int(cached)
+            assert summary["inspected"] == int(not cached)
+            expected = sum(f.stat().st_size for f in (weight, template))
+            assert summary["hashed_bytes"] == (0 if cached else expected)
+            (model,) = data["models"]
+            assert model["decision"] == "BLOCK"
+            assert any(f["id"] == "LMSCA-IOC-003" for f in model["findings"])
+            if cached:
+                assert model["original_run"] == rid - 1
+                assert dependencies == first
+            else:
+                assert model["changes"]["policy_changed"]
+                assert not model["changes"]["metadata_changed"]
+                first = dependencies
+        return first
+
+    if args.previous_yara:
+        previous_dependencies = incremental_pair(run_count + 1)
+        run_count += 2
     before = run(["model-audit", "--history"])
     assert b"quick" in before and b"full" in before
     report = state / "reports/1.json"
@@ -365,9 +397,9 @@ with tempfile.TemporaryDirectory() as tmp:
             updates = db.execute(
                 "select * from indicator_updates order by version"
             ).fetchall()
-            assert len(runs) == len(audits) == 2 and len(updates) == 1
+            assert len(runs) == len(audits) == run_count and len(updates) == 1
             assert updates[0][1] == fingerprint(supplement)
-            result = json.loads(audits[-1][-1])
+            result = json.loads(audits[1][-1])
             assert result["decision"] == "BLOCK"
             assert any(
                 a.get("provenance", {}).get("verified")
@@ -381,7 +413,9 @@ with tempfile.TemporaryDirectory() as tmp:
             assert any(f["id"] == "LMSCA-IOC-003" for f in result["findings"])
             files = [sample, weight, template, trace, config, supplement]
             files.extend(
-                state / f"reports/{i}.{ext}" for i in [1, 2] for ext in ["html", "json"]
+                state / f"reports/{i}.{ext}"
+                for i in range(1, run_count + 1)
+                for ext in ["html", "json"]
             )
             return runs, audits, updates, [fingerprint(path) for path in files]
 
@@ -515,8 +549,8 @@ with tempfile.TemporaryDirectory() as tmp:
         "Both commands and module refused state drift; registry substitution and missing binding refused",
         flush=True,
     )
-    package = current / "lib/python3.12/site-packages/mavris"
-    extra = package / "unexpected.txt"
+    installed_package = current / "lib/python3.12/site-packages/mavris"
+    extra = installed_package / "unexpected.txt"
     extra.write_bytes(b"inert")
     assert b"integrity check failed" in run(["mavris", "--doctor"], 40)
     extra.unlink()
@@ -529,7 +563,7 @@ with tempfile.TemporaryDirectory() as tmp:
     run(["mavris", "--doctor"], 40)
     alias.unlink()
     assert run(["mavris", "--doctor"]) == doctor
-    notice = package / "NOTICE.md"
+    notice = installed_package / "NOTICE.md"
     content = notice.read_bytes()
     notice.write_bytes(b"!" + content[1:])
     assert b"integrity check failed" in run(["mavris", "--doctor"], 40)
@@ -556,6 +590,20 @@ with tempfile.TemporaryDirectory() as tmp:
         flush=True,
     )
     assert snapshot() == baseline
+    if args.previous_yara:
+        upgraded_dependencies = incremental_pair(run_count + 1)
+        run_count += 2
+        assert previous_dependencies["sha256"] != upgraded_dependencies["sha256"]
+        if "yara_native" in previous_dependencies:
+            assert upgraded_dependencies["yara_native"] == "matched"
+        after = snapshot()
+        for prior_records, records in zip(baseline, after, strict=True):
+            assert records[: len(prior_records)] == prior_records
+        baseline = after
+        print(
+            "Changed YARA build: fresh hashes then cache reuse; prior evidence intact",
+            flush=True,
+        )
     marker = current.resolve() / "unmanaged.txt"
     marker.write_text("preserve")
     run([*setup, "--uninstall"])
