@@ -1034,3 +1034,34 @@ command with exit 40, and listing succeeded after removing the alias.
 The 29 normalized wheel_cli.py rows matched across both hosts (SHA-256
 `79b344e62553f970f463446817053965e231ec550bacfe433d1303bc0831a0f8`).
 This does not qualify Windows filesystems or process isolation.
+
+## Dev33 adapter verification
+
+Source `4378231` · macOS 27.3 ARM64 (CPython 3.12.8) and local Debian 13
+ARM64 container (CPython 3.12.13), 22 December 2026. B02 concerns where
+the platform decisions live. It does not qualify another operating system.
+
+| Boundary | Implementation and checks |
+|---|---|
+| Discovery and evidence | `host.runtime_locations` supplies runtime roots and settings. `host.runtime_logs` supplies runtime log candidates. Package membership and incident attribution stay in discovery and incidents. See T83, T88, T152–154 and the host location controls. |
+| Files and state | `host` owns permission checks, mount boundaries, identities, no-follow opens and directory-relative pack reads. QUICK compares the full descriptor identity before sampling. The standalone worker uses `WorkerInput` without any extra import path or sandbox grant. See T147, T169, test_host_filesystem_controls and test_signature_pack.py. |
+| Resources and isolation | `isolation.command` chooses confinement. `host.supervised_output` bounds scanner runs, including the doctor import probe. The YARA child returns its native peak; `host.peak_kib` normalizes units and rejects unknown providers. See test_worker_peak_units, closed-pipe, timeout and group ownership controls in test_evidence.py. |
+
+Both hosts passed 171/171 audit tests. The evidence suite passed 31/31
+on Linux and 30/30 applicable on Mac (Linux libseccomp vocabulary skipped).
+Windows path controls use simulated inputs only. The worker has no Windows
+file provider; native handle, ACL and sandbox enforcement are unverified.
+
+**Header-count regression (T168).** Before the fix a synthetic header
+starting at offset 4,194,176 appeared twice: the scanner inspected all
+128 bytes before the 4 MiB boundary, then carried them into the next read.
+Carrying 127 bytes retained every incomplete window. The fixture now
+reports exactly four candidate offsets, including one split header, with
+unchanged byte count and SHA-256. These markers are not malware samples.
+
+The installed [dev33 wheels](licensing.md#dev33-packaging) passed the 33
+signature tests and packs_cli.py on each host. The 29 normalized
+wheel_cli.py cases matched across hosts and retained the dev32 digest
+above. Both offline rehearsals passed two doctor runs, template change
+detection, QUICK and removal. The Linux observer saw both controls and
+no covered egress attempt. Mac child network attempts remain unmeasured.
