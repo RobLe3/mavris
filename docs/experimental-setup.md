@@ -955,3 +955,36 @@ and 227 on Debian ARM64, including the podcast graphic. Both passed setup,
 Doctor through both launchers, the synthetic template checks and removal.
 The Linux observer saw both controls and no covered egress during setup.
 The external podcast player is not part of offline installation.
+
+### Dev31 evidence preservation
+
+The [lifecycle exercise](../tests/setup_cli.py) now checks the contents
+of the registry and reports, not just the list printed by `--history`.
+Run it with reviewed local wheels in a disposable account:
+
+    python3.12 -IB tests/setup_cli.py --previous /path/to/dev30/checkout \
+      /path/to/mavris-1.1.0.dev30-py3-none-any.whl \
+      /path/to/mavris-1.1.0.dev31-py3-none-any.whl /path/to/wheels
+
+The first audit prioritizes an incomplete GGUF. The second matches the
+configured weight digest but blocks a synthetic template with a matching
+test indicator. An inert JSONL trace supplies a complete sequence of
+events for the template finding. The resulting CONFIRMED label describes
+the synthetic records. No model code or tool request is executed.
+
+The test compares all rows in `runs`, `audits` and `indicator_updates`,
+runs SQLite's quick check, and compares SHA-256 for ten files: both
+JSON/HTML report pairs, three model-package files, the trace, the
+supplement and a configuration with a discovery root and trusted
+reference. It checks these after a rejected upgrade with restored
+configuration, interrupted staging, successful upgrade, repair and
+default uninstall. This verifies logical records and file bytes, not
+byte-identical SQLite storage, every optional table or recovery from
+power loss. It does not migrate a legacy source installation.
+
+22 December 2026 · The [dev30](licensing.md#dev30-packaging) to
+[dev31](licensing.md#dev31-packaging) test passed all five checkpoints
+on Apple Silicon with CPython 3.12.16 and in an unprivileged,
+network-disabled Debian 13 ARM64 container with CPython 3.12.13.
+Both refused replacement during a simulated active audit. Both preserved
+the unmanaged marker and removed the managed commands on uninstall.

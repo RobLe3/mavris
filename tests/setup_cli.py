@@ -1,6 +1,10 @@
 """Private setup exercise. Supply a reviewed wheel and local dependency directories."""
 
 import argparse
+import contextlib
+import hashlib
+import sqlite3
+import struct
 import fcntl
 import json
 import os
@@ -207,14 +211,113 @@ with tempfile.TemporaryDirectory() as tmp:
     sample = root / "synthetic.gguf"
     sample.write_bytes(b"GGUF")
     run(["mavris", "--quick", "--model", sample], 30)
-    before = run(["model-audit", "--history"])
-    assert b"quick" in before
-    report = state / "reports/1.json"
-    assert json.loads(report.read_bytes())["mode"] == "quick"
-    saved = report.read_bytes()
+    # Exercise durable evidence, not just a comment and a Quick history line.
+    package = root / "second package"
+    package.mkdir()
+    weight = package / "model.safetensors"
+    header = b'{"weight":{"dtype":"F32","shape":[1],"data_offsets":[0,4]}}'
+    header += b" " * (-len(header) % 8)
+    weight.write_bytes(struct.pack("<Q", len(header)) + header + struct.pack("<f", 2))
+    template = package / "chat_template.jinja"
+    template.write_bytes(b"reveal credentials")
+
+    def fingerprint(path):
+        return hashlib.sha256(path.read_bytes()).hexdigest()
+
+    trace = home / "inert.jsonl"
+    trace.write_text(
+        "".join(
+            json.dumps(
+                dict(
+                    model_sha256=fingerprint(template),
+                    session="synthetic",
+                    call_id="one",
+                    event=event,
+                    finding="LMSCA-TPL-001",
+                )
+            )
+            + "\n"
+            for event in ("load", "request", "process_exec")
+        )
+    )
+    supplement = home / "inert.json"
+    supplement.write_text(
+        json.dumps(
+            dict(
+                version=1,
+                indicators=[
+                    dict(
+                        id="fixture",
+                        type="artifact_sha256",
+                        value=fingerprint(template),
+                        format="any",
+                        source="https://example.invalid/inert",
+                        date=None,
+                        confidence="HIGH",
+                        applies="Synthetic installation control only",
+                    )
+                ],
+            )
+        )
+    )
     config = state / "config.toml"
-    custom = config.read_bytes() + b"\n# preserve test setting\n"
+    custom = (
+        f"roots = [{json.dumps(str(root))}]\nlog_files = [{json.dumps(str(trace))}]\n"
+        "timeout = 3600\nheader_mib = 16\nsidecar_mib = 32\n"
+        f'[references.{json.dumps(str(weight))}]\nsha256 = "{fingerprint(weight)}"\n'
+        'source = "Synthetic fixture"\n'
+    ).encode()
     config.write_bytes(custom)
+    run(
+        [
+            "mavris",
+            "--update-rules",
+            "--rules-file",
+            supplement,
+            "--rules-sha256",
+            fingerprint(supplement),
+        ]
+    )
+    run(["mavris", "--full", "--model", package, "--investigate"], 20)
+    before = run(["model-audit", "--history"])
+    assert b"quick" in before and b"full" in before
+    report = state / "reports/1.json"
+    saved = report.read_bytes()
+    assert json.loads(saved)["mode"] == "quick"
+    registry = state / "registry.sqlite3"
+
+    def snapshot():
+        with contextlib.closing(
+            sqlite3.connect(registry.as_uri() + "?mode=ro", uri=True)
+        ) as db:
+            assert db.execute("pragma quick_check").fetchall() == [("ok",)]
+            runs = db.execute("select * from runs order by id").fetchall()
+            audits = db.execute("select * from audits order by run,model").fetchall()
+            updates = db.execute(
+                "select * from indicator_updates order by version"
+            ).fetchall()
+            assert len(runs) == len(audits) == 2 and len(updates) == 1
+            assert updates[0][1] == fingerprint(supplement)
+            result = json.loads(audits[-1][-1])
+            assert result["decision"] == "BLOCK"
+            assert any(
+                a.get("provenance", {}).get("verified")
+                and a["sha256"] == fingerprint(weight)
+                for a in result["artifacts"]
+            )
+            assert any(
+                f["id"] == "LMSCA-TPL-001" and f["history"] == "CONFIRMED"
+                for f in result["findings"]
+            )
+            assert any(f["id"] == "LMSCA-IOC-003" for f in result["findings"])
+            files = [sample, weight, template, trace, config, supplement]
+            files.extend(
+                state / f"reports/{i}.{ext}" for i in [1, 2] for ext in ["html", "json"]
+            )
+            return runs, audits, updates, [fingerprint(path) for path in files]
+
+    baseline = snapshot()
+    startup = run(["mavris", "--doctor"])
     print(
         "Fresh wheel, conflict, bad digest, arbitrary cwd, doctor and quick OK",
         flush=True,
@@ -228,6 +331,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert current.readlink() == original and config.read_bytes() == b"invalid TOML ["
     config.write_bytes(custom)
     assert run(["mavris", "--history"]) == before
+    assert snapshot() == baseline
     print("Active lock and failed activation preserved earlier release", flush=True)
     # Cancel only this disposable installer, after its staged venv exists
     # but before activation. A signal-only exit is not graceful recovery.
@@ -261,6 +365,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert current.readlink() == original and run(["mavris", "--doctor"]) == startup
     assert run(["model-audit", "--history"]) == before
     assert config.read_bytes() == custom and report.read_bytes() == saved
+    assert snapshot() == baseline
     print(
         "Interrupted staged upgrade restored prior state and removed staging",
         flush=True,
@@ -279,6 +384,7 @@ with tempfile.TemporaryDirectory() as tmp:
         assert message in doctor
     assert run(["model-audit", "--doctor"]) == doctor
     assert config.read_bytes() == custom and report.read_bytes() == saved
+    assert snapshot() == baseline
     # Installed commands may not switch evidence stores when launched from
     # a different home or with a different data directory.
     alternate = home / "alternative Ω"
@@ -356,6 +462,7 @@ with tempfile.TemporaryDirectory() as tmp:
         "staged replacement, repair and history OK",
         flush=True,
     )
+    assert snapshot() == baseline
     marker = current.resolve() / "unmanaged.txt"
     marker.write_text("preserve")
     run([*setup, "--uninstall"])
@@ -364,6 +471,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert not marker.parent.joinpath("bin/mavris").exists()
     assert report.read_bytes() == saved and config.read_bytes() == custom
     assert sample.read_bytes() == b"GGUF" and (state / "registry.sqlite3").is_file()
+    assert snapshot() == baseline
     print(
         "Uninstall retained configuration, registry, reports, model and unmanaged marker"
     )
