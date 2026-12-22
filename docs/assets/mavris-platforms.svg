@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="385" viewBox="0 0 1000 385" role="img" aria-labelledby="title desc">
+<title id="title">Where can I use MAVRIS?</title>
+<desc id="desc">Apple Silicon: Mac source installation tested on macOS 27.2.1. The 1.1 installer remains experimental. Linux ARM64: Experimental in a Debian container. Other distributions need separate verification. Other targets: No qualified installer yet. Includes Intel Mac, Linux x86-64 and native Windows.</desc>
+<defs><linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#071424"/><stop offset="1" stop-color="#10334a"/></linearGradient></defs>
+<rect width="1000" height="385" rx="22" fill="url(#sky)"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<g transform="translate(30 12) scale(.31)" fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+<path d="M22 131V31l58 57 58-57v100" stroke="#f3f9ff"/>
+<path d="m51 112 22 22 40-40" stroke="#60efd0"/>
+</g>
+<text x="99" y="49" text-anchor="start" font-size="31" fill="#f4f9ff" font-weight="700">Where can I use MAVRIS?</text>
+<rect x="24" y="78" width="952" height="76" rx="8" fill="#122c43"/>
+<text x="46" y="125" text-anchor="start" font-size="24" fill="#93ccff" font-weight="700">Apple Silicon</text>
+<text x="326" y="109" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">Mac source installation tested on macOS 27.2.1</text>
+<text x="326" y="137" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">The 1.1 installer remains experimental.</text>
+<rect x="24" y="162" width="952" height="76" rx="8" fill="#0c2034"/>
+<text x="46" y="209" text-anchor="start" font-size="24" fill="#93ccff" font-weight="700">Linux ARM64</text>
+<text x="326" y="193" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">Experimental in a Debian container</text>
+<text x="326" y="221" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">Other distributions need separate verification.</text>
+<rect x="24" y="246" width="952" height="76" rx="8" fill="#122c43"/>
+<text x="46" y="293" text-anchor="start" font-size="24" fill="#93ccff" font-weight="700">Other targets</text>
+<text x="326" y="277" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">No qualified installer yet</text>
+<text x="326" y="305" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">Includes Intel Mac, Linux x86-64 and native Windows.</text>
+<text x="36" y="362" text-anchor="start" font-size="20" fill="#80ecd6" font-weight="400">Use the installer for your exact platform. Do not mix wheels from different systems.</text>
+</g>
+</svg>

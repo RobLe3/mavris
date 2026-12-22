@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="469" viewBox="0 0 1000 469" role="img" aria-labelledby="title desc">
+<title id="title">Which tool fits your question?</title>
+<desc id="desc">Malware scanner: Is there a known threat on this device?. Keep endpoint protection active when using local models. GGUF Radar: What is hidden inside this GGUF file?. Inspect padding, hidden content and chat templates. Promptfoo ModelAudit: What does this file format reveal?. Check serialization, archives and supported model formats. MAVRIS: What changed across the whole model package?. Combine static checks, trusted hashes and local history.</desc>
+<defs><linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#071424"/><stop offset="1" stop-color="#10334a"/></linearGradient></defs>
+<rect width="1000" height="469" rx="22" fill="url(#sky)"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<g transform="translate(30 12) scale(.31)" fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+<path d="M22 131V31l58 57 58-57v100" stroke="#f3f9ff"/>
+<path d="m51 112 22 22 40-40" stroke="#60efd0"/>
+</g>
+<text x="99" y="49" text-anchor="start" font-size="31" fill="#f4f9ff" font-weight="700">Which tool fits your question?</text>
+<rect x="24" y="78" width="952" height="76" rx="8" fill="#122c43"/>
+<text x="46" y="125" text-anchor="start" font-size="24" fill="#93ccff" font-weight="700">Malware scanner</text>
+<text x="326" y="109" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">Is there a known threat on this device?</text>
+<text x="326" y="137" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">Keep endpoint protection active when using local models.</text>
+<rect x="24" y="162" width="952" height="76" rx="8" fill="#0c2034"/>
+<text x="46" y="209" text-anchor="start" font-size="24" fill="#93ccff" font-weight="700">GGUF Radar</text>
+<text x="326" y="193" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">What is hidden inside this GGUF file?</text>
+<text x="326" y="221" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">Inspect padding, hidden content and chat templates.</text>
+<rect x="24" y="246" width="952" height="76" rx="8" fill="#122c43"/>
+<text x="46" y="293" text-anchor="start" font-size="24" fill="#93ccff" font-weight="700">Promptfoo ModelAudit</text>
+<text x="326" y="277" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">What does this file format reveal?</text>
+<text x="326" y="305" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">Check serialization, archives and supported model formats.</text>
+<rect x="24" y="330" width="952" height="76" rx="8" fill="#0c2034"/>
+<text x="46" y="377" text-anchor="start" font-size="24" fill="#80ecd6" font-weight="700">MAVRIS</text>
+<text x="326" y="361" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">What changed across the whole model package?</text>
+<text x="326" y="389" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">Combine static checks, trusted hashes and local history.</text>
+<text x="36" y="446" text-anchor="start" font-size="20" fill="#80ecd6" font-weight="400">Choose by task. These tools overlap, and MAVRIS uses selected checks from both projects.</text>
+</g>
+</svg>

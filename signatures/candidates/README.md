@@ -48,7 +48,7 @@ source, generic binary, archive and ELF-marker fixtures. A separate synthetic
 whole-file indicator produced BLOCK **with** incomplete format coverage.
 The marker alone did not block. These tests cover scoped layouts, not
 arbitrary disguised files, nested archives or every source-only repository.
-See [discovery limits](../../README.md#packages-without-weights-11-development-only).
+See [discovery limits](../../README.md#packages-without-weights-11-preview).
 
 The candidate test now checks the legacy import function in an in-memory
 SQLite database only. Two identical test imports produced one row. A wrong

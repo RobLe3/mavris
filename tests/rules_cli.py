@@ -92,7 +92,7 @@ with tempfile.TemporaryDirectory() as td:
         db = sqlite3.connect(root / "registry.sqlite3")
         before = R.V.indicators.current(db)
         assert before["digest"] == pin
-        store = R.PackRegistry(db, "1.1.0.dev18", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev19", lambda: control.now)
         store.pin(*scope, control.key)
         release = store.stage(*scope, control.pack())
         for state in ("VALIDATED", "APPROVED", "ACTIVE"):
@@ -123,7 +123,7 @@ with tempfile.TemporaryDirectory() as td:
         assert hits[1]["observation"] == "new"
         assert json.loads((root / "reports/3.json").read_text()) == report
         db = sqlite3.connect(root / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev18", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev19", lambda: control.now)
         assert store.history_report(*scope, 1) == historical
         assert R.V.indicators.current(db) == before
         db.close()
@@ -205,7 +205,7 @@ with tempfile.TemporaryDirectory() as td:
             )
 
         db = sqlite3.connect(root / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev18", lambda: control.now)
+        store = R.PackRegistry(db, "1.1.0.dev19", lambda: control.now)
         model = root / "held-package"
         (model / "chat_template.jinja").write_bytes(YES)
         inspect = ["--model", str(model)]

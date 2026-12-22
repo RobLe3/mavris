@@ -47,7 +47,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "e9d4133f9383f7ec5f4ea6448fc06f8c2e94ce76a176d8024d752e8bedd0248f"
+SDIST_HASH = "f718ea575fc20c772c47f4d19d93dc7cea899008a455d63015fb138f67d25a5f"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (
@@ -428,7 +428,9 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
     declared = declaration(meta)
     gaps = ["redistribution review pending"]
     if name == "scipy" and native_notices:
-        gaps.append("libquadmath notice names .so, not the bundled .dylib; scope unresolved")
+        gaps.append(
+            "libquadmath notice names .so, not the bundled .dylib; scope unresolved"
+        )
     if not declared:
         gaps.append("unresolved license expression")
     if not notices:
@@ -806,6 +808,14 @@ def bundle(system, wheels, out):
 
         for item in (
             "README.md",
+            "docs/assets/mavris-logo.svg",
+            "docs/assets/mavris-banner.svg",
+            "docs/assets/mavris-decisions.svg",
+            "docs/assets/mavris-tools.svg",
+            "docs/assets/mavris-benchmark.svg",
+            "docs/assets/mavris-platforms.svg",
+            "docs/assets/mavris-formats.svg",
+            "docs/assets/mavris-modes.svg",
             "docs/assets/mavris-workflow.svg",
             "SECURITY.md",
             "LICENSE",
@@ -911,7 +921,18 @@ def generate(args, out):
     sdist = dist / f"mavris-{setup.VERSION}.tar.gz"
     require(digest(sdist) == SDIST_HASH, "Unexpected sdist")
     with tarfile.open(sdist, "r:gz") as source:
-        for relative in ("README.md", "docs/assets/mavris-workflow.svg"):
+        for relative in (
+            "README.md",
+            "docs/assets/mavris-decisions.svg",
+            "docs/assets/mavris-tools.svg",
+            "docs/assets/mavris-benchmark.svg",
+            "docs/assets/mavris-platforms.svg",
+            "docs/assets/mavris-formats.svg",
+            "docs/assets/mavris-modes.svg",
+            "docs/assets/mavris-workflow.svg",
+            "docs/assets/mavris-banner.svg",
+            "docs/assets/mavris-logo.svg",
+        ):
             resource = source.extractfile(f"mavris-{setup.VERSION}/{relative}")
             require(
                 resource and resource.read() == (ROOT / relative).read_bytes(),
@@ -1019,6 +1040,14 @@ def generate(args, out):
         "scripts/setup.py",
         "scripts/release_evidence.py",
         "README.md",
+        "docs/assets/mavris-logo.svg",
+        "docs/assets/mavris-banner.svg",
+        "docs/assets/mavris-decisions.svg",
+        "docs/assets/mavris-tools.svg",
+        "docs/assets/mavris-benchmark.svg",
+        "docs/assets/mavris-platforms.svg",
+        "docs/assets/mavris-formats.svg",
+        "docs/assets/mavris-modes.svg",
         "docs/assets/mavris-workflow.svg",
         "SECURITY.md",
         "LICENSE",

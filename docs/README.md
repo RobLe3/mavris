@@ -52,7 +52,13 @@ report does not prove that a command ran.
 
 ## Go deeper
 
-- [Daily commands and advanced options](../README.md#cli-reference--development-build) — check new packages, inspect a change or review historical evidence.
+- [Daily commands and advanced options](../README.md#cli-reference--11-preview) — check new packages, inspect a change or review historical evidence.
 - [How MAVRIS weighs evidence](architecture/README.md#decision-policy) — why a block and a coverage gap can coexist.
 - [Matched scanner comparison](../results/comparison-dev17.md) — what the synthetic tests found and what they cannot prove.
-- [Setup and recovery](experimental-setup.md) · [Platform evidence](platform-support.md) · [Release criteria](qualification/definition-of-done.md)
+- [Setup and recovery](experimental-setup.md) · [Platform evidence](platform-support.md) · [How to contribute](../README.md#how-to-help)
+
+## Try the desktop concept
+
+[Open the interactive preview](preview/README.md) to explore the scan
+controls and sample reports. The preview uses simulated data only.
+Use the command line for a real audit.

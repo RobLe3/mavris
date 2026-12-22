@@ -183,7 +183,10 @@ def exercise(archive, expected, root, removal):
         assert sum(m.size for m in entries) < 512 << 20
         src.extractall(root, filter="data")
     base = root / name
-    assert digest(base / "LICENSE") == "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    assert (
+        digest(base / "LICENSE")
+        == "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    )
     script = base / "install.sh"
     # Tar data extraction may normalize permissions; the file list is fixed.
     manifest = (base / "SHA256SUMS").read_text().splitlines()
@@ -297,7 +300,11 @@ def exercise(archive, expected, root, removal):
         "Missing, altered and external wheels rejected before installation", flush=True
     )
     assert b"MAVRIS installed" in run([script, "--yes"])
-    print("Installed member digests verified:", installed_members(home, inventory), flush=True)
+    print(
+        "Installed member digests verified:",
+        installed_members(home, inventory),
+        flush=True,
+    )
     doctor = run(["mavris", "--doctor"])
     assert b"startup OK" in doctor and b"match local wheel RECORD" in doctor
     assert run(["model-audit", "--doctor"]) == doctor
@@ -310,6 +317,18 @@ def exercise(archive, expected, root, removal):
         guide = (base / "README.md").read_text()
         diagram = "docs/assets/mavris-workflow.svg"
         assert f"]({diagram})" in guide and (base / diagram).is_file()
+        for name in (
+            "banner",
+            "logo",
+            "decisions",
+            "tools",
+            "benchmark",
+            "platforms",
+            "formats",
+            "modes",
+        ):
+            asset = f"docs/assets/mavris-{name}.svg"
+            assert f"]({asset})" in guide and (base / asset).is_file()
         assert guide.count("<details>") == guide.count("</details>") > 0
         assert archive.name in guide and (base / "SECURITY.md").stat().st_size
         app = next((base / "wheels").glob("mavris-*.whl"))

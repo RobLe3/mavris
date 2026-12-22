@@ -4,6 +4,12 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev19 · experimental
+
+- Explain when to scan a model, how package checks complement conventional
+  malware detection, and how to contribute signatures, benchmarks and feedback.
+- Verify older release records before uninstalling. Scanner behavior is unchanged.
+
 ## 1.1.0.dev18 · experimental
 
 - Start with one model, then expand the README for CLI, trust, incident

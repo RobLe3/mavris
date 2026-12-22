@@ -1022,3 +1022,22 @@ Recorded SHA-256 values for this run:
     gh 2.108.0   2e0b28a17598ba30f446f09628326eeb164e79ab71e65fbc58decaad67a7570e
     trust root   b751601b8a079b8cbacff365715fa4f4dd769f90aed105cf517debc3903fcd91
     result       7bd0f87a9b0d87b6b2ea4014398d1afe92edc892e68a2821d5a76b2184dc09b7
+
+### Dev19 packaging
+
+22 December 2026 · unsigned private preview. The source and offline
+archives include the MAVRIS logo, banner, workflow diagram and comparison charts. The Python
+wheel contains the README text in its metadata. Verify the SHA-256 for
+your platform before extraction.
+
+    source                f718ea575fc20c772c47f4d19d93dc7cea899008a455d63015fb138f67d25a5f
+    wheel                 eb35513f4b2fd492cd03edecf459a23589576cd0183e620cfb1a704c607e614f
+    setup.py              f253c26a517e8a06fcb94909aaa18fc9480d2268b09cdc537355148e283294f8
+    SHA256SUMS            e18e50133271be400b8d01b9ed76ca6079398b7df2e97082f8bda60f3cd2615b
+    macOS arm64 archive   e1407344ab4686c17a820310db577cd428642878170843e07f4a8607ffbea659
+    Linux arm64 archive   f85610f258ef50b2c34c53bf6bee947d7bd832cae338c0f9ea77ea8b73ea9b90
+
+The source and wheel contents matched the approved file lists. All 211
+manifest entries verified. The December advisory comparison reproduced
+the same package results for 97 pins as dev18. Native component review
+remains separate. These checks do not authorize redistribution.

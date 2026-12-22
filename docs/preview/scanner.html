@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>MAVRIS · Scanner preview</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#16364d,#050f1c 75%);min-height:100vh;color:#f4f9ff;font:16px/1.5 system-ui,sans-serif;display:grid;place-items:center;padding:4vw}
+main{width:min(900px,100%);min-width:0;background:#091a2c;border:1px solid #2f4d65;border-radius:22px;box-shadow:0 28px 80px #020913aa;overflow:hidden}
+header,footer,.line,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header,footer{padding:18px 4%;background:#10263b}header strong{letter-spacing:.18em;font-size:21px;display:flex;align-items:center;gap:12px}
+small,.cap{font:600 13px/1.6 ui-monospace,monospace;letter-spacing:.06em;color:#80ecd6}
+article{padding:3% 4%}section{display:grid;grid-template-columns:30% 1fr;align-items:center;gap:4%;padding:24px 0}
+h1{font-size:clamp(23px,3vw,34px);line-height:1.15;letter-spacing:-.03em;margin:10px 0}
+p,footer{color:#c1d5e6}p{margin:10px 0 16px}
+nav button{flex:1;min-width:135px}button{font:inherit;font-weight:600;cursor:pointer;background:#132e47;color:#f4f9ff;border:1px solid #355875;padding:10px 14px;border-radius:10px}
+button:hover:enabled,button.active{background:#80ecd6;color:#071424}button:disabled{opacity:.55;cursor:default}
+button:focus-visible,summary:focus-visible,input:focus-visible{outline:3px solid #ffc680;outline-offset:3px}
+#stop{color:#ffcb98;border-color:#956647}#stop:hover{color:#071424;background:#ffcb98}
+.track{background:#203d57;height:10px;border-radius:8px;overflow:hidden;margin:13px 0}
+#bar{height:100%;width:0;background:linear-gradient(90deg,#74aff9,#60efd0);border-radius:8px}
+#eta,#pct{font-variant-numeric:tabular-nums}#eta{color:#93ccff}
+#optic{width:100%;display:block}#beam{opacity:0}main.busy #beam{opacity:1;animation:scan 2.8s ease-in-out infinite alternate}
+@keyframes scan{from{transform:translateY(-46px)}to{transform:translateY(46px)}}
+@media(prefers-reduced-motion:reduce){main.busy #beam{animation:none}}
+footer{font-size:14px}input{accent-color:#80ecd6}summary{cursor:pointer;font-weight:600;color:#93ccff}
+details{border-top:1px solid #29445c;padding:14px 0}#aside{color:#80ecd6}
+@media(max-width:620px){section{display:block;padding:12px 0}#optic{width:135px;margin:auto}nav{gap:7px}nav button{padding:8px;min-width:100px;font-size:14px}header strong{font-size:17px}small{font-size:11px}}
+</style>
+<main>
+<header><strong><svg width="37" height="37" viewBox="0 0 160 160" fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M22 131V31l58 57 58-57v100" stroke="#f3f9ff"/><path d="m51 112 22 22 40-40" stroke="#60efd0"/></svg>MAVRIS</strong><small>SIMULATION · NO FILE ACCESS</small></header>
+<article>
+<nav aria-label="Start a simulated scan"><button data-mode="0">Quick scan</button><button data-mode="1">Scan a model</button><button data-mode="2">Full scan</button></nav>
+<section>
+<svg id="optic" viewBox="-120 -120 240 240" aria-hidden="true">
+<defs>
+<linearGradient id="glass"><stop stop-color="#1b6178"/><stop offset="1" stop-color="#102c48"/></linearGradient>
+<path id="layer" d="M-86 0 0-35 86 0 0 35Z"/>
+</defs>
+<circle r="110" fill="#0b2237" stroke="#34556b" stroke-dasharray="2 6" stroke-width="3"/>
+<circle id="ring" r="101" pathLength="100" transform="rotate(-90)" fill="none" stroke="#60efd0" stroke-linecap="round" stroke-width="4" stroke-dasharray="0 100"/>
+<g fill="url(#glass)" stroke="#77bfe3" stroke-width="1.5">
+<use href="#layer" y="30"/><use href="#layer" y="10"/><use href="#layer" y="-10"/><use href="#layer" y="-30"/>
+<path d="M-43-47 43-13M-43-13 43-47"/>
+</g>
+<g id="beam" stroke="#60efd0"><path d="M-88 0H88" opacity=".22" stroke-width="12"/><path d="M-88 0H88" stroke-width="3"/></g>
+</svg>
+<div>
+<div id="model" class="cap">3 EXAMPLE PACKAGES</div>
+<h1 id="stage" role="status">Verify before you infer.</h1>
+<p id="info">Try a simulated scan. Choose one package or check all three. No local models are opened.</p>
+<div class="line"><strong id="pct">Ready</strong><span id="eta">Demo time: 12–30 seconds</span></div>
+<div class="track" role="progressbar" aria-label="Example scan" aria-valuenow="0"><div id="bar"></div></div>
+<button id="stop" hidden>Stop scan</button>
+</div>
+</section>
+<div id="report"></div>
+</article>
+<footer><span id="aside">Choose a scan to start the preview.</span><label><input id="fun" type="checkbox" checked> Playful messages</label></footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const buttons=[...document.querySelectorAll('nav button')];
+const names=['Cedar · GGUF','Harbor · MLX','Lumen · GGUF'];
+const quips=['Reticulating tensor splines…','Sorting inventory without dropping the loot…','Asking the tokenizer how it feels about that…','Counting parameters. No fingers required.','Saving the princess another round trip…','Checking the context window for drafts…','Teaching the progress bar patience…','Looking for the last missing puzzle piece…'];
+const stages=[
+ ['Finding model files','Sampling file headers','Checking chat templates','Comparing with history'],
+ ['Mapping package files','Validating tensor layout','Checking chat templates','Hashing model files','Comparing trusted references']
+];
+let timer=null,mode=0,elapsed=0;
+function progress(n){
+ $('pct').textContent=n+'%';
+ $('bar').style.width=n+'%';
+ $('bar').parentElement.setAttribute('aria-valuenow',n);
+ $('ring').setAttribute('stroke-dasharray',n+' 100');
+}
+function aside(){
+ if(timer!==null)$('aside').textContent=$('fun').checked?quips[Math.floor(elapsed/4)%quips.length]:'Read-only scan simulation';
+}
+$('fun').onchange=aside;
+function result(title,body){
+ const box=document.createElement('details'),head=document.createElement('summary'),p=document.createElement('p');
+ head.textContent=title;p.textContent=body;box.append(head,p);$('report').append(box);
+}
+function end(cancel){
+ clearInterval(timer);timer=null;
+ document.querySelector('main').classList.remove('busy');
+ $('stop').hidden=true;buttons.forEach(b=>{b.disabled=false;b.classList.remove('active')});
+ $('eta').textContent=cancel?'No time estimate':'Simulation complete';
+ $('aside').textContent=cancel?'Scan stopped. No assessment issued.':'Example only · No files changed.';
+ if(cancel){
+  $('stage').textContent='Stopped before completion';
+  $('info').textContent='The remaining files were not checked. Start a new scan to finish.';return;
+ }
+ $('model').textContent=mode===1?'1 EXAMPLE PACKAGE':'3 EXAMPLE PACKAGES';
+ $('stage').textContent=mode===0?'Scan Cedar before use':'Cedar needs review';
+ $('info').textContent=mode===0?'A template changed. Run a full check before loading Cedar. Quick scans cannot approve a model.':'Cedar’s chat template asks for private files. Keep tools disconnected and compare it with the original template.';
+ result(mode===0?'Cedar · NOW':'Cedar · REVIEW','The chat template differs from the earlier example. An instruction does not prove execution. Historical logs were not checked.');
+ if(mode!==1){
+  result(mode===0?'Harbor · BEFORE_USE':'Harbor · INCOMPLETE','A required weight shard is missing. Verify the download before loading the model.');
+  result(mode===0?'Lumen · NO_NEW_SIGNAL':'Lumen · PASS',mode===0?'No change in sampled regions. A full check is still required before first use.':'Required checks in this example passed. This does not predict model behavior.');
+ }
+}
+$('stop').onclick=()=>end(true);
+function start(which){
+ if(timer!==null)return;
+ mode=which;elapsed=0;
+ $('report').replaceChildren();$('stop').hidden=false;
+ buttons.forEach((b,i)=>{b.disabled=true;b.classList.toggle('active',i===mode)});
+ document.querySelector('main').classList.add('busy');
+ const length=[12,20,30][mode],count=mode===1?1:3,steps=stages[mode===0?0:1],begin=performance.now();
+ function tick(){
+  elapsed=(performance.now()-begin)/1000;
+  if(elapsed>=length){progress(100);end(false);return}
+  const index=elapsed/length*count,item=Math.floor(index),left=Math.ceil(length-elapsed);
+  $('model').textContent='MODEL '+(item+1)+' OF '+count+'  /  '+names[item];
+  const stage=steps[Math.floor((index-item)*steps.length)];
+  if($('stage').textContent!==stage)$('stage').textContent=stage;
+  $('info').textContent=mode===0?'Sampling selected regions. A quick scan is not a full verification.':'Checking the package without loading the model or running its code.';
+  $('eta').textContent=elapsed<2?'Estimating…':'About '+left+' s left · demo';
+  progress(Math.floor(elapsed/length*100));aside();
+ }
+ timer=setInterval(tick,200);tick();
+}
+buttons.forEach(b=>b.onclick=()=>start(Number(b.dataset.mode)));
+</script>
+</html>

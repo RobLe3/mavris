@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="888" viewBox="0 0 1000 888" role="img" aria-labelledby="title desc">
+<title id="title">More checks took more time</title>
+<desc id="desc">MAVRIS flagged six planted signals versus three for the combined checks. First run: 9.24 seconds versus 3.30. See the table for exact scope.</desc>
+<defs><linearGradient id="sky" x2="1" y2=".3"><stop stop-color="#071424"/><stop offset="1" stop-color="#10334a"/></linearGradient></defs>
+<rect width="1000" height="888" rx="22" fill="url(#sky)"/>
+<g font-family="Arial, Helvetica, sans-serif">
+<g transform="translate(30 12) scale(.31)" fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+<path d="M22 131V31l58 57 58-57v100" stroke="#f3f9ff"/>
+<path d="m51 112 22 22 40-40" stroke="#60efd0"/>
+</g>
+<text x="99" y="49" text-anchor="start" font-size="31" fill="#f4f9ff" font-weight="700">More checks took more time</text>
+<text x="36" y="91" text-anchor="start" font-size="22" fill="#c1d5e6" font-weight="400">Apple Silicon   /   6 planted signals + 6 benign controls   /   two runs</text>
+<text x="36" y="143" text-anchor="start" font-size="22" fill="#93ccff" font-weight="700">Configuration</text>
+<text x="288" y="143" text-anchor="start" font-size="22" fill="#93ccff" font-weight="700">Signals flagged</text>
+<text x="645" y="143" text-anchor="start" font-size="22" fill="#93ccff" font-weight="700">Definite results</text>
+<text x="36" y="190" text-anchor="start" font-size="24" fill="#f4f9ff" font-weight="700">GGUF Radar</text>
+<rect x="288" y="170" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="324" y="170" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="360" y="170" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="396" y="170" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="432" y="170" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="468" y="170" width="31" height="23" rx="3" fill="#314a60"/>
+<text x="525" y="190" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">2/6</text>
+<rect x="645" y="170" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="664" y="170" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="683" y="170" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="702" y="170" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="721" y="170" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="740" y="170" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="759" y="170" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="778" y="170" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="797" y="170" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="816" y="170" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="835" y="170" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="854" y="170" width="14" height="23" rx="3" fill="#314a60"/>
+<text x="882" y="190" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">6/12</text>
+<text x="36" y="252" text-anchor="start" font-size="24" fill="#f4f9ff" font-weight="700">ModelAudit</text>
+<rect x="288" y="232" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="324" y="232" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="360" y="232" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="396" y="232" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="432" y="232" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="468" y="232" width="31" height="23" rx="3" fill="#314a60"/>
+<text x="525" y="252" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">2/6</text>
+<rect x="645" y="232" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="664" y="232" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="683" y="232" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="702" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="721" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="740" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="759" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="778" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="797" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="816" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="835" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="854" y="232" width="14" height="23" rx="3" fill="#314a60"/>
+<text x="882" y="252" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">3/12</text>
+<text x="36" y="314" text-anchor="start" font-size="24" fill="#f4f9ff" font-weight="700">Both checks</text>
+<rect x="288" y="294" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="324" y="294" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="360" y="294" width="31" height="23" rx="3" fill="#93ccff"/>
+<rect x="396" y="294" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="432" y="294" width="31" height="23" rx="3" fill="#314a60"/>
+<rect x="468" y="294" width="31" height="23" rx="3" fill="#314a60"/>
+<text x="525" y="314" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">3/6</text>
+<rect x="645" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="664" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="683" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="702" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="721" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="740" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="759" y="294" width="14" height="23" rx="3" fill="#93ccff"/>
+<rect x="778" y="294" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="797" y="294" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="816" y="294" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="835" y="294" width="14" height="23" rx="3" fill="#314a60"/>
+<rect x="854" y="294" width="14" height="23" rx="3" fill="#314a60"/>
+<text x="882" y="314" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">7/12</text>
+<text x="36" y="376" text-anchor="start" font-size="24" fill="#f4f9ff" font-weight="700">MAVRIS Full</text>
+<rect x="288" y="356" width="31" height="23" rx="3" fill="#80ecd6"/>
+<rect x="324" y="356" width="31" height="23" rx="3" fill="#80ecd6"/>
+<rect x="360" y="356" width="31" height="23" rx="3" fill="#80ecd6"/>
+<rect x="396" y="356" width="31" height="23" rx="3" fill="#80ecd6"/>
+<rect x="432" y="356" width="31" height="23" rx="3" fill="#80ecd6"/>
+<rect x="468" y="356" width="31" height="23" rx="3" fill="#80ecd6"/>
+<text x="525" y="376" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">6/6</text>
+<rect x="645" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="664" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="683" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="702" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="721" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="740" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="759" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="778" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="797" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="816" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="835" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<rect x="854" y="356" width="14" height="23" rx="3" fill="#80ecd6"/>
+<text x="882" y="376" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">12/12</text>
+<text x="36" y="437" text-anchor="start" font-size="21" fill="#c1d5e6" font-weight="400">A definite result can be wrong. Unavailable checks are not clean results.</text>
+<rect x="36" y="466" width="928" height="2" rx="0" fill="#34556b"/>
+<text x="36" y="518" text-anchor="start" font-size="28" fill="#f4f9ff" font-weight="700">Elapsed time for all 12 cases</text>
+<rect x="652" y="500" width="18" height="18" rx="4" fill="#93ccff"/>
+<text x="680" y="517" text-anchor="start" font-size="21" fill="#f4f9ff" font-weight="400">First run</text>
+<rect x="814" y="500" width="18" height="18" rx="4" fill="#80ecd6"/>
+<text x="842" y="517" text-anchor="start" font-size="21" fill="#f4f9ff" font-weight="400">Repeat</text>
+<text x="36" y="575" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">GGUF Radar</text>
+<rect x="248" y="551" width="37.59" height="14" rx="4" fill="#93ccff"/>
+<rect x="248" y="571" width="35.83" height="14" rx="4" fill="#80ecd6"/>
+<text x="834" y="575" text-anchor="end" font-size="22" fill="#93ccff" font-weight="700">0.74 s</text>
+<text x="951" y="575" text-anchor="end" font-size="22" fill="#80ecd6" font-weight="700">0.70 s</text>
+<text x="36" y="639" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">ModelAudit</text>
+<rect x="248" y="615" width="146.94" height="14" rx="4" fill="#93ccff"/>
+<rect x="248" y="635" width="129.91" height="14" rx="4" fill="#80ecd6"/>
+<text x="834" y="639" text-anchor="end" font-size="22" fill="#93ccff" font-weight="700">2.88 s</text>
+<text x="951" y="639" text-anchor="end" font-size="22" fill="#80ecd6" font-weight="700">2.55 s</text>
+<text x="36" y="703" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">Both checks</text>
+<rect x="248" y="679" width="168.34" height="14" rx="4" fill="#93ccff"/>
+<rect x="248" y="699" width="163.68" height="14" rx="4" fill="#80ecd6"/>
+<text x="834" y="703" text-anchor="end" font-size="22" fill="#93ccff" font-weight="700">3.30 s</text>
+<text x="951" y="703" text-anchor="end" font-size="22" fill="#80ecd6" font-weight="700">3.21 s</text>
+<text x="36" y="767" text-anchor="start" font-size="23" fill="#f4f9ff" font-weight="700">MAVRIS Full</text>
+<rect x="248" y="743" width="471.09" height="14" rx="4" fill="#93ccff"/>
+<rect x="248" y="763" width="446.22" height="14" rx="4" fill="#80ecd6"/>
+<text x="834" y="767" text-anchor="end" font-size="22" fill="#93ccff" font-weight="700">9.24 s</text>
+<text x="951" y="767" text-anchor="end" font-size="22" fill="#80ecd6" font-weight="700">8.75 s</text>
+<text x="36" y="824" text-anchor="start" font-size="20" fill="#c1d5e6" font-weight="400">Radar 0.2.0   /   ModelAudit 0.3.0   /   MAVRIS 1.1.0.dev17</text>
+<text x="36" y="859" text-anchor="start" font-size="21" fill="#f4f9ff" font-weight="400">Tiny synthetic files, different coverage. Not a forecast for large model downloads.</text>
+</g>
+</svg>

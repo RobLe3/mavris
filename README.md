@@ -1,17 +1,48 @@
+[![MAVRIS — Verify before you infer.](docs/assets/mavris-banner.svg)](docs/assets/mavris-logo.svg)
+
 # MAVRIS
 
-**Model Artifact Verification, Risk and Integrity Scanner** · *Verify before you infer.*
+Model Artifact Verification, Risk and Integrity Scanner
 
-**MAVRIS is a local security scanner for AI models.** Before you load a
-download into a chat app or give it access to a coding agent, check what
-came with it. MAVRIS reads the files without running the model. It shows
-you what looks suspicious, what changed and what it couldn't verify.
+**Scan local AI models before you trust them with your tools.**
 
-[Install](#install) · [Check a model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Read a report](#read-the-result) · [Advanced use](#advanced-use)
+Downloaded a new LLM? Before you open it in a chat app or connect it to a
+coding agent, scan the folder with MAVRIS. You’ll see what changed, what
+looks suspicious and what still needs checking. The model never has to run.
 
-> **Private preview · 1.1.0.dev18** — Apple Silicon first. Use a disposable
+[Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
+
+> **Private preview · 1.1.0.dev19** — Apple Silicon first. Use a disposable
 > account for preview builds. No public installer or package is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
+
+## Why scan a local model?
+
+Running a model locally keeps you in control of where you use it. It
+doesn’t tell you who prepared the download or what else they put in it.
+MAVRIS aims to make it safer to try models from different publishers,
+including community conversions and fine-tunes, without having to trust
+each package on sight.
+
+Think of MAVRIS as a malware scanner for large language models. Like a
+conventional scanner, it looks for signs of malicious code.
+That matters here too: [ReversingLabs documented malicious model files on
+Hugging Face](https://www.reversinglabs.com/blog/rl-identifies-malware-ml-model-hosted-on-hugging-face).
+But a model package can also change an agent’s instructions through plain
+text. Imagine that an update leaves every weight file intact but changes
+the chat template to ask for private files. A weight checksum would still
+match. MAVRIS checks the surrounding files too.
+
+Use it alongside your usual endpoint protection. It won’t monitor a
+running agent, enforce tool permissions or predict everything a model
+might say. An instruction in a file is not proof that anything ran.
+
+## When should I use it?
+
+- **After downloading a model:** check the whole folder before loading it.
+- **After an update:** see what changed, even if the model name stayed the same.
+- **Before granting tools:** review templates and custom code before an agent can use your shell, files or network.
+- **After a suspicious response:** compare the files with earlier scans and look for evidence of actual tool use.
 
 ## What can I check?
 
@@ -47,12 +78,19 @@ path printed in Terminal to see the evidence.
 
 ## Read the result
 
+![BLOCK means do not load. Resolve incomplete checks, review concerns and read the scope of any pass.](docs/assets/mavris-decisions.svg)
+
+<details>
+<summary>Read the four decisions in text</summary>
+
 | Decision | What it means | What to do |
 |---|---|---|
 | **BLOCK** | Strong evidence of a serious problem, such as a verified digest mismatch. | Don't load the package. Check the source, revision and any coverage gaps. |
 | **INCOMPLETE** | A required check couldn't finish. | Inspect the missing files, permissions or scanner failure and retry. |
 | **REVIEW** | A finding or missing trust reference needs your judgment. | Read the flagged evidence before connecting tools. |
 | **PASS** | Required checks passed within the reported scope. | Check the scope and reassess after changes. |
+
+</details>
 
 The example above shows **different bytes**, not proof of malware. Check
 that the reference is for the same revision and quantization. MAVRIS never
@@ -65,8 +103,13 @@ and review its custom code separately.
 
 ## How MAVRIS compares
 
-MAVRIS uses selected checks from both projects below. Choose based on
+MAVRIS uses selected checks from GGUF Radar and Promptfoo ModelAudit. Choose based on
 what you want to learn.
+
+![Use endpoint protection for the device, Radar for GGUF, ModelAudit for format checks and MAVRIS for package history and integrity.](docs/assets/mavris-tools.svg)
+
+<details>
+<summary>Compare tools in text and visit the projects</summary>
 
 | Tool | When to use it |
 |---|---|
@@ -74,28 +117,45 @@ what you want to learn.
 | [Promptfoo ModelAudit](https://www.promptfoo.dev/docs/model-audit/scanners/) | You need a format-specific scanner across a range of model files, including PyTorch, pickle and ONNX. |
 | **MAVRIS** | You want to review the whole local package, compare it with a trusted source, and keep a record of what changed across downloads. |
 
+</details>
+
 For example, the weights might match yesterday's copy while the chat
 template has changed. MAVRIS can check the changed text first, show which
 earlier results are stale and tell you when the weights need a fresh check.
 
+### What do the extra checks cost?
+
+On a small Apple Silicon benchmark, **MAVRIS flagged all six planted
+signals and raised no alarms on six benign examples**. The two upstream
+interfaces together flagged three. MAVRIS caught a suspicious instruction
+they missed and checked two things outside their tested scope: a non-finite
+weight and a mismatch with a trusted file digest.
+
+![Six planted signals flagged by MAVRIS versus three by the combined checks. First run: 9.24 seconds versus 3.30.](docs/assets/mavris-benchmark.svg)
+
 <details>
-<summary><strong>What did the comparison actually show?</strong></summary>
+<summary>Read the benchmark table, including repeat times</summary>
 
-On Apple Silicon, MAVRIS dev17 flagged all six planted signals and raised
-no false alarms on six paired controls. The tested upstream checks together
-flagged three signals. They missed one suspicious instruction. The other
-two checks, a non-finite weight and a trusted digest mismatch, were outside
-the interfaces we tested. We did not count those as missed detections.
-
-The extra work took time: 9.24 seconds for MAVRIS versus 3.30 seconds for
-the combined upstream checks on the first pass. The workloads were different.
-These were tiny, familiar test files, not a representative sample of real
-downloads. This is not a ranking of the complete products.
-
-[See all cases, exact versions and repeat results](results/comparison-dev17.md)
-· [Read the test method](tests/comparison/README.md)
+| Tested configuration | Signals flagged / 6 | Cases with a definite result / 12 | First run | Repeat |
+|---|---:|---:|---:|---:|
+| GGUF Radar 0.2.0 | 2 | 6 | 0.74 s | 0.70 s |
+| Promptfoo ModelAudit 0.3.0 | 2 | 3 | 2.88 s | 2.55 s |
+| Both sets of checks | 3 | 7 | 3.30 s | 3.21 s |
+| **MAVRIS 1.1.0.dev17 · Full** | **6** | **12** | **9.24 s** | **8.75 s** |
 
 </details>
+
+**Choose a specialist for a narrow check.** Choose MAVRIS when you need
+the package context, a trusted comparison and a record you can revisit.
+The extra checks took longer in both runs.
+
+Times cover the entire set of 12 tiny, inert files per configuration.
+A definite result can be right or wrong. Unsupported and inconclusive
+cases count as neither misses nor clean scans. This test compares the
+interfaces MAVRIS uses, not every feature of the upstream products.
+It cannot predict detection rates or scan times for large downloads.
+
+[See every case and measurement](results/comparison-dev17.md) · [Reproduce the benchmark](tests/comparison/README.md)
 
 ## Install
 
@@ -134,13 +194,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline archive.** Select the matching file below. Compare the output
-with the independently obtained [private checksum record](docs/licensing.md#dev18-packaging)
+with the independently obtained [private checksum record](docs/licensing.md#dev19-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev18-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev19-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev18-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev19-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -163,7 +223,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev18-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev19-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -181,6 +241,8 @@ documents require the matching private checkout.
 
 ## Everyday commands
 
+![Quick prioritizes, Targeted checks companion files, Full rehashes and reassesses, Investigate checks historical records.](docs/assets/mavris-modes.svg)
+
 | I want to… | Command |
 |---|---|
 | List local packages without assessing them | `mavris --inventory` |
@@ -192,6 +254,44 @@ documents require the matching private checkout.
 `--new` can reuse prior results based on metadata. It is not a fresh
 integrity check. Use `--full` to rehash. Online provenance is opt-in and
 requires a trusted upstream reference. No file is repaired or quarantined.
+
+## How MAVRIS works
+
+A scan follows the package from the files on disk to a decision you can
+act on. Each step answers a different question.
+
+1. **Find the package.** MAVRIS groups weight shards with their index,
+   tokenizer, chat templates, configuration and source files. It tracks
+   shared files across packages, flags incomplete downloads and reports
+   places it couldn’t inspect. Use a folder rather than one weight file
+   when you want the surrounding context.
+2. **Check the structure.** Do the tensor sizes and locations fit the
+   file? Are any shards missing? Is there extra data after the weights?
+   For supported number formats, MAVRIS also looks for anomalies such as
+   infinities and non-finite scales. The report distinguishes samples
+   from full checks. Corruption and tampering can look alike.
+3. **Look for code and hidden instructions.** Static checks inspect
+   supported serialization formats, executable headers, code-loading
+   settings and template text. MAVRIS doesn’t import the model’s Python,
+   render its templates or follow embedded commands. A custom model
+   architecture can be legitimate; review what it asks the runtime to load.
+4. **Compare identities.** A full scan computes SHA-256 for each readable
+   artifact. Compare it with a trusted digest for that exact file and
+   revision. A third-party quantization needs its own reference. A match
+   to your previous download shows continuity, not who made the first copy.
+5. **Apply threat signatures.** Known file fingerprints, scoped text
+   indicators and YARA patterns cover different threats. An exact match
+   to a known malicious file carries more weight than a publisher name.
+   You can review signed packs offline and compare new indicators with
+   saved evidence. A historical match needs a fresh check of today’s file.
+6. **Read the decision.** MAVRIS combines the findings with the checks
+   that succeeded, failed or weren’t available. Open the local HTML
+   report for details, use JSON for automation or revisit earlier scans
+   in the local SQLite history. A blocked package can still have gaps.
+7. **Investigate only when needed.** With your permission, MAVRIS looks
+   for relevant events in configured local evidence. It distinguishes a
+   model being present, a tool call being requested and an action being
+   recorded. Missing records leave questions open.
 
 ## Advanced use
 
@@ -214,7 +314,7 @@ The HTML report puts NOW first and shows the reason next to each package. A chan
 
 Use `mavris --full --model "/path/to/package"` for escalation. Quick runs deliberately return 30 and remain separate from full audit history. They cannot populate a PASS or cause --new to skip a required full inspection.
 
-### Packages without weights (1.1 development only)
+### Packages without weights (1.1 preview)
 
 In a snapshot, an explicit model directory or a configured root, discovery
 looks for literal custom loader keys in the first MiB of config.json and
@@ -228,7 +328,7 @@ adjacent common archives, generic .bin files and selected extensionless
 executable candidates. A header marker selects a file, not a verdict.
 Unknown formats stay incomplete; no archive contents are implied checked.
 
-### Targeted sidecar inspection (1.1 development only)
+### Targeted sidecar inspection (1.1 preview)
 
     mavris --targeted --model "/path/to/package"
 
@@ -268,7 +368,7 @@ Use --full --model on the same directory to reassess the entire package.
     mavris --history
     mavris --update-rules
 
-### CLI reference · development build
+### CLI reference · 1.1 preview
 
 Choose at most one mode. Use complete option names. Invalid syntax exits 2
 before discovery. An empty shell variable is not a valid model path.
@@ -326,7 +426,6 @@ filesystem or scanner I/O.
 Fresh comparisons report `changed_paths` only for differing valid hashes at
 the same logical path. Added or removed paths, first available fingerprints,
 lost fingerprints and paths still lacking a valid hash are separate fields.
-Before rc8, changes in hash availability could also appear in `changed_paths`.
 Neither a first local fingerprint nor repeated matching hashes prove authenticity.
 
 A full GGUF inspection labels a tensor-free file with a nonempty string token
@@ -351,7 +450,7 @@ Both commands live in `~/.local/bin`. If this directory is not on PATH, use
 keep state and their dependency environment at `~/.local/share/model-audit/`.
 New macOS installations use `~/Library/Application Support/mavris/`.
 Linux uses `$XDG_DATA_HOME/mavris/` or `~/.local/share/mavris/`.
-Managed dev16 and later installations check the enrolled directory and database
+Managed installations check the enrolled directory and database
 file identity before opening audit history. If a command reports a binding
 mismatch, check HOME and, on Linux, XDG_DATA_HOME against the installation
 environment. Restore the original location and database file before retrying.
@@ -388,7 +487,7 @@ it should have shell access. No inference is performed to test behavior.
 
 ### Understanding custom model code
 
-In dev12 the terminal, JSON assessment and HTML report explain the existing
+The terminal, JSON assessment and HTML report explain the
 decision. They distinguish simple configuration references to sibling
 Python files, one hop of relative import markers, and files with no observed
 link. The last category can include independent utilities but is not proof
@@ -410,11 +509,9 @@ report does not verify weights, package completeness or behavior.
 
 ## Configuration and trust
 
-Windows discovery has a development-only path filter. It has not been
-tested on native Windows. The application still refuses Windows audits
-before opening the registry.
+Native Windows audits are not supported.
 
-In dev13 discovery reads each supported settings file once (1 MiB maximum,
+Discovery reads each supported settings file once (1 MiB maximum,
 8 MiB for the LM Studio index). LM Studio matching uses that same snapshot.
 OpenCode JSONC accepts line and block comments, but otherwise requires strict
 JSON, without trailing commas. Missing optional settings are skipped. Duplicate
@@ -423,10 +520,10 @@ MAVRIS does not recover paths by searching the raw text.
 
 Set roots to an array of absolute local paths. Home discovery is best effort;
 see scope.excluded and scope.errors. Avoid network, cloud-synced and private roots.
-The dev12 wheel includes an offline JSON pack verifier. Run
+The wheel includes an offline JSON pack verifier. Run
 `python -IB -m mavris.verify --help` with the locked environment’s Python.
 Verification does not import content, grant trust or change audit decisions.
-In dev12, if a test registry already contains explicitly approved, active
+If a registry already contains explicitly approved, active
 packs, the auditor verifies them before use. QUICK checks signed whole-file
 digests only when it reads the entire file. FULL and TARGETED check applicable
 JSON indicators and restricted YARA rules on complete sidecars in scope.
@@ -475,7 +572,7 @@ applicable sidecars when no previous YARA hit needs review. Use
 `--full` to rehash.
 Keep development registries separate from installed state.
 
-Development dev12 checks macOS ARM64 mount flags before accepting roots and
+MAVRIS checks macOS ARM64 mount flags before accepting roots and
 rejects indirect cache links. This snapshot cannot prevent a mount change
 during discovery or guarantee that filesystem metadata never triggers I/O.
 Missing or excluded explicit roots count as coverage errors even when another
@@ -615,6 +712,11 @@ sources are recorded as gaps. Never supply password stores or secret files.
 
 ## Format coverage
 
+![Coverage by format: GGUF and Safetensors include supported numerical checks. Other formats have more limited coverage.](docs/assets/mavris-formats.svg)
+
+<details>
+<summary>Read the detailed format coverage table</summary>
+
 | Discovered input | Structure and static payload checks | Templates | Numerical checks |
 |---|---|---|---|
 | GGUF, including projections and split files | GGUF directory and regions, Radar, prefix YARA and streaming signatures | Embedded and adjacent | Supported tensor types only |
@@ -624,6 +726,8 @@ sources are recorded as gaps. Never supply password stores or secret files.
 | NumPy NPY and NPZ | Bounded headers and archive checks; NPZ coverage incomplete | Adjacent if associated | Supported arrays only |
 | ONNX | Partial static structure; no inference | Adjacent if associated | Not independently verified |
 | Recognized source, configuration and unknown binary sidecars | Text and code indicators where applicable; unknown formats remain incomplete | Recognized text only | Not weight validation |
+
+</details>
 
 Full worker fingerprints can be compared with independent SHA-256 references
 for each included file. Manifest consistency alone is not publisher
@@ -728,14 +832,14 @@ Before a full or incremental run launches workers, MAVRIS tests a disposable
 marker outside and inside the profile. Both must read the selected marker.
 Only the unrestricted control may read the sibling marker, write a marker,
 bind an ephemeral loopback socket or fork. No outbound connection is made.
-In dev6 the unrestricted control must also be able to open the existing
+The unrestricted control must also be able to open the existing
 marker for update and change its mode. The restricted worker must fail
 both operations. Linux requires libseccomp to recognize fchmodat2.
 A loopback test does not verify every network operation. Reports distinguish
 tested restrictions from broader profile requests and record worker outcomes
 and sampled RSS.
 
-In dev6 each full or targeted worker checks the open descriptor and pathname
+Each full or targeted worker checks the open descriptor and pathname
 against the dispatched device, inode, size and nanosecond modification and
 change times before and after inspection. A mismatch invalidates the result.
 These snapshots cannot exclude a transient replacement between checks,
@@ -760,93 +864,71 @@ No assumption of safety against parser vulnerabilities or active local attackers
 
 </details>
 
-## Release status
+## How long will a scan take?
 
-| Target | Evidence |
+A full check reads every byte for hashing. A quick check samples selected
+regions instead. In two separate Apple Silicon runs, a full scan hashed
+256.9 GB in about 78 minutes across 195 groups, while a quick check sampled
+27.9 MB in 1.75 seconds across 56 groups. The versions and search locations
+differed, so these numbers **do not measure a speedup**. They describe
+hashing or sampling, not total disk traffic. [Measurement details](results/STATUS.md).
+
+## Platform support
+
+![Apple Silicon preview, experimental Linux ARM64 and no qualified installer on other platforms.](docs/assets/mavris-platforms.svg)
+
+<details>
+<summary>Read platform support in text</summary>
+
+| Target | What you can use |
 |---|---|
-| Apple Silicon | The rc15 source deployment was qualified on macOS 27.2.1 with CPython 3.12.8. The 1.1 installer remains experimental. |
-| Linux ARM64 | Experimental. Local Debian container tests do not establish support across distributions. |
+| Apple Silicon | The 1.0.0-rc15 source installation was tested on macOS 27.2.1 with Python 3.12.8. The 1.1 installer is experimental. |
+| Linux ARM64 | Experimental. Testing in a Debian container does not establish support across distributions. |
 | Intel Mac, Linux x86-64, Windows | No qualified installer. Do not substitute wheels from another target. |
 
-[Platform evidence](docs/platform-support.md) · [Release criteria](docs/qualification/definition-of-done.md) · [Report a security issue](SECURITY.md)
-
-<details>
-<summary><strong>Performance, tests and verification</strong></summary>
-
-## Performance and testing
-
-The historical Mac ARM64 rc1 sweep hashed 256,850,831,327 bytes in
-4,662.43 seconds across 195 candidate groups. The rc2 known-store QUICK
-sampled 27,873,471 bytes in 1.75 seconds across 56 groups. These workloads
-differ in discovery, scanner coverage and version. They cannot establish
-a speedup. Neither byte count measures total I/O. See [measurements](results/STATUS.md)
-and [matched inert comparisons](results/comparison-dev1.md).
-For private development see [build and test evidence](docs/platform-support.md),
-[release verification](docs/licensing.md) and the [acceptance ledger](docs/qualification/definition-of-done.md).
-
 </details>
 
-<details>
-<summary><strong>Existing installations and legacy macOS setup</strong></summary>
+Already using `model-audit`? The old command still works. Keep your
+configuration, registry and reports. Older results retain their original
+LMSCA identifiers. See [legacy Mac setup](docs/legacy-macos.md) before
+changing an existing installation.
 
-MAVRIS was previously developed under the names `model-audit` and LMSCA.
-The old command `model-audit` invokes the same implementation. Historical
-versions, finding IDs such as `LMSCA-TPL-001` and reports are not rewritten.
-The experimental distribution and Python namespace are `mavris`. A private
-wheel also supports `python -m mavris`. No package has been published; do not
-install an unverified namesake. See [private build verification](docs/platform-support.md#private-development-build).
+## What's planned
 
-## macOS source setup
+- **Apple Silicon first:** a verified installer for everyday use, including offline setup, upgrades, repair and removal that keeps your history by default.
+- **Linux and native Windows:** the same decisions and reports, with isolation tested separately on each supported system.
+- **More threat intelligence:** additional reviewed signatures, runtime advisories and checks that connect suspicious behavior across several files in one package.
+- **Broader benchmarks:** more real-world package layouts and benign examples to show where scanners miss a signal or raise a false alarm.
 
-**Legacy procedure only: check out 5754e7d first. Never run deploy.sh from development HEAD.**
+**Desktop scanner concept.** An optional window for Mac, Linux and
+Windows would offer Quick scan, Scan a model and Full scan. The report
+would lead with the decision, the most important reason, any missing
+checks and one next step. Details such as file offsets, hashes and
+scanner output would stay available on demand. The desktop app would
+use the same local checks and history as the command line. It isn’t
+available yet.
 
-Use a trusted checkout of [RobLe3/mavris](https://github.com/RobLe3/mavris)
-with private repository access. This interim source installer targets macOS
-arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
-automatically start a model scan. A release installer and offline wheelhouse
-are not yet qualified.
+These are goals, not availability promises. Check [platform support](#platform-support)
+before choosing an installer.
 
-**Existing rc9–rc15 installation:** from the checkout, run `sh deploy.sh` using
-the existing verified environment. Do not initialize a new environment.
-The script checks the previous launcher, registry integrity, rules, dependency
-lock and exclusive audit lock. It refuses to replace unrelated commands or
-choose between two registries. It stages code outside the state directory and
-runs the doctor before activation. Stop if it reports an error.
+## How to help
 
-**Fresh installation only** (requires network access to obtain approved
-wheels; run from the checkout in a subshell):
+Have an example that would make a scan more useful? If you have repository
+access, [open an issue](https://github.com/RobLe3/mavris/issues) with a
+short description and a **synthetic, harmless example**. For a security
+problem, follow [private reporting instructions](SECURITY.md) instead.
 
-    (
-      set -eu
-      umask 077
-      base="$HOME/Library/Application Support/mavris"
-      test ! -e "$HOME/.local/share/model-audit"
-      test ! -e "$base"
-      python3.12 -m venv "$base/venv"
-      "$base/venv/bin/python" -Im pip install --only-binary=:all: --require-hashes -r requirements.lock
-      sh deploy.sh
-      "$HOME/.local/bin/mavris" --doctor
-    )
+| Contribution | What makes it useful |
+|---|---|
+| **Suggest a signature** | Link to the public source, date and license. Explain what file or region it applies to, what should match, and one legitimate example it should ignore. Distinguish an exact file fingerprint from a clue that needs review. |
+| **Share a benchmark** | Run the [same inert cases](tests/comparison/README.md) with matching scan scopes. Include tool versions, OS, CPU, input size, time and expected versus actual results. List missed signals, false alarms and unsupported checks separately. |
+| **Report a quality issue** | Tell us what you expected, what happened, the scan mode and finding ID. For a false alarm, describe the legitimate use. For a missed check, show the smallest safe example. |
+| **Improve usability** | Point to a confusing report, unclear command or missing installation step. Say what decision you were trying to make and what information would have helped. |
 
-Code is staged in `~/.local/lib/mavris/`. The `current` link selects one
-implementation for both commands. The installation binding controls which
-state directory is used. Do not delete the original state or venv. If rolling
-back the initial rename, stop all audits first. Verify the saved launcher
-`~/.local/lib/mavris/legacy-launcher.rc9` against the pre-rename Git revision,
-then restore that executable at `~/.local/bin/model-audit` **by replacing
-the symlink itself**, never copying through it. Remove only the new
-`~/.local/bin/mavris` link after verifying its target. The original code and
-registry are still in place. Do not remove historical reports or model files.
-
-To run the regression suite in the prepared environment, set `base` to the
-applicable state directory above, then run:
-
-    "$base/venv/bin/python" -IB tests/test_audit.py
-    "$base/venv/bin/python" -IB tests/test_evidence.py
-    "$base/venv/bin/python" -IB tests/controls.py
-    "$base/venv/bin/python" -IB tests/rules_cli.py
-
-</details>
+Never send live malware, private model files or hashes, local paths,
+credentials, raw reports or logs. Don’t load a suspicious model to
+reproduce a finding. Proposed signatures require review and testing
+before activation.
 
 ## Credits and licensing
 

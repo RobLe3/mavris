@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="192" height="192" viewBox="0 0 192 192" role="img" aria-labelledby="title">
+  <title id="title">MAVRIS — M with verification check</title>
+  <rect width="192" height="192" rx="43" fill="#091a2c"/>
+  <g transform="translate(16 14)"><g fill="none" stroke-width="16" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M22 131V31l58 57 58-57v100" stroke="#f3f9ff"/>
+    <path d="m51 112 22 22 40-40" stroke="#60efd0"/>
+  </g></g>
+</svg>
