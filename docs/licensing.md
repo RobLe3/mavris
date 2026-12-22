@@ -1769,3 +1769,33 @@ Each expanded run checked 19 publications twice, with 19 wrong workflow
 identities and 19 altered signatures rejected between those checks.
 All 31 release tests passed, including rejection of changed tags, wrong
 architectures, mismatched error bodies and conflicting evidence.
+
+### PickleScan Rust source notices
+
+The [dev33 inventory](../results/picklescan-notices-dev33.json) covers the four
+pinned modelaudit-picklescan 0.2.0 wheels. Each wheel and its native extension
+matched the corresponding release inventory by SHA-256. The review read the
+extensions as bytes, without loading them.
+
+The [companion lock](https://github.com/promptfoo/modelaudit/blob/aaad67c694abd203dc678f7b84212634da48d345/packages/modelaudit-picklescan/Cargo.lock)
+references 14 external crates. Three of those names and versions appear in
+path strings in all four extensions. Five more distinct crate versions in
+the binaries match the [Rust library lock](https://github.com/rust-lang/rust/blob/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf/library/Cargo.lock)
+at the compiler revision found in all four. A path string can survive a build
+without proving linkage. Its absence cannot rule out a dependency either.
+
+To reproduce the offline check, place the companion Cargo.toml and Cargo.lock,
+the Rust library lock as rust-Cargo.lock, Rust src/version as rust-version,
+both root Rust licenses prefixed with rust-, and the 19 crate archives in
+INPUTS. Use the revisions, source URLs and hashes in the inventory.
+
+```sh
+python -IB scripts/picklescan_notices.py INPUTS MAC_ARM LINUX_ARM LINUX_X64 WINDOWS_X64 --notices NEW_PRIVATE_DIR
+```
+
+The last four positional arguments are wheel directories. Two offline runs
+produced identical inventories and notice bytes. The 42 crate notice files
+and two Rust licenses yielded 17 distinct texts by SHA-256. The inventory
+records declared licenses and evidence hashes, not the texts. Exact linked
+components, applicable notice obligations and redistribution rights still
+require review. This evidence does not clear binary distribution.

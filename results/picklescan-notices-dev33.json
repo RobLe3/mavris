@@ -1,0 +1,358 @@
+{
+  "companion_source": "https://github.com/promptfoo/modelaudit/tree/aaad67c694abd203dc678f7b84212634da48d345/packages/modelaudit-picklescan",
+  "crates": {
+    "addr2line-0.27.1": {
+      "basis": "rust_library_reference",
+      "declared": "Apache-2.0 OR MIT",
+      "name": "addr2line",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "e99d88d232bf57d70f0fb87f6b496d44b6653f99f8a63d250a54c61ea4bcde40"
+      },
+      "sha256": "e567177890eb1617b1f774005b66b26b2377afd138a2ca37aae7d8f0c81429d4",
+      "source": "https://static.crates.io/crates/addr2line/addr2line-0.27.1.crate",
+      "version": "0.27.1"
+    },
+    "gimli-0.34.0": {
+      "basis": "rust_library_reference",
+      "declared": "MIT OR Apache-2.0",
+      "name": "gimli",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0"
+      },
+      "sha256": "1033caf0b349c518623b5396bfb2cf0bddf44f0306d543a250e5743297aafd10",
+      "source": "https://static.crates.io/crates/gimli/gimli-0.34.0.crate",
+      "version": "0.34.0"
+    },
+    "hashbrown-0.17.1": {
+      "basis": "rust_library_reference",
+      "declared": "MIT OR Apache-2.0",
+      "name": "hashbrown",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "ff8f68cb076caf8cefe7a6430d4ac086ce6af2ca8ce2c4e5a2004d4552ef52a2"
+      },
+      "sha256": "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a",
+      "source": "https://static.crates.io/crates/hashbrown/hashbrown-0.17.1.crate",
+      "version": "0.17.1"
+    },
+    "heck-0.5.0": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [],
+      "name": "heck",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "7b63ecd5f1902af1b63729947373683c32745c16a10e8e6292e2e2dcd7e90ae0"
+      },
+      "sha256": "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea",
+      "source": "https://static.crates.io/crates/heck/heck-0.5.0.crate",
+      "version": "0.5.0"
+    },
+    "libc-0.2.191": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [],
+      "name": "libc",
+      "notices": {
+        "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "LICENSE-MIT": "123a331b5dbf04c30097fa43b8f858bc85df671fe776de498d01f3d6b7c1f69e"
+      },
+      "sha256": "65cd87c9a6d60536580b316ad985726104730a5151c99845f2490428ef91240a",
+      "source": "https://static.crates.io/crates/libc/libc-0.2.191.crate",
+      "version": "0.2.191"
+    },
+    "miniz_oxide-0.9.1": {
+      "basis": "rust_library_reference",
+      "declared": "MIT OR Zlib OR Apache-2.0",
+      "name": "miniz_oxide",
+      "notices": {
+        "LICENSE": "4108245a1f2df9d4e94df8abed5b4ba0759bb2f9b40a6b939f1be141077ae50b",
+        "LICENSE-APACHE.md": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+        "LICENSE-MIT.md": "799e9ca9d179295ef372f25d3769cdda7d25bb2668add6a6a1e22d1e4c678b8d",
+        "LICENSE-ZLIB.md": "0a54e647fe54104658b5e563c04c6f9edf251710e47bce692e0bd990a4ddaa39"
+      },
+      "sha256": "b63fbc4a50860e98e7b2aa7804ded1db5cbc3aff9193adaff57a6931bf7c4b4c",
+      "source": "https://static.crates.io/crates/miniz_oxide/miniz_oxide-0.9.1.crate",
+      "version": "0.9.1"
+    },
+    "once_cell-1.21.4": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [],
+      "name": "once_cell",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      },
+      "sha256": "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50",
+      "source": "https://static.crates.io/crates/once_cell/once_cell-1.21.4.crate",
+      "version": "1.21.4"
+    },
+    "portable-atomic-1.15.0": {
+      "basis": "companion_lock",
+      "declared": "Apache-2.0 OR MIT",
+      "lock_dependencies": [],
+      "name": "portable-atomic",
+      "notices": {
+        "LICENSE-APACHE": "0d542e0c8804e39aa7f37eb00da5a762149dc682d7829451287e11b938e94594",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      },
+      "sha256": "05c8b63e8d9609db387f0324918f81d68fe27748f084ef092fb35954d0539a85",
+      "source": "https://static.crates.io/crates/portable-atomic/portable-atomic-1.15.0.crate",
+      "version": "1.15.0"
+    },
+    "proc-macro2-1.0.107": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "unicode-ident"
+      ],
+      "name": "proc-macro2",
+      "notices": {
+        "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      },
+      "sha256": "985e7ec9bb745e6ce6535b544d84d6cd6f7ad8bd711c398938ae983b91a766d9",
+      "source": "https://static.crates.io/crates/proc-macro2/proc-macro2-1.0.107.crate",
+      "version": "1.0.107"
+    },
+    "pyo3-0.30.1": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "libc",
+        "once_cell",
+        "portable-atomic",
+        "pyo3-build-config",
+        "pyo3-ffi",
+        "pyo3-macros"
+      ],
+      "name": "pyo3",
+      "notices": {
+        "LICENSE-APACHE": "32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9",
+        "LICENSE-MIT": "afcbe3b2e6b37172b5a9ca869ee4c0b8cdc09316e5d4384864154482c33e5af6",
+        "pyo3-runtime/LICENSE-APACHE": "32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9",
+        "pyo3-runtime/LICENSE-MIT": "afcbe3b2e6b37172b5a9ca869ee4c0b8cdc09316e5d4384864154482c33e5af6"
+      },
+      "sha256": "229ca13b8a15bb0d1487b81ab975bfcd97513416499a8312011b6036e42e0de4",
+      "source": "https://static.crates.io/crates/pyo3/pyo3-0.30.1.crate",
+      "version": "0.30.1"
+    },
+    "pyo3-build-config-0.30.1": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "target-lexicon"
+      ],
+      "name": "pyo3-build-config",
+      "notices": {
+        "LICENSE-APACHE": "32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9",
+        "LICENSE-MIT": "afcbe3b2e6b37172b5a9ca869ee4c0b8cdc09316e5d4384864154482c33e5af6"
+      },
+      "sha256": "70130e2b6dd1ee589a8788026a429561ca5c40fa7a2fa7914c2282eddae24700",
+      "source": "https://static.crates.io/crates/pyo3-build-config/pyo3-build-config-0.30.1.crate",
+      "version": "0.30.1"
+    },
+    "pyo3-ffi-0.30.1": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "libc",
+        "pyo3-build-config"
+      ],
+      "name": "pyo3-ffi",
+      "notices": {
+        "LICENSE-APACHE": "32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9",
+        "LICENSE-MIT": "afcbe3b2e6b37172b5a9ca869ee4c0b8cdc09316e5d4384864154482c33e5af6"
+      },
+      "sha256": "5e7ff73c555c286d212d4ce7e5fbda845a973c4f61bd5f160f5f2c3c2a04d1c4",
+      "source": "https://static.crates.io/crates/pyo3-ffi/pyo3-ffi-0.30.1.crate",
+      "version": "0.30.1"
+    },
+    "pyo3-macros-0.30.1": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "proc-macro2",
+        "pyo3-macros-backend",
+        "quote",
+        "syn"
+      ],
+      "name": "pyo3-macros",
+      "notices": {
+        "LICENSE-APACHE": "32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9",
+        "LICENSE-MIT": "afcbe3b2e6b37172b5a9ca869ee4c0b8cdc09316e5d4384864154482c33e5af6"
+      },
+      "sha256": "c46d2e5862c7bb8207e3b639f713dda3c499933444784154c11d013c5a691b60",
+      "source": "https://static.crates.io/crates/pyo3-macros/pyo3-macros-0.30.1.crate",
+      "version": "0.30.1"
+    },
+    "pyo3-macros-backend-0.30.1": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "heck",
+        "proc-macro2",
+        "quote",
+        "syn"
+      ],
+      "name": "pyo3-macros-backend",
+      "notices": {
+        "LICENSE-APACHE": "32c76dbe0e73d79100d5ece77c158399f2e2541bc5c78548a4ba45c1cb53c5c9",
+        "LICENSE-MIT": "afcbe3b2e6b37172b5a9ca869ee4c0b8cdc09316e5d4384864154482c33e5af6"
+      },
+      "sha256": "38b89f066f2ae72a2aef52d1537ca2fcd104440ebfadee06e97aa90738a25b9b",
+      "source": "https://static.crates.io/crates/pyo3-macros-backend/pyo3-macros-backend-0.30.1.crate",
+      "version": "0.30.1"
+    },
+    "quote-1.0.47": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "proc-macro2"
+      ],
+      "name": "quote",
+      "notices": {
+        "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      },
+      "sha256": "1fbf4db142a473a8d80c26bbf18454ed458bf8d26c8219c331daecfdbd079001",
+      "source": "https://static.crates.io/crates/quote/quote-1.0.47.crate",
+      "version": "1.0.47"
+    },
+    "rustc-demangle-0.1.28": {
+      "basis": "rust_library_reference",
+      "declared": "MIT/Apache-2.0",
+      "name": "rustc-demangle",
+      "notices": {
+        "LICENSE-APACHE": "a60eea817514531668d7e00765731449fe14d059d3249e0bc93b36de45f759f2",
+        "LICENSE-MIT": "378f5840b258e2779c39418f3f2d7b2ba96f1c7917dd6be0713f88305dbda397"
+      },
+      "sha256": "b74b56ffa8bb2830709a538c2cbcae9aa062db0d2a42563bfb09bdaae44020eb",
+      "source": "https://static.crates.io/crates/rustc-demangle/rustc-demangle-0.1.28.crate",
+      "version": "0.1.28"
+    },
+    "syn-3.0.10": {
+      "basis": "companion_lock",
+      "declared": "MIT OR Apache-2.0",
+      "lock_dependencies": [
+        "proc-macro2",
+        "quote",
+        "unicode-ident"
+      ],
+      "name": "syn",
+      "notices": {
+        "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3"
+      },
+      "sha256": "4ae9ccbea3a7b0b09443036490c8f34a8b1b760fd345e5c0dae0aac718faea79",
+      "source": "https://static.crates.io/crates/syn/syn-3.0.10.crate",
+      "version": "3.0.10"
+    },
+    "target-lexicon-0.13.6": {
+      "basis": "companion_lock",
+      "declared": "Apache-2.0 WITH LLVM-exception",
+      "lock_dependencies": [],
+      "name": "target-lexicon",
+      "notices": {
+        "LICENSE": "268872b9816f90fd8e85db5a28d33f8150ebb8dd016653fb39ef1f94f2686bc5"
+      },
+      "sha256": "8c447be3a2abfa84b2d91680c56600bd6b2873866de27b36ec911be705e291da",
+      "source": "https://static.crates.io/crates/target-lexicon/target-lexicon-0.13.6.crate",
+      "version": "0.13.6"
+    },
+    "unicode-ident-1.0.27": {
+      "basis": "companion_lock",
+      "declared": "(MIT OR Apache-2.0) AND Unicode-3.0",
+      "lock_dependencies": [],
+      "name": "unicode-ident",
+      "notices": {
+        "LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+        "LICENSE-MIT": "23f18e03dc49df91622fe2a76176497404e46ced8a715d9d2b67a7446571cca3",
+        "LICENSE-UNICODE": "f7db81051789b729fea528a63ec4c938fdcb93d9d61d97dc8cc2e9df6d47f2a1"
+      },
+      "sha256": "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563",
+      "source": "https://static.crates.io/crates/unicode-ident/unicode-ident-1.0.27.crate",
+      "version": "1.0.27"
+    }
+  },
+  "inputs": {
+    "Cargo.lock": "be027d1b2023ba62a3aa1baf3219878967334beff8d6776dc29a9b3ddbc7d22a",
+    "Cargo.toml": "7bfbc77e6ebdf31fbd3454ae59f817d58ba186157042c3e64e1c6097f4bd901f",
+    "rust-Cargo.lock": "45e36114b9fbeb1a778c470ea4e3a6e31b9ac2029de0d9a7077abac757ec0b29",
+    "rust-LICENSE-APACHE": "62c7a1e35f56406896d7aa7ca52d0cc0d272ac022b5d2796e7d6905db8a3636a",
+    "rust-LICENSE-MIT": "b71bd43a069ca0641a9ecfe585ca7b3c53b5cc1608f8b68321168698e28b5ea1",
+    "rust-version": "ee8d5625cb2fd65cfef88aeb7517aa1516ded98516c5cec616f7bb85b23e36ec"
+  },
+  "rust_reference": "https://github.com/rust-lang/rust/tree/20ddd01716a87c0fcf06ae4752d85a4abc15bcdf",
+  "rust_reference_version": "1.100.1",
+  "status": "SOURCE_EVIDENCE_ONLY",
+  "wheels": {
+    "linux-arm64": {
+      "member": "modelaudit_picklescan/_rust.abi3.so",
+      "member_sha256": "f3900d5615a8ac66d8837679803b40668863965b60e89e63216e1fd5055cbdf5",
+      "sha256": "f3d2c02bf8fec187b3f3cef6e4a49c4440e10c4574c6510e4ac5fd5e65a8732a",
+      "source": "https://files.pythonhosted.org/packages/a2/72/b7afb3b68b294b41a5a7bdd525237044ab1fbf03abf7b3ca9e406b2b42cb/modelaudit_picklescan-0.2.0-cp310-abi3-manylinux_2_28_aarch64.whl",
+      "version_markers": [
+        "addr2line-0.27.1",
+        "gimli-0.34.0",
+        "hashbrown-0.17.1",
+        "miniz_oxide-0.9.1",
+        "once_cell-1.21.4",
+        "pyo3-0.30.1",
+        "pyo3-ffi-0.30.1",
+        "rustc-demangle-0.1.28"
+      ],
+      "wheel": "modelaudit_picklescan-0.2.0-cp310-abi3-manylinux_2_28_aarch64.whl"
+    },
+    "linux-x86_64": {
+      "member": "modelaudit_picklescan/_rust.abi3.so",
+      "member_sha256": "ee2534020378ab67ac09e1b5dd7b734530166d73208376e7db3267f404405626",
+      "sha256": "2a50f03920d8f66199cb2808bbb68edf93497eb004289338a525554d6731a7c8",
+      "source": "https://files.pythonhosted.org/packages/09/46/256e8b9951e4d92924665e4e05d0fe90a0c84d2c3167e1ed95dc449006a0/modelaudit_picklescan-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl",
+      "version_markers": [
+        "addr2line-0.27.1",
+        "gimli-0.34.0",
+        "hashbrown-0.17.1",
+        "miniz_oxide-0.9.1",
+        "once_cell-1.21.4",
+        "pyo3-0.30.1",
+        "pyo3-ffi-0.30.1",
+        "rustc-demangle-0.1.28"
+      ],
+      "wheel": "modelaudit_picklescan-0.2.0-cp310-abi3-manylinux_2_28_x86_64.whl"
+    },
+    "macos-arm64": {
+      "member": "modelaudit_picklescan/_rust.abi3.so",
+      "member_sha256": "5894a27e76db9202ada79c510178d884797c2d29bb8aa2cc4fce8e1796a12f4b",
+      "sha256": "859015785f250fc066857c99ec407597b3e3a4935df754b215849d0f409586af",
+      "source": "https://files.pythonhosted.org/packages/4f/c2/ef9322781c2830abd8247af635521b27f994c0552890ca427a8110f3d9d6/modelaudit_picklescan-0.2.0-cp310-abi3-macosx_11_0_arm64.whl",
+      "version_markers": [
+        "addr2line-0.27.1",
+        "gimli-0.34.0",
+        "hashbrown-0.17.1",
+        "once_cell-1.21.4",
+        "pyo3-0.30.1",
+        "pyo3-ffi-0.30.1",
+        "rustc-demangle-0.1.28"
+      ],
+      "wheel": "modelaudit_picklescan-0.2.0-cp310-abi3-macosx_11_0_arm64.whl"
+    },
+    "windows-x86_64": {
+      "member": "modelaudit_picklescan/_rust.pyd",
+      "member_sha256": "0c01cd346eae95242ec7b091fdbb77a4f97ba234d3b2112bc3cbcfd9ac9f4c1f",
+      "sha256": "982b0f614458ab810b82d7c77e1993752bebe6bd7bb82d11b268f8e759c6ca0d",
+      "source": "https://files.pythonhosted.org/packages/0a/52/10712cddd7cefcd86c70cbb4552e1eabf8fc73a8034773cd022f9d17f943/modelaudit_picklescan-0.2.0-cp310-abi3-win_amd64.whl",
+      "version_markers": [
+        "hashbrown-0.17.1",
+        "once_cell-1.21.4",
+        "pyo3-0.30.1",
+        "pyo3-ffi-0.30.1",
+        "rustc-demangle-0.1.28"
+      ],
+      "wheel": "modelaudit_picklescan-0.2.0-cp310-abi3-win_amd64.whl"
+    }
+  }
+}

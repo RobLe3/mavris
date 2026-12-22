@@ -3,6 +3,8 @@
 from pathlib import Path
 import base64
 import hashlib
+import io
+import tarfile
 import sys
 import tempfile
 import unittest
@@ -13,6 +15,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import release_evidence as release
 import native_links
 import native_advisories
+import picklescan_notices as companion
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import publisher_cli as publisher
@@ -33,6 +36,58 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_companion_inventory_requires_locked_bytes_and_safe_members(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            file = folder / "toy-1.0.0.crate"
+            pin = dict(
+                name="toy",
+                version="1.0.0",
+                source="registry+https://github.com/rust-lang/crates.io-index",
+            )
+
+            def build(name, optional="LICENSE"):
+                with tarfile.open(file, "w:gz") as archive:
+                    for part, raw in (
+                        (
+                            "Cargo.toml",
+                            f'[package]\nname="{name}"\nversion="1.0.0"\nlicense="MIT"'.encode(),
+                        ),
+                        (optional, b"synthetic notice"),
+                    ):
+                        member = tarfile.TarInfo("toy-1.0.0/" + part)
+                        member.size = len(raw)
+                        archive.addfile(member, io.BytesIO(raw))
+                pin["checksum"] = companion.sha(file.read_bytes())
+
+            build("toy")
+            notices = {}
+            result = companion.crate(folder, pin, notices)
+            self.assertEqual(notices[result["notices"]["LICENSE"]], b"synthetic notice")
+            file.write_bytes(file.read_bytes() + b"x")
+            with self.assertRaisesRegex(RuntimeError, "drift"):
+                companion.crate(folder, pin, {})
+            for name, part in (
+                ("other", "LICENSE"),
+                ("toy", "README"),
+                ("toy", "../LICENSE"),
+            ):
+                build(name, part)
+                with self.assertRaises(RuntimeError):
+                    companion.crate(folder, pin, {})
+
+    def test_companion_marker_scope(self):
+        revision = companion.RUST.encode()
+        sample = b"rustc/" + revision + b"/src/once_cell-1.21.4/file"
+        self.assertEqual(companion.markers(sample), ["once_cell-1.21.4"])
+        self.assertEqual(
+            companion.markers(sample.replace(b"/", b"\\")), ["once_cell-1.21.4"]
+        )
+        with self.assertRaises(RuntimeError):
+            companion.markers(sample + b"rustc/" + b"0" * 40 + b"/")
+        with self.assertRaises(RuntimeError):
+            companion.markers(b"no revision marker")
+
     def test_publication_platform_subject(self):
         for target in publisher.REVIEWED:
             pins = list(publisher.pins(publisher.profile(target)))
