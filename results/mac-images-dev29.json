@@ -1,0 +1,72 @@
+{
+  "inventory": "3ce098aa88ee4aaf33a5c57fb265ff9558d09ea1cbff0378a80aced7f688c64e",
+  "macos": "27.3",
+  "observations": {
+    "controls": {
+      "homebrew_libcrypto": [],
+      "images": [
+        "google_crc32c/.dylibs/libcrc32c.1.1.0.dylib",
+        "google_crc32c/_crc32c.cpython-312-darwin.so",
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "scipy/.dylibs/libgcc_s.1.1.dylib",
+        "scipy/.dylibs/libgfortran.5.dylib",
+        "scipy/.dylibs/libquadmath.0.dylib",
+        "scipy/_cyutility.cpython-312-darwin.so",
+        "scipy/_lib/_ccallback_c.cpython-312-darwin.so",
+        "scipy/odr/__odrpack.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so",
+        "yara_python.dylibs/libcrypto.3.dylib"
+      ],
+      "native_count": 12
+    },
+    "gguf": {
+      "homebrew_libcrypto": [
+        "3.5.10"
+      ],
+      "images": [
+        "charset_normalizer/cd.cpython-312-darwin.so",
+        "charset_normalizer/md.cpython-312-darwin.so",
+        "markupsafe/_speedups.cpython-312-darwin.so",
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "pydantic_core/_pydantic_core.cpython-312-darwin.so",
+        "yaml/_yaml.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so",
+        "yara_python.dylibs/libcrypto.3.dylib"
+      ],
+      "native_count": 9
+    },
+    "safetensors": {
+      "homebrew_libcrypto": [
+        "3.5.10"
+      ],
+      "images": [
+        "charset_normalizer/cd.cpython-312-darwin.so",
+        "charset_normalizer/md.cpython-312-darwin.so",
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "pydantic_core/_pydantic_core.cpython-312-darwin.so",
+        "safetensors/_safetensors_rust.abi3.so",
+        "yaml/_yaml.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so",
+        "yara_python.dylibs/libcrypto.3.dylib"
+      ],
+      "native_count": 9
+    },
+    "source": {
+      "homebrew_libcrypto": [
+        "3.5.10"
+      ],
+      "images": [
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so",
+        "yara_python.dylibs/libcrypto.3.dylib"
+      ],
+      "native_count": 4
+    }
+  },
+  "python": "3.12.16",
+  "wheel": "657c7f8374a674410bbeab80d959684ca9a4c4fd6664856814d068e2ca00e459"
+}

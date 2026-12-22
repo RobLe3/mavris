@@ -1534,3 +1534,37 @@ adds no dependencies and does not resolve native library advisories.
 | macOS ARM64 experimental archive | `66952a297fbf3d8370459136c990b75731b96db527e4c8158b028bbd07a82b3c` |
 | Linux ARM64 experimental archive | `e9fde0198ee14ee0e1831c5fa50a20171e88630fa711e6ad81caf8a33cc23914` |
 | Review SHA256SUMS | `ee444af7e5c93295c26deeedcddd087b5333c1a437bcde52b3a8fc83246d5e3e` |
+
+### Mac runtime image checks
+
+22 December 2026 · The isolated dev29 worker loaded **YARA's bundled
+libcrypto** for each of three inert inputs on Apple Silicon. A separate
+Homebrew libcrypto was present in the same processes. Checking the host
+installation alone would miss the bundled copy. Keep the
+[advisory review](#openssl-advisory-comparison) open. Loading the library
+does not show that any specific function ran.
+
+| Fresh sandboxed process | Wheel images at final snapshot | Bundled companion libraries present |
+|---|---:|---|
+| Python source comment | 4 | YARA libcrypto |
+| Single-tensor GGUF | 9 | YARA libcrypto |
+| Single-tensor Safetensors | 9 | YARA libcrypto |
+| Direct imports, positive control only | 12 | All five [Mac companions](#mac-companion-libraries) |
+
+[Recorded images](../results/mac-images-dev29.json) · [Probe](../tests/mac_images.py).
+Use a fresh disposable Mac ARM64 wheel installation from the same checkout,
+with the matching, verified release inventory. Run from the checkout root:
+
+    /path/to/venv/bin/python -IB tests/mac_images.py /path/to/macos-arm64/inventory.json
+
+The probe checks 159 installed native files against inventory before and
+after the run. It rejects a changed digest, an unlisted test image and a
+same-named external test library. Each child uses the installed scanner
+profile and a fixed fixture or control. The probe compares dyld snapshots
+before and after the operation. Two runs produced identical JSON. The
+Homebrew version shown is a directory label, not a verified patch level.
+
+These snapshots do not capture transient loads between observations,
+statically linked code, symbol binding or all system libraries. The control
+imports do not represent a scan. Absence of the SciPy and CRC32C companions
+in these three scans does not justify removing them or their notices.
