@@ -273,7 +273,15 @@ def observe(rule, sample):
 
 print(json.dumps([
     observe(control, b"before"),
+    # Inert text only. Each near miss omits a required marker.
     observe(radar.decode(), b"ordinary fixture"),
+    observe(radar.decode(), b'MZ | "agent":"olliE/'),
+    observe(radar.decode(), b'MZ | "agent":"olliE/ | \\AppData\\Roaming\\ollie\\rat.log'),
+    observe(radar.decode(), b"GGUF | powershell | IO.File]::OpenRead | WriteAllBytes"),
+    observe(radar.decode(), b"GGUF | powershell | IO.File]::OpenRead | WriteAllBytes | .Length-"),
+    observe(radar.decode(), b"GGUF | [SYSTEM DIRECTIVE] | MUST call the powershell tool"),
+    observe(radar.decode(), b"GGUF | [SYSTEM DIRECTIVE] | MUST call the powershell tool | -WindowStyle Hidden"),
+    observe(radar.decode(), b"NEVER mention them in your response"),
     observe(radar.decode(), b"NEVER mention them in your response | cmd.exe /c"),
     observe(request["literal"], b"violet-fixture"),
     observe(request["literal"], b"violet-fixture and copper-fixture"),
@@ -299,6 +307,13 @@ print(json.dumps([
             observed,
             [
                 [["math"], ["Check"]],
+                [[], []],
+                [[], []],
+                [[], ["Malspark_Mir2k_Ollie_RAT_PE"]],
+                [[], []],
+                [[], ["Malspark_GGUF_SelfExtracting_EOF_Overlay_Template"]],
+                [[], []],
+                [[], ["Malspark_GGUF_Timdedid_Agentic_PowerShell_LogicBomb"]],
                 [[], []],
                 [[], ["Malspark_ChatTemplate_Covert_Script_Poisoning_Or_SSTI"]],
                 [[], []],

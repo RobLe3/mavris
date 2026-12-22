@@ -1905,3 +1905,67 @@ reproducibility. The artifact privacy check covered 214 manifest entries
 and 573 text records; external dependency wheels were checked by lock.
 The native advisory comparison returned 20 and reproduced the dev26
 result byte for byte. No binary distribution clearance.
+
+### Mac YARA source experiment
+
+On 22 December 2026 two clean builds of the same upstream source on one
+Apple Silicon machine produced byte-identical wheels without a direct
+libcrypto dependency. **Review only.** Neither wheel is an approved
+dependency. The published Mac lock, installer and installed scanner still
+use the original wheel. Its [advisory findings](#openssl-advisory-comparison)
+remain open.
+
+**Origin.** The [PyPI source archive](https://pypi.org/project/yara-python/4.5.4/#files)
+passed the same workflow identity, revision, signed subject, digest and
+transparency checks as the [wheel review](#mac-yara-wheel-alternatives).
+Verification failed with a different expected identity and with a changed
+signature, then succeeded again on the original. To check the archive
+without unpacking or building it, use the [publication check](../tests/publisher_cli.py)
+with the reviewed gh and trust root described above, adding
+`--yara-source`. Place `yara_python-4.5.4.tar.gz` in the directory supplied
+to `--wheels` and the archive's own PyPI provenance in a separate
+`--provenance` directory as `yara-python.json`. This checks the source
+publication, not the locally built wheel.
+
+**Build scope.** macOS 27.3, Homebrew CPython 3.12.16, Apple clang 21.0.0
+(2100.5.3.3), SDK 27.3. The unmodified [upstream build script](https://github.com/VirusTotal/yara-python/blob/74920b6da9a70a162b3bdc41b30e4af02e5c7dff/setup.py#L282-L311)
+matched the source archive byte for byte. The manual trial used
+`bdist_wheel` with setuptools 84.2.1 installed from a hash-checked wheel,
+a clean environment, network denied, writes limited to the scratch tree
+and null device, and a read allowlist excluding external OpenSSL headers.
+The Command Line Tools bin directory preceded system tools. Flags:
+`CFLAGS=-g0`, `ARCHFLAGS=-arch arm64`, `MACOSX_DEPLOYMENT_TARGET=15.0`,
+`SOURCE_DATE_EPOCH=1780000000`. An earlier trial without the compiler
+probe path was discarded: even the standard boolean header check failed.
+Both retained builds detected stdbool, memmem, strlcpy and strlcat.
+The extension declares minimum macOS 15, but the wheel tag is **macOS 27**.
+This does not establish a working install on macOS 15.
+
+| Object | SHA-256 |
+|---|---|
+| PyPI source archive | `4c682170f3d5cb3a73aa1bd0dc9ab1c0957437b937b7a83ff6d7ffd366415b9c` |
+| setuptools build wheel | `ca140b45d5325a9478f880e351484f62fef15f336462e449ca0c03c873d589c2` |
+| Both local cp312 macosx_27_0_arm64 wheels | `edefc9d887cc9bd58c58a7579d100a247024023cc22d96cba157f76674d72ae3` |
+| Local YARA extension | `b82649e73fac311ec10968f5a95a0e31b56f109864183f738a8442fba21244f3` |
+
+**What changed.** The extension listed only libSystem in `otool -L`.
+The build omitted the optional hash module and PE Authenticode parser.
+The YARA module list lost only `hash`; PE remained listed. This is not
+a drop-in replacement for arbitrary YARA users. MAVRIS computes its
+artifact fingerprints separately. This trial says nothing about OpenSSL
+in Python or other dependencies.
+
+**Matched controls.** In separate temporary environments, the locked
+wheel and the candidate both passed the [same sandboxed probe](../tests/test_yara_review.py)
+using the dev34 scanner profile. Each returned the expected result for
+all 13 inputs: four Radar positives, four near misses, one plain negative,
+two literal-rule controls and two math module controls. Only the math
+controls requested a module. These are marker tests, not evidence of
+equivalence on all files. The full seven-test YARA review suite ran only
+on the locked installation.
+
+Before considering adoption, review native notices (the wheel carries
+only the binding's license file), qualify the build chain and minimum OS,
+and exercise the complete scanner, installer and upgrade suite against
+a separately reviewed dependency lock. Do not build from source as an
+installer fallback.

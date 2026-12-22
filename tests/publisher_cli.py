@@ -257,6 +257,14 @@ def check(args, folder):
     results = {}
     expected = EXPECTED.copy()
     expanded = args.native or args.target is not None
+    if args.yara_source:
+        expected = {"yara-python": EXPECTED["yara-python"]}
+        wheels = {
+            "yara-python": (
+                "yara_python-4.5.4.tar.gz",
+                "4c682170f3d5cb3a73aa1bd0dc9ab1c0957437b937b7a83ff6d7ffd366415b9c",
+            )
+        }
     if expanded:
         expected.update(NATIVE_SIGNERS)
         platform_wheels = {
@@ -287,7 +295,7 @@ def check(args, folder):
         wheel = root / name
         require(
             not wheel.is_symlink() and wheel.is_file() and digest(wheel) == sha,
-            "Wheel differs from approved lock",
+            "Artifact differs from approved digest",
         )
         subject = signed_name(args.target, package, name)
         identity = f"https://github.com/{repo}/.github/workflows/{workflow}"
@@ -372,9 +380,8 @@ def check(args, folder):
         signature["sig"] = original
         local.write_text(json.dumps(data))
         positive()
-        results[package] = dict(
-            wheel=name, sha256=sha, signer=identity, source_revision=revision
-        )
+        results[package] = dict(sha256=sha, signer=identity, source_revision=revision)
+        results[package]["source_archive" if args.yara_source else "wheel"] = name
         if expanded:
             results[package]["status"] = "VERIFIED_PUBLICATION"
             if subject != name:
@@ -407,6 +414,11 @@ if __name__ == "__main__":
         "--native",
         action="store_true",
         help="Include every platform-specific Mac wheel, reporting unverified entries separately",
+    )
+    scope.add_argument(
+        "--yara-source",
+        action="store_true",
+        help="Verify only the reviewed yara-python source archive in --wheels; never build it",
     )
     for name in ("gh", "root", "wheels", "provenance"):
         parser.add_argument("--" + name, required=True, type=Path)
