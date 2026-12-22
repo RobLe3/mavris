@@ -12,6 +12,7 @@ import tomllib
 import zipfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from advisories import unique_keys
 from setup import LOCKS, pins, require
 from release_evidence import CANDIDATES
 
@@ -128,6 +129,32 @@ def crate(folder, row, notices):
     )
 
 
+def registry_entry(folder, row):
+    name = row["name"]
+    require(re.fullmatch(r"[a-z0-9_-]{3,64}", name), "Review index name")
+    prefix = "3/" + name[0] if len(name) == 3 else name[:2] + "/" + name[2:4]
+    path = folder / name
+    require(path.is_file() and not path.is_symlink(), "Missing index file")
+    with path.open("rb") as f:
+        raw = f.read((4 << 20) + 1)
+    require(len(raw) <= 4 << 20, "Oversized index")
+    matches = []
+    for line in raw.splitlines():
+        item = json.loads(line, object_pairs_hook=unique_keys)
+        require(item["name"] == name, "Inconsistent index name")
+        if item["vers"] == row["version"]:
+            matches.append((item, line))
+    require(len(matches) == 1, "Missing or ambiguous index version")
+    entry, line = matches[0]
+    require(entry["cksum"] == row["sha256"], "Index checksum mismatch")
+    require(type(entry["yanked"]) is bool, "Unknown yank status")
+    return dict(
+        source=f"https://index.crates.io/{prefix}/{name}",
+        entry_sha256=sha(line),
+        yanked=entry["yanked"],
+    )
+
+
 def review(source, folders):
     data = {k: verified(source / k, v) for k, v in INPUTS.items()}
     manifest = tomllib.loads(data["Cargo.toml"].decode())
@@ -190,8 +217,14 @@ if __name__ == "__main__":
         type=Path,
         help="New private directory for unmodified texts by digest",
     )
+    parser.add_argument(
+        "--index", type=Path, help="Local sparse index files by crate name"
+    )
     args = parser.parse_args()
     report, notices = review(args.source, dict(zip(TARGETS, args.wheels, strict=True)))
+    if args.index:
+        for row in report["crates"].values():
+            row["registry"] = registry_entry(args.index, row)
     if args.notices:
         args.notices.mkdir(mode=0o700)
         for digest, raw in notices.items():

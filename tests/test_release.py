@@ -76,6 +76,32 @@ class EvidenceTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     companion.crate(folder, pin, {})
 
+    def test_companion_sparse_registry(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            file = folder / "toy"
+            row = dict(name="toy", version="1.0.0", sha256="a" * 64)
+            entry = (
+                '{"name":"toy","vers":"1.0.0","cksum":"'
+                + row["sha256"]
+                + '","yanked":false}'
+            )
+            file.write_text(entry)
+            result = companion.registry_entry(folder, row)
+            self.assertFalse(result["yanked"])
+            self.assertEqual(result["source"], "https://index.crates.io/3/t/toy")
+            file.write_text(entry.replace("false", "true"))
+            self.assertTrue(companion.registry_entry(folder, row)["yanked"])
+            for bad in (
+                entry + "\n" + entry,
+                entry.replace("1.0.0", "1.1.0"),
+                entry.replace("a" * 64, "b" * 64),
+                entry.replace("false", "0"),
+            ):
+                file.write_text(bad)
+                with self.assertRaises(RuntimeError):
+                    companion.registry_entry(folder, row)
+
     def test_companion_marker_scope(self):
         revision = companion.RUST.encode()
         sample = b"rustc/" + revision + b"/src/once_cell-1.21.4/file"

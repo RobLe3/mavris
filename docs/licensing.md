@@ -1799,3 +1799,29 @@ and two Rust licenses yielded 17 distinct texts by SHA-256. The inventory
 records declared licenses and evidence hashes, not the texts. Exact linked
 components, applicable notice obligations and redistribution rights still
 require review. This evidence does not clear binary distribution.
+
+### PickleScan Rust advisory check
+
+On 22 December 2026, two offline runs of cargo-audit 0.22.2 against the
+[same 1,683-advisory RustSec snapshot](https://github.com/RustSec/advisory-db/tree/e333f6553aec20a43f15246f83b2054bc0b64ca2)
+returned no matches or warnings for the companion lock (15 entries) or the
+Rust library reference lock (50 entries). Those are separate graphs, not
+65 confirmed binary dependencies. A single-package synthetic PyO3 0.28.0
+lock triggered three advisories and exit 1; 0.29.0 triggered none and exit 0.
+Neither control required installing PyO3. See the [inputs and results](../results/picklescan-advisories-dev33.json).
+
+Run this in a clean review directory for each lock, with DB pointing to
+a clean checkout at the recorded revision:
+
+```sh
+cargo-audit audit --db DB --no-fetch --no-yanked --json -f Cargo.lock
+```
+
+The offline run skips registry withdrawal checks. Separately, all 19 source
+archives matched the checksums in the [crates.io index](https://doc.rust-lang.org/cargo/reference/registry-index.html);
+none of those versions was marked as withdrawn. To repeat that check, add
+`--index DIRECTORY` to the notice command above. Save each listed index URL
+as a file named after the crate. Compare each returned registry record,
+including its yanked flag, with the snapshot. Entry hashes exclude line endings.
+A reported withdrawal requires review even if the command succeeds.
+These checks do not assess unknown vulnerabilities or establish binary contents.
