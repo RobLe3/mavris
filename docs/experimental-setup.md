@@ -1349,3 +1349,39 @@ The [24 setup tests](../tests/test_setup.py) include simulated stale
 connections, first-request failures, partial reads, failed hashes and
 offline refusal. The successful retry control checks that the same
 request is repeated and that only the complete response is saved.
+
+## Dev35 dependency lock snapshots
+
+Earlier setup code checked each dependency file, then opened it again
+to read its contents. Pip also received the original lock path. A file
+replacement between those steps could change the input after verification.
+
+The [installer](../scripts/setup.py) now reads at most 128 KiB plus one
+overflow byte per dependency lock or source list. It accepts regular files
+only, refuses a final symlink and parses the same bytes whose SHA-256 it
+checked. Before creating each environment, it verifies the lock again.
+Pip receives a private temporary file made from those bytes, with the
+approved application pin appended for runtime installation. A change to
+the checkout lock during environment creation cannot redirect that pip
+invocation. The temporary file is removed after pip returns.
+
+The [setup tests](../tests/test_setup.py) replace the original during
+simulated environment creation for the build lock and both ARM64 runtime
+locks. They check the exact pip input, permissions, cleanup and rejection
+on the next attempt. Separate controls reject a symbolic link and a FIFO.
+These controls assume a trusted installer, interpreter and private working
+directory. They do not protect against a compromised user account.
+
+22 December 2026 · Apple Silicon passed 26/26 setup and 41/41 release
+tests. The local Linux ARM64 container passed 25 setup tests and skipped
+the Mac sandbox test. A fresh Mac source installation using only local
+wheels in a disposable home passed all 12 progress checkpoints and
+doctor. Both commands reported empty history before the first scan.
+
+The [revised offline archives](licensing.md#dev35-packaging) passed the
+[installation exercise](../tests/offline_cli.py) on both hosts: 235 Mac
+and 233 Linux manifest entries, 90 wheels each, both CLI diagnostics,
+synthetic template checks, refusal to reuse a result with a missing
+native scanner library, offline repair, fresh verification and removal.
+Linux observed both grandchild controls and no covered network attempts
+during the exercise. The Mac exercise did not trace all descendants.

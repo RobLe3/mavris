@@ -345,6 +345,49 @@ subprocess.run([sys.executable, "-IB", "-c", sys.argv[1]], check=True)
             fetch.assert_not_called()
             self.assertEqual(list(Path(d).iterdir()), [])
 
+    def test_pip_uses_verified_snapshot(self):
+        for profile in (setup.BUILD, *setup.LOCKS.values()):
+            with tempfile.TemporaryDirectory() as d:
+                base = Path(d)
+                original = base / profile[0]
+                original.parent.mkdir(exist_ok=True)
+                verified = (setup.ROOT / profile[0]).read_bytes()
+                original.write_bytes(verified)
+                observed = []
+
+                def step(cmd, scratch):
+                    if "venv" in cmd:
+                        original.write_bytes(b"changed after verification")
+                    elif "install" in cmd:
+                        lock = cmd[cmd.index("-r") + 1]
+                        self.assertEqual(lock.parent, base)
+                        self.assertEqual(lock.stat().st_mode & 0o777, 0o600)
+                        self.assertEqual(lock.read_bytes(), verified)
+                        observed.append(lock)
+
+                with (
+                    patch.object(setup, "ROOT", base),
+                    patch.object(setup, "build_step", side_effect=step) as build,
+                ):
+                    setup.provision(base / "env", profile, base / "wheels", base)
+                    self.assertEqual(len(observed), 1)
+                    self.assertFalse(observed[0].exists())
+                    build.reset_mock()
+                    with self.assertRaisesRegex(RuntimeError, "Unapproved"):
+                        setup.provision(base / "env", profile, base / "wheels", base)
+                    build.assert_not_called()
+
+    def test_reject_indirect_or_special_dependency_files(self):
+        with tempfile.TemporaryDirectory() as d, patch.object(setup, "ROOT", Path(d)):
+            f = Path(d) / "pin"
+            f.symlink_to(Path(__file__).resolve().parents[1] / setup.BUILD[0])
+            with self.assertRaises(OSError):
+                setup.pinned_bytes("pin", setup.BUILD[1])
+            f.unlink()
+            os.mkfifo(f)
+            with self.assertRaisesRegex(RuntimeError, "Invalid dependency"):
+                setup.pinned_bytes("pin", setup.BUILD[1])
+
     def test_build_controls_cover_venv_install_and_check(self):
         with tempfile.TemporaryDirectory() as d:
             base = Path(d)
@@ -641,7 +684,10 @@ with socket.socket() as tcp, socket.socket(type=socket.SOCK_DGRAM) as udp:
         response = Mock(status=200)
         response.read.side_effect = [b"complete", b""]
         client = Mock(sock=object())
-        client.getresponse.side_effect = [setup.http.client.RemoteDisconnected, response]
+        client.getresponse.side_effect = [
+            setup.http.client.RemoteDisconnected,
+            response,
+        ]
         with tempfile.TemporaryDirectory() as work:
             dest = Path(work) / "fixture.whl"
             setup.download(

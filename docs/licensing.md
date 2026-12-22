@@ -2212,6 +2212,23 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `e177aeec3c1815ab0107c345fc8af694194c5aeb7960c6d6cff4e229d1b52492` |
+| Linux ARM64 experimental archive | `1f6ff7b334408c743b33d6ae13e6e328e4feb0c291494dfa5b62db452430c87e` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `164e31eae5b34a8f8464b9c09787fabc8aeeba4c6d6942dcc65a8676e9e28857` |
+| Review SHA256SUMS | `867622b98e33cdaed6f09d77ead182b83b4c4e22980d77e7fd3363a41843892a` |
+
+The [lock snapshot change](experimental-setup.md#dev35-dependency-lock-snapshots)
+applies to both online and offline installation. Only the installer,
+SBOM and manifest changed inside each ARM64 archive. All 221 review
+entries matched. The private-content check covered 593 text records,
+with dependency wheels checked against locks only.
+
+### Dev35 connection reuse build · hashes superseded
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `2cd7bfb7287b1926c8446bf3717bdd7ea283175bc2d4cb15642a81b9958627cd` |
 | Linux ARM64 experimental archive | `bd9417bab1efbc68b127419d2413d82657c05b6adc3604f70e0195f866c950cc` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |

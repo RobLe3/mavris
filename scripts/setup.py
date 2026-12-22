@@ -11,6 +11,7 @@ import platform
 import re
 import signal
 import shutil
+import stat
 import subprocess
 import sys
 import tempfile
@@ -53,14 +54,28 @@ def digest(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def pins(profile):
-    lock, expected, sources, source_hash = profile
+def pinned_bytes(name, expected):
+    # Parse only the bytes we hashed. Never reopen the original as pip input.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+    with os.fdopen(os.open(ROOT / name, flags), "rb") as stream:
+        require(
+            stat.S_ISREG(os.fstat(stream.fileno()).st_mode), "Invalid dependency file"
+        )
+        data = stream.read((128 << 10) + 1)
     require(
-        digest(ROOT / lock) == expected and digest(ROOT / sources) == source_hash,
+        len(data) <= (128 << 10) and hashlib.sha256(data).hexdigest() == expected,
         "Unapproved dependency lock or sources",
     )
-    urls = dict(line.split("\t") for line in (ROOT / sources).read_text().splitlines())
-    for line in (ROOT / lock).read_text().splitlines():
+    return data
+
+
+def pins(profile):
+    lock, expected, sources, source_hash = profile
+    urls = dict(
+        line.split("\t")
+        for line in pinned_bytes(sources, source_hash).decode("ascii").splitlines()
+    )
+    for line in pinned_bytes(lock, expected).decode("ascii").splitlines():
         pin, checksum = line.split(" --hash=sha256:")
         name = pin.split("==")[0]
         url = urls.pop(name)
@@ -253,6 +268,7 @@ def build_step(cmd, scratch):
 
 
 def provision(env, profile, folder, scratch, application=False):
+    verified = pinned_bytes(*profile[:2])
     build_step([sys.executable, "-IB", "-m", "venv", env], scratch)
     python = env / "bin/python"
     pip = [
@@ -274,13 +290,15 @@ def provision(env, profile, folder, scratch, application=False):
         "--find-links",
         folder,
         "-r",
-        ROOT / profile[0],
     ]
-    if application:
-        app_lock = scratch / "application.lock"
-        app_lock.write_text(f"mavris=={VERSION} --hash=sha256:{DIGEST}\n")
-        cmd += ["-r", app_lock]
-    build_step(cmd, scratch)
+    with tempfile.NamedTemporaryFile(dir=scratch, suffix=".lock") as snapshot:
+        snapshot.write(verified)
+        if application:
+            snapshot.write(
+                f"\nmavris=={VERSION} --hash=sha256:{DIGEST}\n".encode("ascii")
+            )
+        snapshot.flush()
+        build_step([*cmd, Path(snapshot.name)], scratch)
     build_step([*pip, "check"], scratch)
     return python
 
@@ -1027,7 +1045,7 @@ def install(args):
         command = '"$HOME/.local/bin/mavris"'
     else:
         print("Use the installed command at", ascii(str(primary)))
-        print("Arguments: --quick --model \"/path/to/model\"")
+        print('Arguments: --quick --model "/path/to/model"')
         command = None
     if command:
         print(f'First check: {command} --quick --model "/path/to/model"')
