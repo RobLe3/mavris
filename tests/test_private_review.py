@@ -36,6 +36,11 @@ class PrivateReview(unittest.TestCase):
             b"https://github.com/RobLe3/" + b"model-audit.git",
             b"git@github.com:roble3/" + b"model-audit",
             b"    $ ./model-audit --quick",
+            b"Try `model-audit --doctor` first.",
+            b"python3.12 -m model_audit --help",
+            b"[scanner](../model-audit#usage)",
+            b"[launcher]: ./model-audit",
+            b'<a href="model-audit">Run</a>',
         ):
             with self.subTest(text=text), self.assertRaises(ValueError):
                 review.inspect(b"guide.md", b"100644", text)
@@ -43,9 +48,16 @@ class PrivateReview(unittest.TestCase):
         for text in (
             b"https://www.promptfoo.dev/docs/model-audit/scanners/",
             b"Legacy command: `model-audit`",
+            b"[Promptfoo](https://www.promptfoo.dev/docs/model-audit/scanners/)",
+            b"Keep ~/.local/share/model-audit/ and LMSCA-TPL-001.",
+            b"Try `python -m mavris --quick`.",
             b"    mavris --quick",
         ):
             review.inspect(b"guide.md", b"100644", text)
+        with self.assertRaises(ValueError):
+            review.inspect(b"model-audit", b"100755", b"compatibility wrapper")
+        with self.assertRaises(ValueError):
+            review.inspect(b"guide.svg", b"100644", b'<a href="./model-audit"/>')
         review.inspect(b"test.py", b"100644", b"model-audit --doctor")
 
     def test_staged_and_deleted_history(self):

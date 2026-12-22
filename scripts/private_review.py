@@ -41,10 +41,23 @@ def inspect(path, mode, data, *, historical=False):
         rb"(?i)\broble3/" rb"model-audit(?![a-z0-9_-])", data
     ):
         raise ValueError("obsolete MAVRIS repository reference")
-    if not historical and path.endswith(b".md") and re.search(
-        rb"(?im)^[ \t]*(?:[$>]\s*)?(?:[.]/)?model-audit[ \t]+--", data
-    ):
-        raise ValueError("use mavris in command examples")
+    if not historical and path.lower() == b"model-audit":
+        raise ValueError("obsolete checkout launcher")
+    if not historical and path.lower().endswith((b".md", b".svg", b".html", b".rst")):
+        # Keep upstream URLs, historical IDs and mentions of the compatibility
+        # command. Reject directions that would send a new user to the old CLI.
+        if re.search(
+            rb"(?im)(?:^[ \t]*(?:[$>]\s*)?|`|<code>)(?:[.]/)?model-audit[ \t]+-"
+            rb"|\bpython(?:3(?:\.\d+)?)?[ \t]+-m[ \t]+(?:model_audit|lmsca)\b",
+            data,
+        ):
+            raise ValueError("use mavris in command examples")
+        if re.search(
+            rb"""(?im)(?:\]\(|(?:href|src)=["']|^\[[^\]\n]+\]:[ \t]*)"""
+            rb"<?(?:\.{0,2}/)*model-audit(?=[/#?\s)>\"']|$)",
+            data,
+        ):
+            raise ValueError("obsolete checkout link")
     if path in DEFAULTS and hashlib.sha256(data).hexdigest() not in {
         "1684cac9bc7cd9c8be15fc793906919b842546ea354caeb22d93f71fbfe5e862",
         "98610028752979482072b076ade7ddbe34577d14bfb8eee51dde925105df404b",
