@@ -1017,7 +1017,7 @@ xctrace 27.3 (27C47), the System Call Trace instrument recorded the
 following calls in four individually launched processes. Each trace
 had to contain the expected process ID and file open, read and write
 events. The check rejects unexpected socket, connect, connectx, sendto,
-sendmsg and sendmsg_x events in setup and doctor.
+sendmsg and sendmsg_x events in the setup and doctor parents.
 
 | Launched process | Recorded calls | Selected events |
 |---|---:|---|
@@ -1079,6 +1079,77 @@ Both controls required a permission error, not merely an unreachable
 listener. The separate installer and doctor traces recorded 212,118 and
 7,271 calls respectively, with no selected events. These observations
 cover the launched processes only. In particular, venv starts ensurepip
-and ensurepip bootstraps pip in another process. Neither those children
-nor the doctor's scanner workers are covered by these traces. This does
-not close C05 or prove the absence of all network attempts.
+and ensurepip bootstraps pip in another process. The parent traces exclude these children and the doctor’s scanner workers.
+See the [separate replays](#mac-bootstrap-and-import-checks) below.
+
+### Mac bootstrap and import checks
+
+The extended [Mac test](../tests/mac_egress.py) repeats the bootstrap
+in two freshly created virtual environments with no pip installed.
+The first runs the standard library's ensurepip with the venv options.
+The second checks ensurepip's wheel selection and arguments, then runs
+that pip step in the traced process instead of spawning an unobserved
+child. This uses a CPython 3.12 implementation detail in the test only.
+Both processes run under the provisioning sandbox. This is a replay,
+not a trace of a single unmodified installation tree.
+
+On 22 December 2026, the Apple Silicon run with CPython 3.12.16 recorded
+2,883 calls for ensurepip and 27,561 for the replay. Only the replay
+showed a socket and local bind attempt, again from urllib3's IPv6 probe.
+Both installed all 452 files under `pip/` byte for byte from the bundled
+wheel. That comparison alone would miss a modified interpreter bundle.
+
+A separate comparison with [PyPI's pip 26.2.2 wheel](https://pypi.org/project/pip/26.2.2/#files)
+found **different archive hashes**, but identical paths and bytes in
+475 of 478 members, including all 452 package files. Both RECORD files
+accounted for every member and matched their respective sizes and hashes
+except the intentionally unhashed RECORD itself. The three differences
+were WHEEL (Flit 4.1.0 locally versus 3.12.0), METADATA (2.5 with
+`Import-Name: pip` versus 2.4) and the corresponding RECORD entries.
+
+| pip-26.2.2-py3-none-any.whl | SHA-256 |
+|---|---|
+| Local interpreter bundle | `8128bd946c871c9e7bc3855b370ca17fb1c0155242a9800e38ea634a063046eb` |
+| PyPI | `fd7f4dfa8190e014013b9f08f3e973f4e4c26ffd179a204895533a7254813a70` |
+
+This comparison applies to the tested interpreter, not every Python
+installation. The installer does not fetch a reference copy of pip.
+
+The scanner import check replays the doctor's import list in the
+installed environment, using the installation's scanner sandbox and
+offline environment settings. The initial trace recorded three sockets,
+two connect calls and a bind. Reviewing only the number of calls would
+have obscured what happened:
+
+- Both connects used Unix-domain datagram sockets. The immediate caller
+  was the system logging routine `_simple_asl_connect_once`. The sandbox
+  rejected both with EPERM. These were local IPC attempts, not IP
+  connections. The trace did not identify a destination pathname.
+- The remaining socket was IPv6. A Python audit hook identified
+  urllib3's `_has_ipv6` check on `::1`, port 0. The bind returned EPERM.
+  No IP connect or covered send call was observed.
+
+The test checks the syscall sequence, families, types, descriptor pairs,
+callers and denial codes as well as the Python event sequence. The
+[negative controls](../tests/test_setup.py) reject, among other changes,
+an IP connect, success instead of denial, an unexpected caller and
+missing or additional events. This expectation is specific to the tested
+OS and dependencies. A different trace requires investigation.
+
+The replays do not cover every descendant in an unmodified setup, the
+shell launcher, all IPC or all OS services. They do not prove that no
+network attempt occurred elsewhere. C05 and setup case 19 remain open.
+
+**Repeatability limitation.** Two separately recorded scanner imports
+(160,882 and 161,660 calls) matched the native signature above. Both
+rejected a substituted process ID. The second also passed the Python
+event check. One combined run stopped on the caller-name check for
+a Unix-domain socket pair. The temporary trace was not retained, so
+the mismatch remains unexplained. Do not treat a later match as evidence
+that the earlier check passed. All 21 setup unit tests passed, including
+the import event controls. Unit tests do not establish offline isolation.
+
+The combined repeat passed without relaxing the caller check (161,661
+scanner import calls). It also verified 228 manifest entries, 90 wheels,
+141 installed notices and 159 native members, both doctor commands,
+the inert template cases, quick inspection and application removal.

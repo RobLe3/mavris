@@ -18,6 +18,38 @@ import offline_cli
 
 
 class SetupTests(unittest.TestCase):
+    def test_import_trace_requires_denied_local_events(self):
+        import errno
+        import socket
+        import mac_egress
+
+        log = "_simple_asl_connect_once"
+        local = [
+            ("socket", socket.AF_UNIX, socket.SOCK_DGRAM, 3, 0, log),
+            ("connect", 3, None, 0, errno.EPERM, log),
+        ]
+        probe = [
+            ("socket", socket.AF_INET6, socket.SOCK_STREAM, 4, 0, "sock_initobj_impl"),
+            ("bind", 4, None, 0, errno.EPERM, "sock_bind"),
+        ]
+        valid = local + local + probe
+        mac_egress.check_worker(valid)
+        for row, field, value in (
+            (0, 1, socket.AF_INET),
+            (1, 4, 0),
+            (2, 5, "other"),
+            (3, 1, 8),
+            (5, 0, "connect"),
+            (5, 4, 0),
+        ):
+            changed = [list(event) for event in valid]
+            changed[row][field] = value
+            with self.subTest(row=row, field=field), self.assertRaises(AssertionError):
+                mac_egress.check_worker(changed)
+        for events in (valid[:-1], valid + local):
+            with self.assertRaises(AssertionError):
+                mac_egress.check_worker(events)
+
     def test_private_lock_identity(self):
         import fcntl
 
