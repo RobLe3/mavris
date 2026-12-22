@@ -232,6 +232,42 @@ class HostIdentity(unittest.TestCase):
             self.assertIn(Path("/usr/share/ollama/.ollama/models"), roots)
             self.assertNotIn(Path("/Users"), extended)
 
+    def test_host_filesystem_controls(self):
+        host = audit.host
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            data = root / "data"
+            data.write_bytes(b"fixture")
+            data.chmod(0o600)
+            self.assertTrue(host.protected_package_file(data))
+            with host.read_file(data) as f:
+                self.assertEqual(
+                    host.stream_identity(f), host.artifact_identity(data.stat())
+                )
+            data.chmod(0o620)
+            self.assertFalse(host.protected_package_file(data))
+            volume = host.volume(root)
+            self.assertTrue(host.local_directory(root.lstat(), volume))
+            self.assertFalse(host.local_directory(root.lstat(), volume + 1))
+            self.assertFalse(host.local_directory(data.lstat(), volume))
+            link = root / "link"
+            link.symlink_to(root)
+            self.assertFalse(host.local_directory(link.lstat(), volume))
+            with patch.dict("os.environ", {"HF_HOME": str(root)}, clear=True):
+                sources = list(host.runtime_locations(root))
+            self.assertIn((root, True), sources)
+            self.assertIn((root / ".lmstudio/settings.json", False), sources)
+
+    def test_worker_peak_units(self):
+        for platform, expected in (("darwin", 2), ("linux", 2048)):
+            with patch.object(sys, "platform", platform):
+                self.assertEqual(audit.host.peak_kib(2048), expected)
+        with patch.object(sys, "platform", "unsupported"):
+            with self.assertRaises(OSError):
+                audit.host.peak_kib(2048)
+            with self.assertRaises(OSError):
+                audit.host.read_pack_files(Path("."), {})
+
     def test_unqualified_targets_stop_before_state_or_scanners(self):
         native = audit.host.environment()
         for change in (
@@ -241,6 +277,8 @@ class HostIdentity(unittest.TestCase):
             dict(architecture="x86_64"),
             dict(python="3.11.9"),
             dict(nofollow=False),
+            dict(nonblock=False),
+            dict(pread=False),
             dict(rss_provider=None),
         ):
             with (

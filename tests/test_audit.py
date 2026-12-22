@@ -506,6 +506,49 @@ class TestAudit(unittest.TestCase):
         self.scan()
         self.assertIn("COD-001", self.codes)
 
+    def test169_worker_input(self):
+        import worker as w
+
+        selected = self.put("input.bin", b"012345")
+        link = self.d / "alias"
+        link.symlink_to(selected)
+        with w.WorkerInput.open(selected) as stream:
+            self.assertEqual(stream.read(1), b"0")
+            self.assertEqual(w.WorkerInput.read_at(stream, 2, 3), b"34")
+            self.assertEqual(stream.read(1), b"1")
+        with self.assertRaises(OSError):
+            w.WorkerInput.open(link)
+        with patch.object(w.sys, "platform", "unsupported"), self.assertRaises(OSError):
+            w.WorkerInput.open(selected)
+
+    def test168_header_windows(self):
+        import hashlib
+        import worker as w
+
+        boundary = 4 << 20
+        offsets = [boundary - 128, boundary - 2, boundary + 96]
+        data = bytearray(boundary + 512)
+        for offset in offsets:
+            data[offset : offset + 7] = b"\x7fELF\x02\x01\x01"
+        # One invalid and one inert two-part marker. A positional read must
+        # not move the fingerprint cursor or change the full digest.
+        data[:2] = b"MZ"
+        data[60:64] = struct.pack("<I", 256)
+        data[512:514] = b"MZ"
+        data[572:576] = struct.pack("<I", 512)
+        data[1024:1028] = b"PE\0\0"
+        result = dict(bytes=0, issues=[], checks={})
+        with self.put("windows.bin", data).open("rb") as stream:
+            with patch.object(w, "out", result, create=True):
+                w.fingerprint(stream)
+        self.assertEqual(result["checks"]["embedded_headers"]["matches"], 4)
+        self.assertEqual(result["bytes"], len(data))
+        self.assertEqual(result["sha256"], hashlib.sha256(data).hexdigest())
+        self.assertEqual(
+            sorted(int(i[2]) for i in result["issues"] if i[0] == "PAY-001"),
+            [512, *offsets],
+        )
+
     def test11_inert_header(self):
         self.put("a.gguf", gg() + b"\x7fELF\x02\x01\x01" + bytes(55))
         self.scan()
@@ -610,7 +653,7 @@ class TestAudit(unittest.TestCase):
 
     def test25_scanner_unavailable(self):
         self.put()
-        with patch.object(A.subprocess, "Popen", side_effect=FileNotFoundError):
+        with patch.object(A.host.subprocess, "Popen", side_effect=FileNotFoundError):
             self.assertEqual(self.scan(), "INCOMPLETE")
 
     def test26_bad_output(self):

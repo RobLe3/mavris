@@ -37,7 +37,7 @@ passed=positive[0] and not negative[0]
 sample=match("sample") if passed else None
 rss=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
 print(json.dumps(dict(positive=positive,negative=negative,sample=sample,compile_ns=compile_ns,
-    peak_kib=rss//1024 if sys.platform=="darwin" else rss,version=yara.__version__)))
+    peak_native=rss,version=yara.__version__)))
 """
 
 
@@ -136,16 +136,17 @@ def review(source, expected, positive, negative, *, region, data, size, timeout=
                     "negative",
                     "sample",
                     "compile_ns",
-                    "peak_kib",
+                    "peak_native",
                     "version",
                 }
                 and metrics["version"] == A.version("yara-python")
                 and all(
                     type(metrics[k]) is int and metrics[k] >= 0
-                    for k in ("compile_ns", "peak_kib")
+                    for k in ("compile_ns", "peak_native")
                 ),
                 "bad worker metrics",
             )
+            metrics["peak_kib"] = A.host.peak_kib(metrics.pop("peak_native"))
             for key, member in (
                 ("positive", positive),
                 ("negative", negative),

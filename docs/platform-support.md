@@ -47,9 +47,10 @@ to `--model`. Relative XDG settings are ignored.
   and validated cache link boundaries.
 * **Files:** common no-follow reads, placeholder flags, identity snapshots and
   positional sampling are behind host.py. A missing inode prevents assurance
-  reuse. The restricted standalone worker still opens its approved input with
-  POSIX descriptors and performs positional reads directly. It cannot import
-  arbitrary neighboring application files under the Mac profile. Native
+  reuse. The restricted worker keeps its own narrow file adapter,
+  [WorkerInput](../app/worker.py), rather than broadening sandbox access
+  to import neighboring files. Its current providers require POSIX descriptors
+  with no-follow, nonblocking opens and positional reads. Native
   reparse point, ACL, separator and unreliable filesystem identity handling
   remain open. No Windows support is inferred.
 * **Supervision:** host.supervised_output owns the process, pipe, resource

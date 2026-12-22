@@ -21,7 +21,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev32** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev33** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
@@ -221,13 +221,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev32-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev33-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev32-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev33-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev32-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev33-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -249,7 +249,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev32-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev33-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -853,7 +853,9 @@ Safetensors uses safe_open without loading tensors. ONNX uses the format library
 not an inference runtime. Static coverage of pickle, PyTorch ZIP, NumPy and ONNX
 is partial. Unknown formats, unchecked numeric layouts and ambiguous template
 precedence must not become PASS. YARA examines the bounded prefix; separate binary
-header checks stream alongside SHA-256. A suspicious header or imperative is a
+header checks stream alongside SHA-256. In full scans, check the artifact's
+`checks.embedded_headers.matches` in JSON for the total. MAVRIS reports up
+to ten individual locations per file. A suspicious header or imperative is a
 review lead, not proof of malware. Statistical samples cannot exclude backdoors.
 
 For [NumPy array files](https://numpy.org/doc/stable/reference/generated/numpy.lib.format.html),

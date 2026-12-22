@@ -4,6 +4,14 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev33 · source preview
+
+- Count embedded header candidates once across read boundaries. Keep
+  the total and the first ten locations in full scan results.
+- Supervise the doctor import check with scanner resource limits. Isolate
+  worker file access, pack directory reads and peak memory units from
+  detection logic.
+
 ## 1.1.0.dev32 · source preview
 
 - Verify that setup, scans and signature management hold a private lock

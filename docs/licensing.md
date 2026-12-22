@@ -1696,3 +1696,20 @@ remains open. No scanner dependency changed.
 | macOS ARM64 experimental archive | `3bc06267da39fbeea1fca95b1e16c5be6f4f31919a552cbb4b1e983c8c7bb0cd` |
 | Linux ARM64 experimental archive | `46b83991b947461fe779949bb34216e74519c9ccf68c7948ba59b5366307ef38` |
 | Review SHA256SUMS | `aa8f56ce67fd17617290c8dae9a53977142e49a9841c982b1d6a321ff386f66b` |
+
+## Dev33 packaging
+
+22 December 2026 · Unsigned test builds only. The worker now counts
+header candidates once across chunk boundaries. Source and wheel contents passed
+their allowlists, six XML SBOMs validated and all 214 manifest entries
+matched. The [native advisory review](#openssl-advisory-comparison)
+remains open. No scanner dependency changed.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `be24ad929a095f684db86eaffe9ebeb1370744f709f280b68ee0a37ac08fe7f2` |
+| Wheel | `35a288fc03050874df51bd409fe1994cb538c7401d0f02407db570dc023d857d` |
+| Setup script (checkout) | `94a9e03663b90ab4c674e21d1fff6fec89852327087a3012851bbfed7a892b24` |
+| macOS ARM64 experimental archive | `b92a41cf596575332ed385c7cead029aff15263c90fa22bbc3bbdca67c51a529` |
+| Linux ARM64 experimental archive | `c9e51fec3c4655e2e7401e57c7be6a1609a1f26326093c5fedee1af0a4d3e463` |
+| Review SHA256SUMS | `dbe21c5e111f1da0143daed8c67fafb5c178e494cd2c090429d3e14a50e79499` |

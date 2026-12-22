@@ -1060,28 +1060,60 @@ def signatures(data):
             start = idx + 1
 
 
+class WorkerInput:
+    """Standalone file adapter. Never extend sys.path in the restricted worker."""
+
+    @staticmethod
+    def open(path):
+        if sys.platform not in ("darwin", "linux"):
+            raise OSError("no approved worker file provider")
+        flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK
+        return os.fdopen(os.open(path, flags), "rb")
+
+    @staticmethod
+    def read_at(stream, count, offset):
+        return os.pread(stream.fileno(), count, offset)
+
+    @staticmethod
+    def snapshot(stream):
+        return os.fstat(stream.fileno())
+
+
+def verify_input(stream, expected):
+    # Some upstream readers reopen the pathname. Check both identities.
+    try:
+        snapshots = WorkerInput.snapshot(stream), path.lstat()
+    except OSError:
+        raise SystemExit(2)
+    for st in snapshots:
+        actual = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
+        if not stat.S_ISREG(st.st_mode) or not st.st_ino or actual != expected:
+            raise SystemExit(2)
+
+
 def fingerprint(f):
     h = hashlib.sha256()
     tail = b""
     pos = 0
     hits = 0
-    size = os.fstat(f.fileno()).st_size
+    window = 128
+    size = WorkerInput.snapshot(f).st_size
     while buf := f.read(4 << 20):
         h.update(buf)
         out["bytes"] += len(buf)
         s = tail + buf
         for idx, sig in signatures(s):
             off = pos - len(tail) + idx
-            if idx + 128 > len(s) and pos + len(buf) < size:
+            if idx + window > len(s) and pos + len(buf) < size:
                 continue
-            x = s[idx : idx + 128]
+            x = s[idx : idx + window]
             if sig == b"MZ":
                 if len(x) < 64:
                     continue
                 delta = int.from_bytes(x[60:64], "little")
                 if (
                     not 64 <= delta <= 1048576
-                    or os.pread(f.fileno(), 4, off + delta) != b"PE\0\0"
+                    or WorkerInput.read_at(f, 4, off + delta) != b"PE\0\0"
                 ):
                     continue
             elif sig == b"\x7fELF":
@@ -1107,13 +1139,16 @@ def fingerprint(f):
             hits += 1
             if hits <= 10:
                 issue("PAY-001", "possible executable/archive header " + sig.hex(), off)
-        tail = s[-128:]
+        # A complete window ending at this boundary was already inspected.
+        # Carry only starts that still need bytes from the next chunk.
+        tail = s[-(window - 1) :]
         pos += len(buf)
+    out["checks"]["embedded_headers"] = {"matches": hits, "detail_limit": 10}
     out["sha256"] = h.hexdigest()
 
 
 def run(f, fmt, cap):
-    st = os.fstat(f.fileno())
+    st = WorkerInput.snapshot(f)
     size = st.st_size
     if not stat.S_ISREG(st.st_mode):
         raise Limit("not regular")
@@ -1241,19 +1276,6 @@ def run(f, fmt, cap):
     scanners(fmt)
 
 
-def verify_input(stream, expected):
-    # Bind this worker's descriptor and the current pathname (some upstream
-    # readers reopen it) to the same snapshot used for dispatch.
-    try:
-        snapshots = os.fstat(stream.fileno()), path.lstat()
-    except OSError:
-        raise SystemExit(2)
-    for st in snapshots:
-        actual = [st.st_dev, st.st_ino, st.st_size, st.st_mtime_ns, st.st_ctime_ns]
-        if not stat.S_ISREG(st.st_mode) or actual != expected:
-            raise SystemExit(2)
-
-
 if __name__ == "__main__":
     path = Path(sys.argv[1])
     fmt = sys.argv[2]
@@ -1266,9 +1288,7 @@ if __name__ == "__main__":
         numeric={"mode": "NOT_PERFORMED"},
     )
     try:
-        with os.fdopen(
-            os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb"
-        ) as f:
+        with WorkerInput.open(path) as f:
             expected = json.loads(sys.argv[6])
             verify_input(f, expected)
             try:

@@ -4,7 +4,6 @@ import argparse
 import datetime as dt
 import hashlib
 import json
-import os
 from pathlib import Path
 import re
 import sys
@@ -195,56 +194,10 @@ def read_pack(path):
 
 
 def _read_pack(path, limits):
-    local = host.local_check()
-    require(
-        local(path) and not any(p.is_symlink() for p in reversed(path.parents)),
-        "not a local pack path",
-    )
-    directory = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
     try:
-        before = os.fstat(directory)
-        require(not host.placeholder(before), "placeholder directory")
-        seen = set()
-        with os.scandir(directory) as entries:
-            for entry in entries:
-                require(
-                    entry.name in limits and entry.name not in seen,
-                    "unexpected pack entry",
-                )
-                seen.add(entry.name)
-        require(seen == limits.keys(), "incomplete pack")
-        files = {}
-        for name, limit in limits.items():
-            require(local(path / name), "nonlocal member")
-            initial = os.stat(name, dir_fd=directory, follow_symlinks=False)
-            require(
-                initial.st_dev == before.st_dev
-                and initial.st_nlink == 1
-                and 0 < initial.st_size <= limit,
-                "invalid member",
-            )
-            identity = host.artifact_identity(initial)
-            fd = os.open(
-                name, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY, dir_fd=directory
-            )
-            with os.fdopen(fd, "rb") as f:
-                require(
-                    host.artifact_identity(os.fstat(fd)) == identity, "member changed"
-                )
-                files[name] = f.read(limit + 1)
-                require(
-                    len(files[name]) == initial.st_size
-                    and host.artifact_identity(os.fstat(fd)) == identity,
-                    "member changed",
-                )
-        after = path.lstat()
-        require(
-            os.path.samestat(before, after) and before.st_ctime_ns == after.st_ctime_ns,
-            "directory changed",
-        )
-        return files
-    finally:
-        os.close(directory)
+        return host.read_pack_files(path, limits)
+    except host.PackFileError as exc:
+        raise RuleError(str(exc)) from exc
 
 
 def main():

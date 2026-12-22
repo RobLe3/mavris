@@ -1,6 +1,6 @@
 """Fast prioritization, intentionally not a security verdict."""
 
-import hashlib, os, re, stat
+import hashlib, re
 from pathlib import Path
 
 if __package__:
@@ -53,8 +53,7 @@ def probe(a, identity):
     digest = hashlib.sha256()
     leads = []
     with host.read_file(a["physical"]) as f:
-        st = os.fstat(f.fileno())
-        if not stat.S_ISREG(st.st_mode) or [st.st_dev, st.st_ino] != before[:2]:
+        if host.stream_identity(f) != before:
             raise OSError()
         for start, count in spans:
             buf = host.read_at(f, count, start)

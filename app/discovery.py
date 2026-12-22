@@ -1,4 +1,4 @@
-import hashlib, json, os, stat, re, time
+import hashlib, json, os, re, time
 from pathlib import Path
 
 if __package__:
@@ -12,10 +12,7 @@ CODE = set("py js cjs mjs sh bash zsh dylib so rb ts lua command exe bat ps1".sp
 
 
 def regular(p):
-    st = p.lstat()
-    if not stat.S_ISREG(st.st_mode) or host.placeholder(st):
-        raise OSError("not local regular file")
-    return st
+    return host.regular(p)
 
 
 def small(p, n=1048576):
@@ -61,29 +58,7 @@ def identify(p, name, explicit=False):
 
 
 def runtime():
-    roots, config, _ = host.locations(H)
-    for k in (
-        "HF_HOME",
-        "HF_HUB_CACHE",
-        "HUGGINGFACE_HUB_CACHE",
-        "TRANSFORMERS_CACHE",
-        "OLLAMA_MODELS",
-        "LLAMA_CACHE",
-        "LM_STUDIO_MODELS_DIR",
-        "MLX_HOME",
-    ):
-        if os.getenv(k):
-            roots.append(Path(os.environ[k]).expanduser())
-    for p in (
-        H / ".lmstudio/settings.json",
-        H / ".lmstudio/.internal/model-index-cache.json",
-        H / ".lmstudio/.internal/settings.json",
-        config / "opencode/opencode.json",
-        config / "opencode/opencode.jsonc",
-    ):
-        yield p, False
-    for p in roots:
-        yield p, True
+    return host.runtime_locations(H)
 
 
 ROOT_KEYS = frozenset(
@@ -624,11 +599,7 @@ def discover(args, config, base):
             if st is None:
                 mount_gaps.add(d)
                 errors.append(str(td) + " unverified template mount")
-            elif (
-                not stat.S_ISDIR(st.st_mode)
-                or st.st_dev != d.stat().st_dev
-                or host.placeholder(st)
-            ):
+            elif not host.local_directory(st, host.volume(d)):
                 inaccessible_templates = True
             else:
                 for x in td.iterdir():
@@ -719,7 +690,7 @@ def discover(args, config, base):
                     root,
                 )
                 continue
-            dev = root.stat().st_dev
+            dev = host.volume(root)
             for name, dirs, names in os.walk(
                 root, onerror=lambda e: errors.append(str(e.filename) + " inaccessible")
             ):
@@ -747,9 +718,7 @@ def discover(args, config, base):
                             or (n == ".no_exist" and d.name.startswith("models--"))
                             or p in excluded
                             or p == base
-                            or stat.S_ISLNK(st.st_mode)
-                            or st.st_dev != dev
-                            or host.placeholder(st)
+                            or not host.local_directory(st, dev)
                         )
                     except OSError:
                         errors.append(str(p) + " inaccessible")

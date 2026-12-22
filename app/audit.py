@@ -1,4 +1,4 @@
-import argparse, datetime, hashlib, html, http.client, json, os, re, sqlite3, subprocess, sys, tempfile, time, tomllib
+import argparse, datetime, hashlib, html, http.client, json, os, re, sqlite3, sys, tempfile, time, tomllib
 from pathlib import Path
 from importlib.metadata import version
 
@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev32"
+APP = "1.1.0.dev33"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1773,8 +1773,7 @@ def check_package():
         path = MODULE / name
         if (
             path.resolve() != path
-            or not path.is_file()
-            or path.stat().st_mode & 0o022
+            or not host.protected_package_file(path)
             or path.stat().st_size != entry.size
             or entry.size > 4 << 20
             or not entry.hash
@@ -1811,7 +1810,7 @@ def check_package():
 
 def main():
     global BASE
-    os.umask(0o077)
+    host.private_creation_mask()
     if __package__ and sys.argv[1:2] == ["signatures"]:
         from . import packs
 
@@ -1966,17 +1965,14 @@ def locked_request(args):
         say("Scanner controls", provider["state"], provider["verified"])
         if provider["state"] != "ready":
             raise RuntimeError("mandatory sandbox failed")
-        subprocess.run(
-            [
-                *isolation.command(
-                    WORKER,
-                    "import yara,gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
-                ),
-            ],
-            check=True,
-            env=isolation.environment(),
-            timeout=30,
+        probe = isolation.command(
+            WORKER,
+            "import yara,gguf_radar.hf_scanner,modelaudit.scanners.safetensors_scanner,gguf,safetensors,numpy,onnx",
         )
+        with host.supervised_output(
+            probe, isolation.environment(), BASE, None, min(30, c["timeout"]), {}
+        ):
+            pass
         say(
             "Dependency versions, imports, registry, rules and sandbox startup OK. No guarantee of containment."
         )

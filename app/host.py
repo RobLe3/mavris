@@ -36,6 +36,7 @@ def environment():
         python=platform.python_version(),
         pread=hasattr(os, "pread"),
         nofollow=hasattr(os, "O_NOFOLLOW"),
+        nonblock=hasattr(os, "O_NONBLOCK"),
         rss_provider="ps" if family == "macos" and Path("/bin/ps").is_file() else None,
     )
     if family == "linux":
@@ -66,7 +67,9 @@ def unsupported(info):
             return "Linux requires procfs supervision"
     elif (info["os"], info["architecture"]) != ("macos", "arm64"):
         return "no approved dependency lock and scanner isolation for this target"
-    if not (info["pread"] and info["nofollow"] and info["rss_provider"]):
+    if not (
+        info["pread"] and info["nofollow"] and info["nonblock"] and info["rss_provider"]
+    ):
         return "required filesystem or resource controls unavailable"
     return None
 
@@ -370,6 +373,32 @@ def locations(home):
     return roots, config, extended
 
 
+def runtime_locations(home):
+    roots, config, _ = locations(home)
+    for k in (
+        "HF_HOME",
+        "HF_HUB_CACHE",
+        "HUGGINGFACE_HUB_CACHE",
+        "TRANSFORMERS_CACHE",
+        "OLLAMA_MODELS",
+        "LLAMA_CACHE",
+        "LM_STUDIO_MODELS_DIR",
+        "MLX_HOME",
+    ):
+        if os.getenv(k):
+            roots.append(Path(os.environ[k]).expanduser())
+    for p in (
+        home / ".lmstudio/settings.json",
+        home / ".lmstudio/.internal/model-index-cache.json",
+        home / ".lmstudio/.internal/settings.json",
+        config / "opencode/opencode.json",
+        config / "opencode/opencode.jsonc",
+    ):
+        yield p, False
+    for p in roots:
+        yield p, True
+
+
 def linux_mounts(lines):
     """Linux mountinfo fields; unknown and stacked mount types fail closed."""
     import re
@@ -603,6 +632,15 @@ def packing_input(payload, base):
         yield data
 
 
+def peak_kib(raw):
+    """Normalize native getrusage peak RSS from an isolated child."""
+    if sys.platform == "darwin":
+        return raw // 1024
+    if sys.platform == "linux":
+        return raw
+    raise OSError("unknown peak RSS unit")
+
+
 def sample_rss(p, status):
     rss = rss_kib(p)
     if rss is not None:
@@ -763,10 +801,40 @@ def lms_inventory(home, base, local):
         return bytes(buf)
 
 
-def read_file(path):
-    before = os.lstat(path)
-    if not stat.S_ISREG(before.st_mode) or placeholder(before):
+def private_creation_mask():
+    os.umask(0o077)
+
+
+def protected_package_file(path):
+    info = path.lstat()
+    return stat.S_ISREG(info.st_mode) and not (info.st_mode & 0o022)
+
+
+def volume(path):
+    return path.stat().st_dev
+
+
+def local_directory(info, device):
+    return (
+        stat.S_ISDIR(info.st_mode)
+        and info.st_dev == device
+        and not placeholder(info)
+    )
+
+
+def regular(path):
+    info = os.lstat(path)
+    if not stat.S_ISREG(info.st_mode) or placeholder(info):
         raise OSError("not local regular file")
+    return info
+
+
+def stream_identity(stream):
+    return artifact_identity(os.fstat(stream.fileno()))
+
+
+def read_file(path):
+    before = regular(path)
     stream = os.fdopen(os.open(path, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY), "rb")
     try:
         if not os.path.samestat(before, os.fstat(stream.fileno())):
@@ -779,3 +847,66 @@ def read_file(path):
 
 def read_at(stream, count, offset):
     return os.pread(stream.fileno(), count, offset)
+
+
+class PackFileError(OSError):
+    pass
+
+
+def read_pack_files(path, limits):
+    """Read an exact, bounded set of local members via a held directory handle."""
+
+    def require(condition, detail):
+        if not condition:
+            raise PackFileError(detail)
+
+    if sys.platform not in ("darwin", "linux"):
+        raise PackFileError("unsupported pack filesystem provider")
+    local = local_check()
+    require(
+        local(path) and not any(p.is_symlink() for p in reversed(path.parents)),
+        "not a local pack path",
+    )
+    directory = os.open(path, os.O_DIRECTORY | os.O_NOFOLLOW | os.O_RDONLY)
+    try:
+        before = os.fstat(directory)
+        require(not placeholder(before), "placeholder directory")
+        seen = set()
+        with os.scandir(directory) as entries:
+            for entry in entries:
+                require(
+                    entry.name in limits and entry.name not in seen,
+                    "unexpected pack entry",
+                )
+                seen.add(entry.name)
+        require(seen == limits.keys(), "incomplete pack")
+        files = {}
+        for name, limit in limits.items():
+            require(local(path / name), "nonlocal member")
+            initial = os.stat(name, dir_fd=directory, follow_symlinks=False)
+            require(
+                initial.st_dev == before.st_dev
+                and initial.st_nlink == 1
+                and 0 < initial.st_size <= limit,
+                "invalid member",
+            )
+            identity = artifact_identity(initial)
+            fd = os.open(
+                name, os.O_NOFOLLOW | os.O_NONBLOCK | os.O_RDONLY, dir_fd=directory
+            )
+            with os.fdopen(fd, "rb") as f:
+                require(artifact_identity(os.fstat(fd)) == identity, "member changed")
+                files[name] = f.read(limit + 1)
+                require(
+                    len(files[name]) == initial.st_size
+                    and artifact_identity(os.fstat(fd)) == identity,
+                    "member changed",
+                )
+        after = path.lstat()
+        require(
+            os.path.samestat(before, after) and before.st_ctime_ns == after.st_ctime_ns,
+            "directory changed",
+        )
+        return files
+    finally:
+        os.close(directory)
