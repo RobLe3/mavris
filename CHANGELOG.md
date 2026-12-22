@@ -4,6 +4,11 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev31 · source preview
+
+- Clarify the limits of sandboxing, hash verification and numerical
+  findings beside the podcast. No change to scan policy or dependencies.
+
 ## 1.1.0.dev30 · source preview
 
 - Listen to the MAVRIS podcast from the README. The linked graphic

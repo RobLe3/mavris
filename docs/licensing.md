@@ -1616,3 +1616,20 @@ by this comparison. The runtime lock and Intel support status are unchanged.
 The release suite passed 29/29, including CPU mismatch and unsupported
 CPU controls. The default remains ARM64. The four-lock native review
 reproduced the [earlier import inventory digest](#mac-companion-libraries).
+
+## Dev31 packaging
+
+22 December 2026 · Unsigned test builds only. The README now explains
+the security limits beside the podcast. Source and wheel contents passed
+their allowlists, six XML SBOMs validated and all 214 manifest entries
+matched. The [native advisory review](#openssl-advisory-comparison)
+remains open. No scanner dependency changed.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `207d44dded289817e56a0f502c1b125d5ed37db4b6d12a1a05842a5889b93ced` |
+| Wheel | `d790f88b9136e2bab7bf61f618a62691562f1c8a633adfe2c8e3019db73fda12` |
+| Setup script (checkout) | `ec1fdc553916b9342700b118e5bbae42a1bc67bdab29cb3d8dee1f87478127df` |
+| macOS ARM64 experimental archive | `250a6ba47040e129117fcaa0fe84b2ff098505ace4d0a510d7a6cd3eb3a0f306` |
+| Linux ARM64 experimental archive | `42a03ae0682ee603994a419e127803c668aca108b785512c7f2ac4901a6855a7` |
+| Review SHA256SUMS | `279dc3d98f3a9e9f44ea17688e12cf1275831a5bc9b53f808a60fa220788ca85` |
