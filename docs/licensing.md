@@ -2248,6 +2248,30 @@ still requires a reviewed build and delivery path, native license review,
 and verification of installation, repair and rollback.
 
 
+## Dev38 packaging
+
+**22 December 2026 · Unsigned test builds only.** Compare an authorized
+test archive against a separately trusted copy of this record before
+extraction. The table identifies the builds. It does not authenticate
+the publisher or grant redistribution approval.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `0f11ed20d339f1edae28d24e1357ef3f502b74f9c50b9baee95cad5d8372e28c` |
+| Linux ARM64 experimental archive | `076d4e27609665cc2f12925ff05bd12dcd9eb68b0009c63ec718486337625712` |
+| Wheel | `1374f8e429c0f500bfd016db26800440c627dbb782abe680b1d2241a5d9e4abf` |
+| Source distribution | `e0649375db728a822555830c057b5949798eaa704ef3836ff851e34ac65f28ac` |
+| Checkout setup script | `7a09593a07dc83eee4923ab654d88cdaed42816e977e58b2ba28ec0723cd01f6` |
+| Review SHA256SUMS | `f90a33f9c49fe76a9337f38020438ae187ba480fcdf3075831039eb9944bdb66` |
+
+The [metadata correction](platform-support.md#dev38-metadata-inspection)
+changes the worker, not the dependency locks. All 221 manifest entries
+verified. The privacy check covered 593 text records; dependency wheels
+were checked against their locks, not inspected for private strings.
+The 22 December PyPI snapshot returned no matches or unresolved versions
+across 97 releases. The [native comparison](#openssl-advisory-comparison)
+still returned the same version matches. Neither test clears redistribution.
+
 ## Dev37 packaging
 
 **22 December 2026 · Unsigned test builds only.** Compare an authorized

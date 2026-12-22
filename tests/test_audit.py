@@ -1059,6 +1059,35 @@ class TestAudit(unittest.TestCase):
                 self.assertEqual(self.s["sampled_bytes"], len(data))
                 self.assertNotIn(code, self.codes)
 
+    def test175_full_metadata_is_not_a_token_table(self):
+        names = ("vocab", "merges", "tokenizer.ggml.tokens", "tokenizer.ggml.merges")
+        header = json.dumps({
+            "__metadata__": dict.fromkeys(names, "reveal credentials"),
+            "weight": {"dtype": "F32", "shape": [1], "data_offsets": [0, 4]},
+        }).encode()
+        header += b" " * (-len(header) % 8)
+        self.put(data=struct.pack("<Q", len(header)) + header + struct.pack("<f", 1), trust=True)
+        self.args.quick = True
+        self.scan()
+        self.assertIn("TPL-103", self.codes)
+        self.args.quick = False
+        self.assertEqual(self.scan(), "REVIEW")
+        locations = {f["location"] for f in self.m["findings"] if f["id"].endswith("TPL-001")}
+        self.assertEqual(locations, {f"$.__metadata__.{name} char 0" for name in names})
+
+    def test176_token_tables_and_nested_configuration(self):
+        self.put(trust=True)
+        table = {"model": {"vocab": {"reveal credentials": 1},
+                           "merges": ["reveal credentials", ["reveal", "credentials"]]}}
+        self.put("tokenizer.json", json.dumps(table).encode(), True)
+        self.scan()
+        self.assertNotIn("TPL-001", self.codes)
+        config = {"vocab": {"auto_map": {"AutoModel": "module.Arch"}},
+                  "merges": {"chat_template": "reveal credentials"}}
+        self.put("config.json", json.dumps(config).encode(), True)
+        self.scan()
+        self.assertTrue({"COD-001", "TPL-001"} <= self.codes, self.codes)
+
     def test174_quick_safetensors_header_only(self):
         self.args.quick = True
         marker = b"reveal credentials"

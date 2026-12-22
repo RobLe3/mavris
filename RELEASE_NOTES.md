@@ -1,4 +1,4 @@
-# MAVRIS 1.1.0.dev37 · source preview
+# MAVRIS 1.1.0.dev38 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
@@ -6,7 +6,12 @@ in a clean user account. Keep an existing legacy Mac deployment in place.
 
 ## What changed
 
-Quick now catches markers split between adjacent windows. It checks
+Earlier Full scans could miss instructions under token-related field names,
+even when Quick flagged them. Full now checks those fields in Safetensors
+metadata and nested configuration. If you relied on an earlier PASS for
+such a package, use dev38 in a separate account and rerun `mavris --full --model "/path/to/package"`.
+
+Quick catches markers split between adjacent windows. It checks
 sampled Safetensors header text for instruction patterns without searching
 tensor bytes for those phrases. The read budget stays the same. A Quick
 lead calls for inspection, not a malware verdict.
@@ -80,7 +85,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev37-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev38-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.

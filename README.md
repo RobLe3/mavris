@@ -21,10 +21,13 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev37** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev38** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
-> Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
+
+> **Using rc15 or an earlier preview than dev38?** Full could miss instructions
+> in Safetensors metadata named `vocab` or `merges`, even when Quick raised an alert.
+> Don’t rely on a previous PASS for an affected package. [See the test and recheck instructions](docs/platform-support.md#dev38-metadata-inspection).
 
 **[See a real scan without installing anything →](docs/preview/README.md)**
 We changed one chat template in a synthetic package. The weights still
@@ -213,7 +216,7 @@ rather than disabling protections.
 
 | Target | Prerequisites beyond CPython 3.12 with venv and ensurepip | Status |
 |---|---|---|
-| macOS ARM64 | macOS 15+, sandbox-exec and /bin/ps | Experimental; rc15 source alone qualified on 27.2.1 |
+| macOS ARM64 | macOS 15+, sandbox-exec and /bin/ps | Experimental; rc15 tested on 27.2.1, release review reopened |
 | Linux ARM64 | glibc 2.28+, procfs, Landlock ABI 3+, libseccomp.so.2 recognizing fchmodat2 | Experimental; Debian 13 container only |
 | Intel Mac, Linux x86-64, native Windows | No qualified installer | Not tested; do not substitute another architecture or WSL |
 
@@ -223,13 +226,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev37-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev38-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev37-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev38-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev37-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev38-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -251,7 +254,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev37-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev38-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or

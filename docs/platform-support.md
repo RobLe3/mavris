@@ -7,7 +7,7 @@ second test matrix.
 
 | Target | Observed runtime | Scanner isolation | Status |
 |---|---|---|---|
-| macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | QUALIFIED for [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
+| macOS arm64, rc15 source deployment | 27.2.1, CPython 3.12.8, [locked scanners](../requirements.lock) | sandbox-exec with tested controls | [Review reopened](#dev38-metadata-inspection); historical [A18 scope](../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) |
 | macOS arm64, 1.1 development | 27.2.1 and [27.3](#dev16-regression), CPython 3.12.8 and [Homebrew 3.12.16](#dev24-framework-python) | same provider | EXPERIMENTAL |
 | macOS x86-64 | No native result | Unverified | NOT_TESTED |
 | Linux arm64 | Debian 13 container, CPython 3.12.13, glibc 2.41 | Landlock and seccomp worker controls | EXPERIMENTAL, source preview |
@@ -63,7 +63,7 @@ to `--model`. Relative XDG settings are ignored.
 
 No change to the installed rc15 executable is needed to run development
 tests in the prepared environment. Do not deploy the experimental branch
-over the qualified copy.
+over the installed copy.
 
 ## Development evidence · 7b72793
 
@@ -1166,8 +1166,7 @@ was terminated after filtering. Neither archive is approved for release.
 
 ## Dev37 Quick windows
 
-**Use Full before first use, including on the qualified rc15 source
-installation.** The previous Quick scan could miss an instruction or
+**Use Full before first use.** For rc15, [check the additional metadata limitation](#dev38-metadata-inspection). The previous Quick scan could miss an instruction or
 script marker even when it read every byte of a small file. It searched
 the leading and trailing windows separately. The rc15 source also has
 that limitation. The preview fix does not update an existing installation.
@@ -1222,3 +1221,46 @@ CLI cases. Both upgrades from dev36 preserved history through repair and
 default uninstall. The [offline builds](licensing.md#dev37-packaging)
 passed Mac provisioning and Linux removal checks. No deployed registry
 or model collection was used.
+
+## Dev38 metadata inspection
+
+**22 December 2026 · Implementation defect.** Full returned PASS on a
+synthetic Safetensors file with an inert instruction under four metadata
+keys: `vocab`, `merges`, `tokenizer.ggml.tokens` and `tokenizer.ggml.merges`.
+The reference digest matched exactly. Quick flagged the text on dev37
+(8ed880d), but Full excluded fields by name before inspecting their values.
+In a second package Full missed both a nested custom loader and a template.
+An isolated copy of rc15 (5754e7d) reproduced both Full failures with its
+original locks. This test did not use the installed registry or real models.
+
+**What to recheck.** If an earlier PASS matters for a package containing
+those fields, review it again with dev38 or a later corrected build in a
+separate test account. Use the same independently trusted references.
+Run `mavris --full --model "/path/to/package"` on that package, not the
+whole workstation. Quick alone cannot clear it. Do not copy the development
+build over an existing rc15 installation.
+
+[Tests T175 and T176](../tests/test_audit.py) check all four metadata paths,
+nested code and template findings, and a negative control containing the
+same words in actual tokenizer data. Dev38 checks the location and shape
+of token tables. It reports REVIEW for the marked file, not confirmed
+malware or execution. This does not detect every instruction encoded as
+tokens. The A16 and A18 gates are open for the corrected Mac candidate;
+the earlier test records still describe the versions that produced them.
+
+The shared suite passed 176/176 on Apple Silicon and 176/176 in a
+Debian 13 ARM64 container with networking disabled. Mac setup passed
+34/34, release controls 49/49 and evidence controls 32/33 with the Linux
+resolver test skipped. After the README warning changed wheel metadata,
+only METADATA and RECORD differed between the two wheel builds.
+The [final builds](licensing.md#dev38-packaging) passed 33 signature tests
+per platform and all 30 normalized [CLI comparisons](../tests/wheel_cli.py)
+matched byte for byte, including REVIEW with a matching reference digest
+and the exact metadata path. SHA-256 of the ordered `equivalence` lines:
+`b76cb6a54a8b2dca8792c0b0dfdffd7aa6be1df9e1a703a39b09e56aa90ddf10`.
+
+Offline installation, staged upgrade from dev37, repair and default
+uninstall preserved test history on both targets. A separate Mac offline
+source installation in a fresh temporary home took 23.83 seconds; both
+commands returned identical doctor output and shared one registry.
+This single trial used cached wheels, not a first-time network download.

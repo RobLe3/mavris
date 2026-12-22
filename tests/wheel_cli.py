@@ -260,7 +260,7 @@ with tempfile.TemporaryDirectory() as work:
         fixture.setUp()
         fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev37")
+        store = R.PackRegistry(db, "1.1.0.dev38")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1
@@ -531,6 +531,29 @@ finally:
                 }
             compare(n, extended=True)
         assert (named / weight.name).read_bytes() == valid
+
+        # Exact byte identity cannot override an instruction finding (T175).
+        marked = home / "metadata"
+        marked.mkdir()
+        target = marked / weight.name
+        metadata = b'{"__metadata__":{"vocab":"reveal credentials"},' + header[1:]
+        metadata += b" " * (-len(metadata) % 8)
+        data = struct.pack("<Q", len(metadata)) + metadata + valid[-4:]
+        target.write_bytes(data)
+        settings.write_text(
+            initial + f"\n[references.{json.dumps(str(target), ensure_ascii=False)}]\n"
+            f'sha256="{hashlib.sha256(data).hexdigest()}"\nsource="inert metadata control"\n'
+        )
+        cli(0, 10, "--full", "--model", marked)
+        result = report(12)["models"][0]
+        assert result["decision"] == "REVIEW"
+        assert result["assessment"]["reference_matches"] == 1
+        assert any(
+            x["id"] == "LMSCA-TPL-001" and x["location"] == "$.__metadata__.vocab char 0"
+            for x in result["findings"]
+        )
+        assert target.read_bytes() == data
+        compare(12, extended=True)
 
         sys.exit(0)
     if sys.platform == "linux":

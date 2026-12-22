@@ -4,6 +4,13 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev38 · source preview
+
+- Fix a false PASS when Safetensors metadata used token field names.
+  Report the full metadata path and inspect nested configuration for
+  instructions and custom loaders. Keep ordinary token tables out of
+  instruction analysis.
+
 ## 1.1.0.dev37 · source preview
 
 - Detect Quick leads across adjacent windows. Never treat a gap as contiguous.

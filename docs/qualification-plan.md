@@ -37,7 +37,7 @@ Refresh source and wheel pins after reviewing packaged README changes.
 
 ## Order and evidence
 
-1. **Qualified: rc15 macOS arm64 baseline.** See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),
+1. **Reopened: macOS arm64 baseline.** Verify the [metadata correction](platform-support.md#dev38-metadata-inspection) for A16 and A18. See the A18 review and classified gaps in [coverage](../results/COVERAGE.md),
    preserve the original 30 cases and extensions, check installation and sandbox
    positive and negative controls, reconcile full inventory and real read-only
    reassessment, and record the precise revision and limitations. No changes
@@ -91,7 +91,7 @@ Refresh source and wheel pins after reviewing packaged README changes.
 ## Platform states
 
 See [host qualification](platform-support.md) for tested versions and controls.
-Only the rc15 macOS arm64 deployment is QUALIFIED. Current development builds
+The rc15 macOS arm64 test record is historical. Release review has reopened. Current development builds
 on Apple Silicon and Debian arm64 are EXPERIMENTAL. macOS and Linux x86-64,
 Windows x86-64 and conditional Windows arm64 remain NOT_TESTED.
 Do not infer native Windows from WSL, musl from glibc, or one

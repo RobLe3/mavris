@@ -271,6 +271,32 @@ def bind_templates(data):
     out["checks"]["template_bindings"] = bindings
 
 
+def token_table(key, name, value):
+    """Exclude token data, never arbitrary metadata sharing a field name."""
+    if key not in ("$", "$.model"):
+        return False
+    if name == "vocab" and isinstance(value, dict):
+        return all(type(n) is int and n >= 0 for n in value.values())
+    if not isinstance(value, (tuple, list)):
+        return False
+    if key == "$" and name in ("tokenizer.ggml.tokens", "tokenizer.ggml.merges"):
+        return fmt == "gguf" and all(isinstance(item, str) for item in value)
+    if key != "$.model" or name not in ("vocab", "merges"):
+        return False
+    for item in value:
+        if isinstance(item, str):
+            continue
+        if not (isinstance(item, (list, tuple)) and len(item) == 2
+                and isinstance(item[0], str)):
+            return False
+        if name == "vocab":  # Unigram token and score
+            if type(item[1]) not in (int, float):
+                return False
+        elif not isinstance(item[1], str):
+            return False
+    return True
+
+
 def inspect_data(v, key="$", depth=0):
     if depth > 40:
         raise Limit("metadata depth")
@@ -314,12 +340,7 @@ def inspect_data(v, key="$", depth=0):
                     if a in q
                 ):
                     issue("WGT-002", "invalid quantization parameters", key, "BLOCK")
-            if key != "$.chat_template" and k in (
-                "vocab",
-                "merges",
-                "tokenizer.ggml.tokens",
-                "tokenizer.ggml.merges",
-            ):
+            if token_table(key, k, x):
                 continue
             inspect_data(x, key + "." + k[:120], depth + 1)
         if not depth and (out["templates"] or v.get("chat_template")):
@@ -726,7 +747,7 @@ def structure(f, fmt, size, cap, packing=None):
                     "null metadata instead of a string map; parsers may disagree",
                     "$.__metadata__",
                 )
-        inspect_data(d.pop("__metadata__", {}))
+        inspect_data(d.pop("__metadata__", {}), "$.__metadata__")
         for name, z in d.items():
             a, b = z["data_offsets"]
             shape = z["shape"]
