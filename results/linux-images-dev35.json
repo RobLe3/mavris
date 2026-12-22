@@ -1,0 +1,92 @@
+{
+  "inventory": "02d6094ed1d1f6277cea92a44018f977bb56824b5359033d3fd64e60e8da364f",
+  "libc": [
+    "glibc",
+    "2.41"
+  ],
+  "linux": "Debian GNU/Linux 13 (trixie)",
+  "observations": {
+    "controls": {
+      "images": [
+        "charset_normalizer/cd.cpython-312-aarch64-linux-gnu.so",
+        "charset_normalizer/md.cpython-312-aarch64-linux-gnu.so",
+        "google_crc32c.libs/libcrc32c-f753397d.so.1.1.0",
+        "google_crc32c/_crc32c.cpython-312-aarch64-linux-gnu.so",
+        "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+        "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+        "numpy/fft/_pocketfft_umath.cpython-312-aarch64-linux-gnu.so",
+        "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_bounded_integers.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_common.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_generator.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_mt19937.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_pcg64.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_philox.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/_sfc64.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/bit_generator.cpython-312-aarch64-linux-gnu.so",
+        "numpy/random/mtrand.cpython-312-aarch64-linux-gnu.so",
+        "scipy.libs/libgfortran-daac5196-038a5e3c.so.5.0.0",
+        "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0",
+        "scipy.libs/libscipy_openblas-b7e2810b.so",
+        "scipy/_cyutility.cpython-312-aarch64-linux-gnu.so",
+        "scipy/_lib/_ccallback_c.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_batched_linalg.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_cythonized_array_utils.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_decomp_update.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_fblas.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_flapack.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_internal_matfuncs.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_linalg_pythran.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/_solve_toeplitz.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/cython_blas.cpython-312-aarch64-linux-gnu.so",
+        "scipy/linalg/cython_lapack.cpython-312-aarch64-linux-gnu.so",
+        "scipy/odr/__odrpack.cpython-312-aarch64-linux-gnu.so",
+        "yara.cpython-312-aarch64-linux-gnu.so",
+        "yara_python.libs/libcrypto-a9ea90e2.so.1.1"
+      ],
+      "native_count": 35
+    },
+    "gguf": {
+      "images": [
+        "charset_normalizer/cd.cpython-312-aarch64-linux-gnu.so",
+        "charset_normalizer/md.cpython-312-aarch64-linux-gnu.so",
+        "markupsafe/_speedups.cpython-312-aarch64-linux-gnu.so",
+        "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+        "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+        "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+        "pydantic_core/_pydantic_core.cpython-312-aarch64-linux-gnu.so",
+        "yaml/_yaml.cpython-312-aarch64-linux-gnu.so",
+        "yara.cpython-312-aarch64-linux-gnu.so",
+        "yara_python.libs/libcrypto-a9ea90e2.so.1.1"
+      ],
+      "native_count": 10
+    },
+    "safetensors": {
+      "images": [
+        "charset_normalizer/cd.cpython-312-aarch64-linux-gnu.so",
+        "charset_normalizer/md.cpython-312-aarch64-linux-gnu.so",
+        "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+        "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+        "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+        "pydantic_core/_pydantic_core.cpython-312-aarch64-linux-gnu.so",
+        "safetensors/_safetensors_rust.abi3.so",
+        "yaml/_yaml.cpython-312-aarch64-linux-gnu.so",
+        "yara.cpython-312-aarch64-linux-gnu.so",
+        "yara_python.libs/libcrypto-a9ea90e2.so.1.1"
+      ],
+      "native_count": 10
+    },
+    "source": {
+      "images": [
+        "numpy.libs/libscipy_openblas64_-1b7162d6.so",
+        "numpy/_core/_multiarray_umath.cpython-312-aarch64-linux-gnu.so",
+        "numpy/linalg/_umath_linalg.cpython-312-aarch64-linux-gnu.so",
+        "yara.cpython-312-aarch64-linux-gnu.so",
+        "yara_python.libs/libcrypto-a9ea90e2.so.1.1"
+      ],
+      "native_count": 5
+    }
+  },
+  "python": "3.12.13",
+  "wheel": "01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b"
+}

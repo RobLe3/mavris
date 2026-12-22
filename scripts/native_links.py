@@ -375,6 +375,123 @@ def check_exports(data, members, filename):
     return len(symbols)
 
 
+# Declared system dependencies in the two reviewed glibc profiles. These
+# names are not proof that any host supplies an appropriate library.
+ELF_EXTERNAL = frozenset(
+    "libc.so.6 libdl.so.2 libgcc_s.so.1 libm.so.6 libpthread.so.0 "
+    "librt.so.1 libstdc++.so.6 libz.so.1".split()
+)
+
+
+def elf_search(data, deps):
+    """Read the reviewed LLVM dynamic table format, not host loader state."""
+    header, sep, body = data.decode("ascii").partition("DynamicSection [ (")
+    count, _, body = body.partition(" entries)\n")
+    lines = body.splitlines()
+    setup.require(
+        sep
+        and header.startswith("\nFile: <stdin>\nFormat: elf64-")
+        and re.fullmatch(r"[0-9]{1,4}", count)
+        and len(lines) == int(count) + 2
+        and lines[-1] == "]"
+        and lines[0].split() == ["Tag", "Type", "Name/Value"],
+        "Incomplete ELF dynamic section",
+    )
+    needed = []
+    fields = {}
+    for line in lines[1:-1]:
+        parts = line.split(maxsplit=2)
+        setup.require(len(parts) == 3, "Missing ELF dynamic value")
+        _, key, value = parts
+        setup.require(key != "RUNPATH", "Unreviewed ELF RUNPATH")
+        if key == "NEEDED":
+            match = re.fullmatch(r"Shared library: \[([a-zA-Z0-9._+-]+)\]", value)
+            setup.require(match, "Unexpected ELF import")
+            needed.append(match[1])
+        elif key in ("RPATH", "SONAME"):
+            match = re.fullmatch(r"Library " + key.lower() + r": \[([^\]]+)\]", value)
+            setup.require(match and key not in fields, "Ambiguous ELF search entries")
+            fields[key] = match[1]
+    setup.require(sorted(needed) == sorted(deps), "ELF import mismatch")
+    return fields
+
+
+def bind_linux(rows, arch):
+    """Require a single explicit same-wheel $ORIGIN route for each private import."""
+    loader = {"aarch64": "ld-linux-aarch64.so.1", "x86_64": "ld-linux-x86-64.so.2"}[
+        arch
+    ]
+    external = ELF_EXTERNAL | {loader}
+    members = {}
+    sonames = set()
+    for row in rows:
+        path = row["member"]
+        setup.require(
+            path not in members
+            and all(
+                re.fullmatch(r"[a-zA-Z0-9_+-][a-zA-Z0-9_+.-]*", p)
+                for p in path.split("/")
+            ),
+            "Ambiguous ELF member",
+        )
+        members[path] = row
+        if ".libs/" in path:
+            setup.require(
+                row["status"] == "DIRECT_IMPORTS"
+                and path.count("/") == 1
+                and row["dynamic"].get("SONAME") == Path(path).name
+                and Path(path).name not in sonames
+                and Path(path).name not in external,
+                "Unexpected ELF companion identity",
+            )
+            sonames.add(Path(path).name)
+
+    pending = []
+    for path, row in members.items():
+        if "imports" not in row:
+            continue
+        if ".libs/" not in path:
+            setup.require("SONAME" not in row["dynamic"], "Unexpected extension SONAME")
+            pending.append(path)
+        bindings = {}
+        for dep in row["imports"]:
+            if dep in external:
+                continue
+            folder = row["wheel"].split("-")[0] + ".libs"
+            target = members.get(folder + "/" + dep)
+            expected = (
+                "$ORIGIN"
+                if path.startswith(folder + "/")
+                else ("$ORIGIN/" + "../" * path.count("/") + folder)
+            )
+            setup.require(
+                target
+                and target is not row
+                and dep not in bindings
+                and target["wheel"] == row["wheel"]
+                and target["wheel_sha256"] == row["wheel_sha256"]
+                and row["dynamic"].get("RPATH") == expected,
+                "Unverified Linux companion library",
+            )
+            bindings[dep] = dict(member=target["member"], sha256=target["sha256"])
+        setup.require(
+            bindings or "RPATH" not in row["dynamic"], "Unused ELF search path"
+        )
+        row["companions"] = bindings
+    seen = set()
+    while pending:
+        path = pending.pop()
+        if path not in seen:
+            seen.add(path)
+            pending.extend(
+                edge["member"] for edge in members[path]["companions"].values()
+            )
+    setup.require(
+        all(k in seen for k in members if ".libs/" in k),
+        "Linux library not linked from an extension",
+    )
+
+
 def elf_requirements(data, deps, fmt, arch):
     """Read the LLVM text table. LLVM 23 emits invalid JSON for some definitions."""
     text = data.decode("ascii").strip()
@@ -563,6 +680,9 @@ def inspect(tool, wheels, target):
                                         )
                                     )
                             if fmt.startswith("elf"):
+                                row["dynamic"] = elf_search(
+                                    invoke(tool, ["--dynamic-table", "-"], data), deps
+                                )
                                 row.update(
                                     elf_requirements(
                                         invoke(
@@ -582,10 +702,12 @@ def inspect(tool, wheels, target):
                             row.update(status="DIRECT_IMPORTS", imports=deps)
                     rows.append(row)
                     del data
-    if target in ("macos-arm64", "windows-x86_64"):
+    if target in PROFILES:
         try:
             if target == "macos-arm64":
                 bind_macos(rows)
+            elif fmt.startswith("elf"):
+                bind_linux(rows, arch)
             else:
                 bind_windows(rows)
         except RuntimeError as err:

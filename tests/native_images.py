@@ -1,4 +1,4 @@
-"""Measure bundled dylibs in disposable installed Mac workers. No model inputs."""
+"""Measure bundled libraries in disposable ARM64 workers. No model inputs."""
 
 import argparse
 import hashlib
@@ -19,6 +19,8 @@ import ctypes, json, os, runpy, sys, resource
 from pathlib import Path
 resource.setrlimit(resource.RLIMIT_CPU, (15, 15))
 lib = ctypes.CDLL(None)
+"""
+MAC = """
 count = lib._dyld_image_count
 count.restype = ctypes.c_uint32
 count.argtypes = []
@@ -27,17 +29,49 @@ name.restype = ctypes.c_char_p
 name.argtypes = [ctypes.c_uint32]
 def images():
     return {os.fsdecode(name(i)) for i in range(count())}
+"""
+# First two fields of dl_phdr_info, checked against callback size.
+# https://man7.org/linux/man-pages/man3/dl_iterate_phdr.3.html
+LINUX = """
+class Info(ctypes.Structure):
+    _fields_ = [("address", ctypes.c_void_p), ("name", ctypes.c_char_p)]
+Callback = ctypes.CFUNCTYPE(ctypes.c_int, ctypes.POINTER(Info), ctypes.c_size_t, ctypes.c_void_p)
+iterate = lib.dl_iterate_phdr
+iterate.argtypes = [Callback, ctypes.c_void_p]
+iterate.restype = ctypes.c_int
+def images():
+    names = set()
+    @Callback
+    def collect(info, size, data):
+        try:
+            if size < ctypes.sizeof(Info) or info.contents.name is None:
+                return 1
+            if info.contents.name:
+                names.add(os.fsdecode(info.contents.name))
+            return 0
+        except BaseException:
+            return 1
+    if iterate(collect, None) or not names:
+        raise RuntimeError("incomplete image list")
+    return names
+"""
+PROBE += (
+    (LINUX if sys.platform == "linux" else MAC)
+    + """
 before = images()
 mode = sys.argv[1]
 del sys.argv[:2]
 if mode == "controls":
     import scipy.odr, google_crc32c, yara
+    if sys.platform == "linux":
+        import scipy.linalg
 elif mode == "worker":
     runpy.run_path(sys.argv[0], run_name="__main__")
 else:
     raise ValueError()
 print(json.dumps([sorted(before), sorted(images())]))
 """
+)
 
 
 def digest(path):
@@ -57,6 +91,10 @@ def verify(root, expected):
             raise ValueError("unexpected installed native member")
 
 
+def companion(name):
+    return name.endswith(".dylib") or ".libs/" in name
+
+
 def loaded(names, root, expected):
     found = set()
     host = set()
@@ -67,13 +105,13 @@ def loaded(names, root, expected):
             if member not in expected:
                 raise ValueError("unaccounted wheel image")
             found.add(member)
-        elif path.name in {Path(k).name for k in expected if k.endswith(".dylib")}:
+        elif path.name in {Path(k).name for k in expected if companion(k)}:
             resolved = path.resolve(strict=True)
             match = re.fullmatch(
                 r"/opt/homebrew/Cellar/openssl@3/([0-9._]+)/lib/libcrypto[.]3[.]dylib",
                 str(resolved),
             )
-            if not match:
+            if sys.platform != "darwin" or not match:
                 raise ValueError("unexpected external companion name")
             host.add(match[1])
     return found, sorted(host)
@@ -107,7 +145,11 @@ def measure(inventory):
     negative_controls()
     root = Path(sysconfig.get_path("platlib")).resolve(strict=True)
     checkout = Path(__file__).resolve().parents[1]
-    for script in ("worker.py", "isolation.py"):
+    linux = sys.platform == "linux"
+    scripts = ["worker.py", "isolation.py"]
+    if linux:
+        scripts.append("linux_guard.py")
+    for script in scripts:
         target = root / "mavris" / script
         if target.resolve() != target or digest(target) != digest(
             checkout / "app" / script
@@ -120,7 +162,14 @@ def measure(inventory):
         not in (checkout / "scripts/setup.py").read_text().splitlines()
     ):
         raise ValueError("different release inventory")
-    lock = (checkout / "requirements.lock").read_text().splitlines()
+    lock = (
+        (
+            checkout
+            / ("requirements/cp312-linux-arm64.lock" if linux else "requirements.lock")
+        )
+        .read_text()
+        .splitlines()
+    )
     expected = {}
     for package in data.values():
         members = package.get("native", {})
@@ -132,9 +181,13 @@ def measure(inventory):
             raise ValueError("duplicate native member")
         expected.update(members)
     verify(root, expected)
-    companions = {k for k in expected if k.endswith(".dylib")}
+    companions = {k for k in expected if companion(k)}
     crypto = "yara_python.dylibs/libcrypto.3.dylib"
-    if len(expected) != 159 or len(companions) != 5 or crypto not in companions:
+    if linux:
+        crypto = "yara_python.libs/libcrypto-a9ea90e2.so.1.1"
+    if (len(expected), len(companions)) != (
+        (160, 6) if linux else (159, 5)
+    ) or crypto not in companions:
         raise ValueError("review changed native inventory")
     from mavris import isolation
 
@@ -217,7 +270,9 @@ def measure(inventory):
             ):
                 raise ValueError("missing required image")
             rows[fmt] = dict(
-                native_count=len(seen), images=sorted(seen), homebrew_libcrypto=host
+                native_count=len(seen),
+                images=sorted(seen),
+                **({} if linux else {"homebrew_libcrypto": host}),
             )
     verify(root, expected)
     print(
@@ -226,7 +281,14 @@ def measure(inventory):
                 wheel=data["mavris"]["sha256"],
                 inventory=hashlib.sha256(raw).hexdigest(),
                 python=platform.python_version(),
-                macos=platform.mac_ver()[0],
+                **(
+                    {
+                        "linux": platform.freedesktop_os_release()["PRETTY_NAME"],
+                        "libc": platform.libc_ver(),
+                    }
+                    if linux
+                    else {"macos": platform.mac_ver()[0]}
+                ),
                 observations=rows,
             ),
             sort_keys=True,
@@ -240,10 +302,10 @@ if __name__ == "__main__":
     parser.add_argument("inventory", type=Path)
     args = parser.parse_args()
     if (
-        sys.platform != "darwin"
-        or platform.machine() != "arm64"
+        (sys.platform, platform.machine())
+        not in {("darwin", "arm64"), ("linux", "aarch64")}
         or sys.prefix == sys.base_prefix
         or not sys.flags.isolated
     ):
-        parser.error("use the disposable Apple Silicon wheel environment with -IB")
+        parser.error("use the disposable ARM64 wheel environment with -IB")
     measure(args.inventory)

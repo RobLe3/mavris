@@ -1551,11 +1551,11 @@ does not show that any specific function ran.
 | Single-tensor Safetensors | 9 | YARA libcrypto |
 | Direct imports, positive control only | 12 | All five [Mac companions](#mac-companion-libraries) |
 
-[Recorded images](../results/mac-images-dev29.json) · [Probe](../tests/mac_images.py).
+[Recorded images](../results/mac-images-dev29.json) · [Probe](../tests/native_images.py).
 Use a fresh disposable Mac ARM64 wheel installation from the same checkout,
 with the matching, verified release inventory. Run from the checkout root:
 
-    /path/to/venv/bin/python -IB tests/mac_images.py /path/to/macos-arm64/inventory.json
+    /path/to/venv/bin/python -IB tests/native_images.py /path/to/macos-arm64/inventory.json
 
 The probe checks 159 installed native files against inventory before and
 after the run. It rejects a changed digest, an unlisted test image and a
@@ -2269,3 +2269,61 @@ This does not qualify the candidate for installation, resolve notice
 obligations or prove compatibility on macOS 15. The candidate still
 omits the hash module and PE Authenticode parser. The ordinary dev35
 runtime deliberately rejects this alternative build.
+
+### Dev35 Linux companion libraries
+
+On 22 December 2026, the [offline import review](../scripts/native_links.py)
+matched the locked Linux wheel contents to the release inventories. It
+compares LLVM's needed-library list with the dynamic table, separates
+expected system names and checks the remaining imports against private
+libraries. For these wheels, each private import must have a single
+matching `$ORIGIN` search path and a uniquely named library in the same
+wheel. The check rejects an unexpected search path, conflicting library
+name, missing target, digest mismatch between parent and target wheels,
+or a set of private libraries unreachable from any extension.
+
+| Linux profile | Native files | Direct imports | Private imports | Distinct private libraries |
+|---|---:|---:|---:|---:|
+| ARM64 | 160 | 382 | 24 | 6 |
+| x86-64 candidate | 162 | 421 | 26 | 8 |
+
+Each native count includes two static archives, checked separately from
+the dynamic tables. Both profiles include private CRC32C and libcrypto,
+NumPy and SciPy OpenBLAS builds and two libgfortran files. The x86-64
+candidate also has two libquadmath files. Two network-denied four-profile
+runs with LLVM 23.1.8 produced identical output (SHA-256
+`e5475759b2cd135edd76628c347d482256742c8495da1b8a2b5db46cedd33f5e`).
+All 40 release tests passed. This checks declarations, not the host
+loader's choices, licensing completeness or x86-64 execution.
+
+### Dev35 ARM64 worker images
+
+The [shared probe](../tests/native_images.py) compared fresh, isolated
+workers on [Apple Silicon](../results/mac-images-dev35.json) and
+[Debian 13 ARM64](../results/linux-images-dev35.json). It uses dyld on
+macOS and [dl_iterate_phdr](https://man7.org/linux/man-pages/man3/dl_iterate_phdr.3.html)
+on glibc. For each target, run the probe twice from the matching disposable
+wheel environment with the verified target inventory:
+
+    /path/to/venv/bin/python -IB tests/native_images.py /path/to/target/inventory.json
+
+| Inert input | Mac wheel images | Linux wheel images |
+|---|---:|---:|
+| Python comment | 4 | 5 |
+| GGUF with one tensor | 9 | 10 |
+| Safetensors with one tensor | 9 | 10 |
+| Import control, not a scan | 12 | 35 |
+
+Both runs on each platform produced identical JSON. The probe checked
+all installed native file digests before and after each run. Each final
+snapshot included every declared private companion of the wheel images
+observed there. The positive controls imported all five Mac and six
+Linux companions; Linux also imported scipy.linalg explicitly. Control
+counts therefore do not compare equivalent scanner workloads.
+
+**YARA's bundled libcrypto appeared in all three scans on both platforms.**
+Linux also loaded NumPy's OpenBLAS. The Mac observations matched dev29.
+The [OpenSSL review](#openssl-advisory-comparison) remains open. A loaded
+library does not establish that an affected function ran. Final snapshots
+can miss transient loads and do not establish symbol resolution or what
+other formats will load.

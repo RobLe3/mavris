@@ -606,6 +606,89 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 native_links.imports(bad, fmt, arch)
 
+    def test_linux_dynamic_search(self):
+        blob = b"""
+File: <stdin>
+Format: elf64-littleaarch64
+Arch: aarch64
+AddressSize: 64bit
+LoadName: <Not found>
+DynamicSection [ (2 entries)
+  Tag Type Name/Value
+  0x000000000000000F RPATH Library rpath: [$ORIGIN/fixture.libs]
+  0x0000000000000001 NEEDED Shared library: [libtest.so]
+]
+"""
+        read = native_links.elf_search
+        self.assertEqual(read(blob, ["libtest.so"]), {"RPATH": "$ORIGIN/fixture.libs"})
+        for bad in (
+            blob[:-2],
+            blob.replace(b"RPATH", b"RUNPATH"),
+            blob.replace(b"libtest", b"libother"),
+            blob.replace(b"NEEDED Shared library", b"RPATH Library rpath"),
+        ):
+            with self.assertRaises(RuntimeError):
+                read(bad, ["libtest.so"])
+
+    def test_linux_private_imports(self):
+        def artifact(member, deps, **dynamic):
+            return dict(
+                wheel="fixture-1.whl",
+                wheel_sha256="a" * 64,
+                member=member,
+                sha256="b" * 64,
+                status="DIRECT_IMPORTS",
+                imports=deps,
+                dynamic=dynamic,
+            )
+
+        extension = artifact(
+            "pkg/test.so", ["liba.so", "libc.so.6"], RPATH="$ORIGIN/../fixture.libs"
+        )
+        first = artifact(
+            "fixture.libs/liba.so", ["libb.so"], RPATH="$ORIGIN", SONAME="liba.so"
+        )
+        second = artifact("fixture.libs/libb.so", [], SONAME="libb.so")
+        bind = native_links.bind_linux
+        bind([extension, first, second], "aarch64")
+        self.assertEqual(
+            first["companions"]["libb.so"],
+            dict(member=second["member"], sha256=second["sha256"]),
+        )
+        for changes in (
+            dict(wheel_sha256="c" * 64),
+            dict(wheel="other-1.whl"),
+            dict(member="../liba.so"),
+            dict(dynamic=dict(SONAME="liba.so", RPATH="$ORIGIN:/tmp")),
+            dict(dynamic=dict(SONAME="libb.so", RPATH="$ORIGIN")),
+            dict(imports=["libb.so", "libb.so"]),
+            dict(imports=["unknown.so"]),
+        ):
+            with self.assertRaises(RuntimeError):
+                bind([extension, {**first, **changes}, second], "aarch64")
+        for rows in (
+            [extension, first],
+            [extension, first, second, second],
+            [artifact("ext.so", [], RPATH="/tmp")],
+            [artifact("ext.so", [], SONAME="foreign")],
+            [
+                extension,
+                first,
+                second,
+                artifact("other.libs/libb.so", [], SONAME="libb.so"),
+            ],
+            [
+                first,
+                {
+                    **second,
+                    "imports": ["liba.so"],
+                    "dynamic": dict(SONAME="libb.so", RPATH="$ORIGIN"),
+                },
+            ],
+        ):
+            with self.assertRaises(RuntimeError):
+                bind(rows, "aarch64")
+
     def test_linux_version_requirements(self):
         fmt, arch = native_links.PROFILES["linux-arm64"][1:]
         deps = ["libc.so.6"]
