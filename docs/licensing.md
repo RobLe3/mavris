@@ -1237,3 +1237,18 @@ The native redistribution gates remain open.
 | macOS ARM64 experimental archive | `e91f9667624e162598a27062e6015c280d03fafd3a2720e59de57057689eed64` |
 | Linux ARM64 experimental archive | `3ca10dee5ba2f78077d683b11937c67fc8f4e4705d2d8b1eed4b9ff892ffd436` |
 | Review SHA256SUMS | `2f431f360af635759bafd1a0786f45dc9c2efd4aa6d00e83d75f0e0172e0b2fd` |
+
+## Dev22 packaging
+
+22 December 2026 · Source preview. Local test artifacts only. All 212
+review manifest entries matched. The wheel and source allowlists passed.
+These digests identify builds, not a publisher signature.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `06d500746b2b78ca1e00c8cc3497c150bcab7505761014bcab05274b081a8eec` |
+| Wheel | `c135e4c997ec1152f75e9c12fc5d3e1ecdc3d604cd3280ef15ccf1ee868aacec` |
+| Setup script (checkout) | `23516c7a9c4bc99a2b00dc4ea88aa4146b035e2000fee2e4ff6e1fd5881c227a` |
+| macOS ARM64 experimental archive | `b7e4d9c5f8547cea674ef5a72bc5c1c0dee61d23537fbc07c8dfea5c18e1714c` |
+| Linux ARM64 experimental archive | `a605aa28aa993bac28876163f7b10c2a06163bca3c9cef4b653b202e62404a7e` |
+| Review SHA256SUMS | `26784122688e935c5c28de0c75bdc6e72b043bff4af7090b635c8dae31b04798` |

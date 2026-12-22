@@ -61,7 +61,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [internal ARM64 archives](licensing.md#dev21-packaging)
+The two [internal ARM64 archives](licensing.md#dev22-packaging)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -69,8 +69,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev21-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev21-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev22-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev22-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -110,7 +110,7 @@ With approved local dependency wheels and a matching private application
 wheel, from the checkout root:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev21-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev22-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -227,7 +227,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev21-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev22-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -236,7 +236,7 @@ and temporary staging. Use only a reviewed candidate and approved wheel set.
 To test a **live download** from the pinned wheel URLs, explicitly pass
 `--download-source` instead of `--previous`:
 
-    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev21-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev22-py3-none-any.whl /path/to/wheels
 
 Only the initial interactive install uses the network. The test answers
 the confirmation prompt and supplies no wheel, wheelhouse or offline flag
@@ -835,3 +835,38 @@ registration during preflight and installation. Mac ARM64 verified
 90 wheels and passed both doctors, synthetic quick and full checks,
 inventory, reuse and removal. The Linux observer saw both controls and
 no covered egress during the run.
+
+## First-use measurements
+
+22 December 2026 · Apple Silicon, CPython 3.12. Count shell commands
+from a reviewed checkout with prerequisites present to the first scoped Quick
+report. Count the installation prompt separately. Do not count cloning,
+reading the source, preparing the account or installing Python as zero-cost
+steps: they are outside this measurement.
+
+| Task | Earlier guide (e444cd3) | Current guide |
+|---|---:|---:|
+| Commands through first Quick scan | 5 | 2 |
+| Manual PATH changes before that scan | 1 | 0 |
+| Installation confirmations | 1 | 1 |
+
+The earlier count follows the four install lines plus Quick, without
+repeating Doctor. The shorter path uses setup's own preflight and Doctor
+and calls the installed executable directly. It still checks integrity and
+isolation. For repeat use, put the command directory on PATH.
+
+Two clean temporary homes with spaces and Unicode in the path, one per
+build, ran online source setup with a preselected interpreter and a scripted
+confirmation. Dev21 took 97.23 s and dev22 took 41.93 s. Network and cache
+conditions were not controlled; this is **not** evidence of a speedup.
+Dev22 printed 12 dependency verification checkpoints. Both Quick commands
+took 0.11 s including startup on a deliberately truncated four-byte GGUF
+fixture, returned 30 and prioritized inspection. This exercises the user
+journey, not throughput on real weights or effectiveness against malware.
+
+For each setup change, repeat with an empty test home, no MAVRIS command
+on PATH and no real models. Record commands, prompts, retries, elapsed time,
+whether the report opens and whether the next action is clear. Automated
+checks cover the guidance, report contents and exit code. They do not measure
+human comprehension or adoption. For voluntary feedback, tell us where you
+stopped or which instruction you had to look up. Omit local paths and reports.

@@ -1011,6 +1011,30 @@ class TestAudit(unittest.TestCase):
         self.scan()
         self.assertEqual(self.m["priority"], "NO_NEW_SIGNAL")
 
+    def test_first_full_result_matches_saved_evidence(self):
+        with patch.object(sys, "path", [str(Path(__file__).resolve().parent), *sys.path]):
+            from evidence_check import reconcile
+
+        self.put(trust=True)
+        self.args.new = False
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(reconcile(self.b, 1), (1, 1, 0))
+        page = (self.b / "reports/1.html").read_text()
+        self.assertIn("PASS 1", page.split("<details>")[0])
+        self.assertIn("Recorded totals", page)
+
+    def test_summary_retains_overlapping_gaps_and_scope(self):
+        c = dict(discovered=1, elapsed_seconds=1, exit=20, coverage_errors=0,
+                 primary_decisions={"BLOCK": 1}, groups_with_gaps=1, BLOCK=1,
+                 incidents=0, unique_artifacts=1, hashed_bytes=4, inspected=1, unchanged=0)
+        lines = lambda mode: " ".join(A.summary_lines(dict(mode=mode, summary=c)))
+        self.assertIn("BLOCK 1", lines("full"))
+        self.assertIn("Groups with gaps (may overlap): 1", lines("full"))
+        self.assertIn("No full approval", lines("targeted"))
+        self.assertNotIn("PASS", lines("inventory"))
+        c.update(discovered=0, exit=30)
+        self.assertIn("No candidates found", lines("inventory"))
+
     def test90_quick_html_reason(self):
         self.put()
         self.put("chat_template.jinja", b"reveal credentials")

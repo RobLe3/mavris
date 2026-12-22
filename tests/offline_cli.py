@@ -310,7 +310,7 @@ def exercise(archive, expected, root, removal):
     installation = run([script, "--yes"])
     assert b"Offline Python network guard active (setup process only)." in installation
     assert b"MAVRIS installed" in installation
-    if "1.1.0.dev21" in name:
+    if "1.1.0.dev21" in name or "1.1.0.dev22" in name:
         assert b"Doctor passed." in installation
         assert b'--quick --model "/path/to/model"' in installation
         assert b"returns 30, not approval" in installation
@@ -325,7 +325,11 @@ def exercise(archive, expected, root, removal):
     assert not run(["mavris", "--history"]).strip()
     fixture = home / "inert.gguf"
     fixture.write_bytes(b"GGUF")
-    run(["mavris", "--quick", "--model", fixture], 30)
+    quick = run(["mavris", "--quick", "--model", fixture], 30)
+    if "1.1.0.dev22" in name:
+        assert b"Runtime wheels verified:" in installation
+        assert b"Inspect now:" in quick and b"Open report:" in quick
+        assert b"primary_decisions" not in quick
     assert b"quick" in run(["mavris", "--history"])
     if not removal and ("1.1.0.dev6" in name or (base / "README.md").exists()):
         guide = (base / "README.md").read_text()

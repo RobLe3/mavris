@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev21"
+APP = "1.1.0.dev22"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -55,16 +55,50 @@ def atomic(p, data):
     os.replace(f.name, p)
 
 
+def summary_lines(report):
+    """Describe the recorded result without deriving a second verdict."""
+    c = report["summary"]
+    mode = report["mode"]
+    if "primary_decisions" not in c:
+        yield "Earlier report format. See the recorded totals for coverage."
+        return
+    yield f"{mode.upper()} · {c['discovered']} candidates · {c['elapsed_seconds']} s · exit {c['exit']}"
+    if not c["discovered"]:
+        yield "No candidates found. Check the path and discovery scope. No approval."
+    if c["coverage_errors"]:
+        yield f"Discovery errors: {c['coverage_errors']}. Check access and exclusions."
+    if mode == "inventory":
+        yield "Inventory only. Nothing was approved."
+        return
+    if mode == "quick":
+        yield f"Inspect now: {c.get('NOW', 0)} · Before use: {c.get('BEFORE_USE', 0)} · No new signal: {c.get('NO_NEW_SIGNAL', 0)}"
+        yield f"Screened artifacts: {c['screened_artifacts']} · Sampled bytes: {c['sampled_bytes']:,}"
+        yield "Triage only. Keep prior restrictions. Run mavris --full --model PATH before use."
+        return
+    if mode == "targeted":
+        yield "Companion files only. Keep prior restrictions. No full approval."
+    else:
+        yield f"Inspected: {c['inspected']} · Reused: {c['unchanged']} · New findings: {c.get('new_findings', 0)}"
+    yield "Primary decisions: " + " · ".join(
+        f"{key} {c['primary_decisions'].get(key, 0)}"
+        for key in ("BLOCK", "INCOMPLETE", "REVIEW", "PASS")
+    )
+    yield f"Groups with gaps (may overlap): {c['groups_with_gaps']} · Incident findings: {c['incidents']}"
+    yield f"Unique artifacts: {c['unique_artifacts']} · Fingerprint bytes: {c['hashed_bytes']:,}"
+    if c["BLOCK"]:
+        yield "Do not load blocked packages. Review their evidence first."
+
+
 def reports(base, r):
     s = json.dumps(r, ensure_ascii=True, indent=2)
     dest = base / "reports" / str(r["run"])
     atomic(dest.with_suffix(".json"), s)
     body = (
-        "<meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>MAVRIS</title><style>body{font:16px system-ui;margin:4%;color:#163047}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:1em;background:#eef5fa}details{margin:.5em}</style><h1>MAVRIS</h1><p>Model Artifact Verification, Risk and Integrity Scanner · Verify before you infer.</p>"
+        "<meta charset=utf-8><meta http-equiv=Content-Security-Policy content=\"default-src 'none'; style-src 'unsafe-inline'\"><title>MAVRIS</title><style>body{font:16px/1.5 system-ui;margin:4% auto;padding:0 4%;max-width:64rem;color:#163047;overflow-wrap:anywhere}section{background:#102438;color:#fff;padding:1rem 1.4rem;border-radius:1rem}section p:first-child{color:#62f4d0;font-weight:bold}pre{white-space:pre-wrap;overflow-wrap:anywhere}summary{cursor:pointer;padding:1em;background:#eef5fa}details{margin:.5em}</style><h1>MAVRIS</h1><p>Model Artifact Verification, Risk and Integrity Scanner · Verify before you infer.</p>"
         + html.escape(str(datetime.datetime.now().astimezone()))
-        + "<pre>"
-        + html.escape(json.dumps(r["summary"], indent=2))
-        + "</pre>"
+        + "<section>"
+        + "".join("<p>" + html.escape(line) + "</p>" for line in summary_lines(r))
+        + "</section>"
     )
     models = r["models"]
     if "primary_decisions" in r["summary"]:
@@ -102,13 +136,15 @@ def reports(base, r):
     atomic(
         dest.with_suffix(".html"),
         body
-        + "<details><summary>Scope and versions</summary><pre>"
+        + "<details><summary>Recorded totals</summary><pre class=totals>"
+        + html.escape(json.dumps(r["summary"], indent=2))
+        + "</pre></details><details><summary>Scope and versions</summary><pre>"
         + html.escape(
             json.dumps({k: v for k, v in r.items() if k != "models"}, indent=2)
         )
         + "</pre></details>",
     )
-    say("Reports", dest.with_suffix(".html"), dest.with_suffix(".json"))
+
 
 
 def identity(a):
@@ -1618,17 +1654,10 @@ def run(base, args, c, versions, rules, db, *, config_digest=None):
         (json.dumps(counts), rid),
     )
     db.commit()
-    if quick:
-        say(
-            "Triage only. NOW = investigate signals promptly; BEFORE_USE = full scan before use; NO_NEW_SIGNAL preserves prior restrictions. Run mavris --full --model PATH"
-        )
-    say(
-        "Primary decisions",
-        counts["primary_decisions"],
-        "groups with gaps (may overlap)",
-        counts["groups_with_gaps"],
-    )
-    say(counts)
+    for line in summary_lines(report):
+        say(line)
+    say("Open report:", base / "reports" / f"{rid}.html")
+    say("JSON:", base / "reports" / f"{rid}.json")
     return counts["exit"]
 
 

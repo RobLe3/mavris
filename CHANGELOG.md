@@ -4,6 +4,11 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev22 · source preview
+
+- Show verified wheel counts during setup. Read scan priorities and next steps
+  in Terminal and HTML without parsing raw counters. JSON retains the details.
+
 ## 1.1.0.dev21 · source preview
 
 - Show the first scoped scan and explain exit 30 after successful setup.

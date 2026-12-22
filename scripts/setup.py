@@ -18,9 +18,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev21"
+VERSION = "1.1.0.dev22"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "5b8647addd1fae20c1c4a48193c83bed0385a0479308048112c833dc0d73ce19"
+DIGEST = "c135e4c997ec1152f75e9c12fc5d3e1ecdc3d604cd3280ef15ccf1ee868aacec"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -119,7 +119,10 @@ def download(url, dest):
 
 
 def collect(profile, args, folder):
-    for name, checksum, url in pins(profile):
+    items = list(pins(profile))
+    stage = "Build" if profile == BUILD else "Runtime"
+    print(f"{stage} dependencies: checking {len(items)} wheels", flush=True)
+    for index, (name, checksum, url) in enumerate(items, 1):
         dest = folder / name
         if not dest.exists():
             source = next(
@@ -138,6 +141,8 @@ def collect(profile, args, folder):
                 )
                 download(url, dest)
         require(digest(dest) == checksum, "Integrity failure: " + name)
+        if index == 1 or index % 10 == 0 or index == len(items):
+            print(f"{stage} wheels verified: {index}/{len(items)}", flush=True)
 
 
 @contextlib.contextmanager
@@ -927,6 +932,7 @@ def install(args):
         release = Path(tempfile.mkdtemp(prefix="release-", dir=lib))
         added = []
         try:
+            print("Installing MAVRIS in an isolated environment", flush=True)
             provision(release, LOCKS[sys.platform], folder, scratch, True)
             doctor = [release / "bin/mavris", "--doctor"]
             marker = release / ".mavris-state"
@@ -938,6 +944,7 @@ def install(args):
             )
             marker.write_text(str(test_state))
             binding.write_text("initialize")
+            print("Checking scanner availability and isolation", flush=True)
             execute(doctor, scratch, scratch)
             print("Isolated doctor passed", flush=True)
             plan(args, staged=True)
