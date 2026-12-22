@@ -1041,3 +1041,49 @@ The source and wheel contents matched the approved file lists. All 211
 manifest entries verified. The December advisory comparison reproduced
 the same package results for 97 pins as dev18. Native component review
 remains separate. These checks do not authorize redistribution.
+
+### Mac native wheel publication records
+
+22 December 2026 · [Exact wheel names, SHA-256 values and signer identities](../results/mac-publishers-dev19.json)
+for the dev19 macOS ARM64 runtime inventory. All 24 platform-specific
+wheels matched the locked bytes. The two other entries are the portable
+GGUF Radar and ModelAudit wheels from the earlier review.
+
+| Publication evidence | Mac platform wheels | Native members inside those wheels |
+|---|---:|---:|
+| Verified GitHub workflow publication | 17 | 151 |
+| PyPI file provenance endpoint returned 404 | 6 | 6 |
+| Publisher type outside this verification policy | 1 | 2 |
+
+The six 404 responses were for cffi, grpcio, protobuf, pydantic-core,
+PyYAML and Safetensors. The google-crc32c record identified a Google
+publisher. None of those seven results establishes a bad signature.
+They remain unverified. These are dated observations for specific files,
+not claims about every version of a project.
+
+For the 13 additional signers, the repository revisions matched the
+upstream release tags, except for NumPy, where the release workflow
+revision matched the maintenance/2.5.x branch at review time. The
+[NumPy workflow](https://github.com/numpy/numpy-release/blob/ef53c697b0dc7898c38b077844ed30ee69dedf5c/.github/workflows/wheels.yml)
+references a source branch. A pinned workflow revision does not identify
+the exact source tree of every embedded library. The ONNX and hf-xet
+workflow identities also use branches; the revision checks matched the
+[ONNX](https://github.com/onnx/onnx/blob/e1ac8e74b620bbdc7ba07f0440806bd93f651a28/.github/workflows/create_release.yml)
+and [xet-core](https://github.com/huggingface/xet-core/blob/3ff166d55c89838e4600715e9c304f4d0f42cacf/.github/workflows/release.yml)
+release tag commits. No upstream jobs were run.
+
+Use the [same offline verification command](#dev18-mac-publisher-verification)
+with `--native` and the additional PyPI records. The verifier checks the
+reviewed signer list, not the publisher labels in the responses. It
+preserves the seven known gaps for this exact lock. Refresh those
+observations separately through the [PyPI Integrity API](https://docs.pypi.org/api/integrity/).
+A zero exit means the evidence check completed, not that every wheel was
+attested. With both portable scanners included, 19 positive checks passed
+before and after 19 wrong-identity and 19 altered-signature controls were
+rejected. The original six-entry result was unchanged.
+
+    expanded result SHA-256  3bb0c1f73ef940733992f0ca20d82ecd2bcc9b706f8f9864d120f026e0e9f44d
+
+The 151 members are covered by their enclosing wheel digests, not 151
+independent build attestations. No license, native vulnerability or
+redistribution decision follows from these counts.
