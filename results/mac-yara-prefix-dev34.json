@@ -1,0 +1,233 @@
+{
+  "date": "2026-12-22",
+  "source_revision": "64b86a3",
+  "platform": "macOS 27.3 arm64",
+  "python": "CPython 3.12.16",
+  "yara": "4.5.4",
+  "rules_sha256": "21d1e5a53994d0402a3f4c271eccb12ef09cfebf7f7c5518ebc2e19de4753e87",
+  "benchmark_sha256": "2a844ac46ef9abc28cafad28441b7a228a039a9c8d0e6ba7f52190371f772bf5",
+  "scope": "Isolated in-memory 16 MiB prefix pair only; not full audit time or release approval",
+  "order": [
+    "ABC",
+    "CBA",
+    "BCA",
+    "ACB",
+    "CAB",
+    "BAC"
+  ],
+  "builds": {
+    "A": {
+      "profile": "locked",
+      "wheel_sha256": "92b233aae320ee9e59728ee23f9faf4a423ae407d4768b47c8f0e472a34dbae2",
+      "wheel_bytes": 2478413,
+      "version": "1.1.0.dev34",
+      "lock": "f7f04a394af8f261bf1b3fac7ca69a25aad4004e29f17d782d778198b877f664",
+      "extension_sha256": "a2549193ca14573d9c3dce9bc6d26e622c779d06ec343eddc89ca940d63f2a8e",
+      "bytes_per_sample": 16777216,
+      "pairs": [
+        {
+          "compile_ns": 656417,
+          "negative_ns": 29202791,
+          "positive_ns": 30648084,
+          "peak_worker_bytes": 79413248,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 668833,
+          "positive_ns": 29135417,
+          "negative_ns": 29260041,
+          "peak_worker_bytes": 79462400,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        },
+        {
+          "compile_ns": 636709,
+          "negative_ns": 29281792,
+          "positive_ns": 29184583,
+          "peak_worker_bytes": 79347712,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 652333,
+          "positive_ns": 30724209,
+          "negative_ns": 30350042,
+          "peak_worker_bytes": 79347712,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        },
+        {
+          "compile_ns": 707459,
+          "negative_ns": 29356958,
+          "positive_ns": 29087750,
+          "peak_worker_bytes": 79429632,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 643333,
+          "positive_ns": 29317459,
+          "negative_ns": 29216167,
+          "peak_worker_bytes": 79446016,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        }
+      ]
+    },
+    "B": {
+      "profile": "local",
+      "wheel_sha256": "dd734f20453480143adf70de4bf8b413e793820a11170be8756b3b92748fc513",
+      "wheel_bytes": 227044,
+      "version": "1.1.0.dev34+yara15",
+      "lock": "6653ec2f048ac76a3a6c5f405f93bacc59e1d21e9853901cdd2ac2c54926e671",
+      "extension_sha256": "b82649e73fac311ec10968f5a95a0e31b56f109864183f738a8442fba21244f3",
+      "bytes_per_sample": 16777216,
+      "pairs": [
+        {
+          "compile_ns": 1031542,
+          "negative_ns": 63111041,
+          "positive_ns": 62521917,
+          "peak_worker_bytes": 77217792,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 1057291,
+          "positive_ns": 63789291,
+          "negative_ns": 62581708,
+          "peak_worker_bytes": 77234176,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        },
+        {
+          "compile_ns": 1052791,
+          "negative_ns": 66610583,
+          "positive_ns": 63281375,
+          "peak_worker_bytes": 77234176,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 1048167,
+          "positive_ns": 63317916,
+          "negative_ns": 62449667,
+          "peak_worker_bytes": 77217792,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        },
+        {
+          "compile_ns": 1076458,
+          "negative_ns": 63641750,
+          "positive_ns": 62165416,
+          "peak_worker_bytes": 77234176,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 1094833,
+          "positive_ns": 63891459,
+          "negative_ns": 63534625,
+          "peak_worker_bytes": 77185024,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        }
+      ]
+    },
+    "C": {
+      "profile": "optimized",
+      "wheel_sha256": "8137e8ea42b266798d52358e3ea514b15be25474a368d71abb20e988f408ba63",
+      "wheel_bytes": 205095,
+      "version": "1.1.0.dev34+yara15opt",
+      "lock": "55f662c122ee25276ecb6fddb826bb706ac3d764b542b7ea41da3067f76e1c14",
+      "extension_sha256": "bd55ddbd3487ac8ce367d4712517c62f2bed546f881e0aec620091028960e2e8",
+      "bytes_per_sample": 16777216,
+      "pairs": [
+        {
+          "compile_ns": 641292,
+          "negative_ns": 28057833,
+          "positive_ns": 27812583,
+          "peak_worker_bytes": 77185024,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 648084,
+          "positive_ns": 28577042,
+          "negative_ns": 30451416,
+          "peak_worker_bytes": 77135872,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        },
+        {
+          "compile_ns": 654916,
+          "negative_ns": 28005208,
+          "positive_ns": 27983209,
+          "peak_worker_bytes": 77185024,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 638041,
+          "positive_ns": 28393916,
+          "negative_ns": 28517875,
+          "peak_worker_bytes": 77185024,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        },
+        {
+          "compile_ns": 732042,
+          "negative_ns": 28126583,
+          "positive_ns": 27823667,
+          "peak_worker_bytes": 77185024,
+          "order": [
+            "negative",
+            "positive"
+          ]
+        },
+        {
+          "compile_ns": 632792,
+          "positive_ns": 28012125,
+          "negative_ns": 27952250,
+          "peak_worker_bytes": 77201408,
+          "order": [
+            "positive",
+            "negative"
+          ]
+        }
+      ]
+    }
+  }
+}

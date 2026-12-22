@@ -2021,3 +2021,68 @@ only the binding's license file), qualify the build chain and minimum OS,
 and exercise the complete scanner, installer and upgrade suite against
 a separately reviewed dependency lock. Do not build from source as an
 installer fallback.
+
+### Mac YARA scanner comparison
+
+The optimized local build is the stronger candidate for further testing.
+It removed YARA’s direct libcrypto dependency and matched the locked
+scanner’s decisions on the tested fixtures. The unoptimized build took
+more than twice as long to check the same input. **Neither build is
+approved for installation or redistribution.** The standard installation
+still uses the published YARA wheel.
+
+22 December 2026 · Apple Silicon, macOS 27.3, CPython 3.12.16,
+yara-python 4.5.4. [Measurements, digests and run order](../results/mac-yara-prefix-dev34.json)
+for the [prefix test](../tests/comparison/yara_prefix.py). Times are
+medians across six fresh workers per build. Memory is the highest worker
+RSS observed, including test data, not the memory used by YARA alone.
+
+| Mac wheel | Compile | Negative 16 MiB | Positive 16 MiB | Peak worker |
+|---|---:|---:|---:|---:|
+| A · Locked PyPI | 0.65 ms | 29.27 ms | 29.25 ms | 75.78 MiB |
+| B · Local, no optimization flag | 1.06 ms | 63.32 ms | 63.30 ms | 73.66 MiB |
+| C · Local, optimized | 0.64 ms | 28.09 ms | 28.00 ms | 73.62 MiB |
+
+Each worker compiled the four pinned Radar rules once and checked two
+in-memory samples with the same deterministic body. The negative sample
+ended in spaces; the positive ended in two inert template markers.
+Each build returned the expected single rule on 6/6 positives and no
+hits on 6/6 negatives. These are repeat measurements of one pair, not
+12 independent detection cases. Timing excludes worker startup, sample
+generation, disk reads, fingerprinting and the other scanners. The small
+difference between A and C does not establish a faster full audit.
+
+To repeat with independently reviewed installations, use each environment’s
+Python to run `python -IB tests/comparison/yara_prefix.py`. Use the orders
+ABC, CBA, BCA, ACB, CAB and BAC, adding `--positive-first` on even rounds
+(counting from one). Compare the reported extension and lock hashes with
+the expected inputs. A version match alone cannot identify the binary.
+
+**Candidate scope.** The [source experiment](#mac-yara-source-experiment)
+used the same build tools and isolated source inputs. B and C specified
+`bdist_wheel --plat-name macosx-15.0-arm64` alongside the deployment target.
+B used `-g0`; C used `-O2 -g0 -fstack-protector-strong`. Two clean builds
+of each variant produced identical wheel bytes within the pair. B’s
+extension matched the earlier macOS 27-tagged trial byte for byte.
+LLVM showed a macOS 15 minimum and only libSystem as a direct library
+dependency for B and C. Neither was run on macOS 15. Both omit the optional
+hash module and Authenticode parser. Both logged eight discarded-qualifier
+warnings, two typedef redefinitions and a pointer/integer comparison.
+
+The local builds used isolated copies of revision `64b86a3` with a
+candidate-specific wheel hash, local source label, matching lock digest
+and distinct application version suffix. No production pin changed.
+Installation used only local wheels with required hashes and no index.
+Both environments passed `pip check`, the installed CLI and pack exercises,
+and 33 signature tests each. Each produced the same 29 normalized
+[wheel cases](../tests/wheel_cli.py) as the locked build (SHA-256
+`79b344e62553f970f463446817053965e231ec550bacfe433d1303bc0831a0f8`).
+
+Both candidate source checkouts passed 171/171 shared tests and 31/31
+applicable evidence tests in their respective environments. Each skipped
+one Linux-only libseccomp test. All four candidate wheels (two MAVRIS and
+two YARA) passed the layout and RECORD checks. These are isolated wheel
+and source tests, not installer, upgrade or minimum-OS qualification.
+The local source label is not an approved download URL. Distribution
+still requires a reviewed build and delivery path, native license review,
+and verification of installation, repair and rollback.
