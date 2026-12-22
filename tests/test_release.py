@@ -40,6 +40,48 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_trial_inventory_and_payload_must_form_a_reviewed_pair(self):
+        raw = b"reference inventory"
+        reference = hashlib.sha256(raw).hexdigest()
+        pairs = {reference: "current", "other": "previous"}
+        with patch.object(native_images, "TRIAL_PAYLOADS", pairs), patch.object(
+            native_images, "trial_payload", return_value="previous"
+        ) as payload:
+            with self.assertRaisesRegex(ValueError, "mismatched"):
+                native_images.compare_trial(None, {}, raw, False)
+            payload.assert_called_once_with(None)
+
+    def test_trial_payload_rejects_relabelled_or_extra_files(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work).resolve()
+            package = root / "mavris"
+            package.mkdir()
+            member = package / "host.py"
+            member.write_bytes(b"# inert")
+            metadata = root / "mavris-1.dist-info/METADATA"
+            metadata.parent.mkdir()
+            metadata.write_bytes(b"Version: 1")
+            original = native_images.trial_payload(root)
+            for path in (member, metadata):
+                raw = path.read_bytes()
+                path.write_bytes(raw + b"!")
+                self.assertNotEqual(native_images.trial_payload(root), original)
+                path.write_bytes(raw)
+            extra = package / "extra.py"
+            extra.write_bytes(b"")
+            self.assertNotEqual(native_images.trial_payload(root), original)
+            extra.unlink()
+            self.assertEqual(native_images.trial_payload(root), original)
+            extra.symlink_to(member)
+            with self.assertRaisesRegex(ValueError, "linked trial member"):
+                native_images.trial_payload(root)
+            extra.unlink()
+            other = root / "mavris-2.dist-info"
+            other.mkdir()
+            (other / "METADATA").write_bytes(metadata.read_bytes())
+            with self.assertRaisesRegex(ValueError, "ambiguous"):
+                native_images.trial_payload(root)
+
     def test_native_notice_set_requires_exact_installer_coverage(self):
         system = "darwin"
         inventory = {

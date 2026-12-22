@@ -2913,3 +2913,33 @@ single-marker input is a negative control for the YARA rule only.
 An unsupported version limits coverage; unlike an out-of-bounds
 tensor, it does not prove a malformed structure. No model or embedded
 command ran. No detection here establishes historical execution.
+
+### Dev39 Mac YARA replacement trial
+
+The [standard build](../results/mac-images-dev39.json) and the
+[private trial](../results/mac-images-dev39-trial.json) produced identical
+normalized results on 30 CLI cases and the [five package controls](#mac-yara-trial-package-decisions).
+The installed trial passed 179 audit tests. These are fixture results,
+not evidence of equivalent detection on arbitrary inputs.
+
+On macOS 27.3, Apple Silicon, Python 3.12.16, two runs per build reproduced
+the respective dev35 image lists. The only image removed in the trial was
+YARA's bundled libcrypto. Homebrew libcrypto 3.5.10 was still loaded in
+the three scanner cases. This does not resolve the other native dependency
+reviews. The optimized scanner omits optional hash and PE Authenticode
+functionality. It is not approved for distribution or enabled in the installer.
+
+| Input or normalized result | SHA-256 |
+|---|---|
+| Standard Mac inventory for 36ce4e6 | `074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b` |
+| MAVRIS 1.1.0.dev39+yara15opt wheel | `83cfac417d2ab33b516022b19dd5a05b7f42748c28379aae3d9fd54b586c5678` |
+| 30 CLI cases, both builds | `b76cb6a54a8b2dca8792c0b0dfdffd7aa6be1df9e1a703a39b09e56aa90ddf10` |
+| Five package cases, both builds | `5508844186ba16ce5c0905bed0845a007f4a1aba4aad4ce3f9436f08ea5c78d7` |
+
+Both trials use the same local YARA wheel and dependency lock. To prevent
+a result being attributed to the wrong application, the [probe](../tests/native_images.py)
+now pairs each standard inventory with the matching trial's package files
+and distribution METADATA. It checks those files before and after the
+measurement, excluding generated top-level bytecode. The dev35 and dev39
+pairs are not interchangeable. The checkout must also match the reference
+installer pins. Neither mode accepted the opposite environment.

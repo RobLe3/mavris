@@ -141,14 +141,39 @@ def negative_controls():
             raise ValueError("unexpected image accepted")
 
 
+# Standard inventory -> private wheel's package files and METADATA. A shared
+# YARA lock alone cannot distinguish different MAVRIS versions.
+TRIAL_PAYLOADS = {
+    "daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece":
+        "458e96675b417e958857ea795073f3916c0b783c41ab3bc66057ed6d1e083449",
+    "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b":
+        "9e4ecee4eef7939a03701352e7968001f2ae76a7c2fab5af50379dcd6b1248a6",
+}
+
+
+def trial_payload(root):
+    metadata = list(root.glob("mavris-*.dist-info/METADATA"))
+    package = root / "mavris"
+    if len(metadata) != 1 or package.resolve(strict=True) != package:
+        raise ValueError("ambiguous trial installation")
+    files = {}
+    for path in [*metadata, *package.rglob("*")]:
+        if path.resolve(strict=True) != path:
+            raise ValueError("linked trial member")
+        if path.is_dir() or (path.parent == package / "__pycache__" and path.suffix == ".pyc"):
+            continue
+        if not path.is_file():
+            raise ValueError("unexpected trial member")
+        files[path.relative_to(root).as_posix()] = digest(path)
+    encoded = json.dumps(files, sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(encoded).hexdigest()
+
+
 def compare_trial(root, expected, raw, linux):
-    """One private Mac experiment. Keep the release inventory unmodified."""
-    if (
-        linux
-        or hashlib.sha256(raw).hexdigest()
-        != "daad3aac16f09b9ce0ec0bfbc0a9879cec24b9a21f32914d4abcf30dd566fece"
-    ):
-        raise ValueError("trial requires the dev35 Mac reference inventory")
+    """Keep the release inventory unmodified and trial pairs exact."""
+    fingerprint = TRIAL_PAYLOADS.get(hashlib.sha256(raw).hexdigest())
+    if linux or not fingerprint or trial_payload(root) != fingerprint:
+        raise ValueError("unreviewed or mismatched Mac trial payload and inventory")
     lock = root / "mavris/requirements.lock"
     if (
         lock.resolve(strict=True) != lock
@@ -401,6 +426,8 @@ def measure(inventory, trial=False, links=None):
                 # The inventory already identifies members; retain only the binding summary.
                 del rows[fmt]["images"]
     verify(root, expected)
+    if trial and trial_payload(root) != TRIAL_PAYLOADS[hashlib.sha256(raw).hexdigest()]:
+        raise ValueError("trial payload changed during measurement")
     print(
         json.dumps(
             dict(
@@ -441,7 +468,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--mac-yara-trial",
         action="store_true",
-        help="Check the exact local dev35 trial against the standard Mac inventory; not release verification",
+        help="Check a pinned private Mac trial against its matching standard inventory; not release verification",
     )
     parser.add_argument(
         "--linux-bindings",

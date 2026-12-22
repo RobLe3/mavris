@@ -1,0 +1,70 @@
+{
+  "macos": "27.3",
+  "observations": {
+    "controls": {
+      "homebrew_libcrypto": [],
+      "images": [
+        "google_crc32c/.dylibs/libcrc32c.1.1.0.dylib",
+        "google_crc32c/_crc32c.cpython-312-darwin.so",
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "scipy/.dylibs/libgcc_s.1.1.dylib",
+        "scipy/.dylibs/libgfortran.5.dylib",
+        "scipy/.dylibs/libquadmath.0.dylib",
+        "scipy/_cyutility.cpython-312-darwin.so",
+        "scipy/_lib/_ccallback_c.cpython-312-darwin.so",
+        "scipy/odr/__odrpack.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so"
+      ],
+      "native_count": 11
+    },
+    "gguf": {
+      "homebrew_libcrypto": [
+        "3.5.10"
+      ],
+      "images": [
+        "charset_normalizer/cd.cpython-312-darwin.so",
+        "charset_normalizer/md.cpython-312-darwin.so",
+        "markupsafe/_speedups.cpython-312-darwin.so",
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "pydantic_core/_pydantic_core.cpython-312-darwin.so",
+        "yaml/_yaml.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so"
+      ],
+      "native_count": 8
+    },
+    "safetensors": {
+      "homebrew_libcrypto": [
+        "3.5.10"
+      ],
+      "images": [
+        "charset_normalizer/cd.cpython-312-darwin.so",
+        "charset_normalizer/md.cpython-312-darwin.so",
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "pydantic_core/_pydantic_core.cpython-312-darwin.so",
+        "safetensors/_safetensors_rust.abi3.so",
+        "yaml/_yaml.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so"
+      ],
+      "native_count": 8
+    },
+    "source": {
+      "homebrew_libcrypto": [
+        "3.5.10"
+      ],
+      "images": [
+        "numpy/_core/_multiarray_umath.cpython-312-darwin.so",
+        "numpy/linalg/_umath_linalg.cpython-312-darwin.so",
+        "yara.cpython-312-darwin.so"
+      ],
+      "native_count": 3
+    }
+  },
+  "profile": "PRIVATE_MAC_YARA_TRIAL",
+  "python": "3.12.16",
+  "reference_inventory": "074410499fbf8fa29917293666d4c3c88ce78e784e64536e4830fa279591b52b",
+  "trial_extension": "bd55ddbd3487ac8ce367d4712517c62f2bed546f881e0aec620091028960e2e8",
+  "trial_lock": "55f662c122ee25276ecb6fddb826bb706ac3d764b542b7ea41da3067f76e1c14"
+}
