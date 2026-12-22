@@ -246,6 +246,10 @@ def describe(model, mode, previous=None):
         lines.append(
             "A required shard was not resolved. Verify the index and complete file set before loading."
         )
+    if any(f["explanation"] == "duplicate template name" for f in findings):
+        lines.append(
+            "The local package assigns one template name more than once. Compare the configuration with a trusted copy before use."
+        )
     if any("template override" in f["explanation"] for f in findings):
         lines.append("Confirm the effective runtime template before enabling tools.")
     if any(

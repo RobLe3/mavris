@@ -1,4 +1,4 @@
-# MAVRIS 1.1.0.dev27 · source preview
+# MAVRIS 1.1.0.dev28 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
@@ -6,8 +6,12 @@ in a clean user account. Keep an existing legacy Mac deployment in place.
 
 ## What changed
 
-Online comparison now checks which text belongs to each template name.
-Earlier builds could report a text match after a swap. If you relied on
+Duplicate local names now produce a package-specific explanation. MAVRIS
+skips the upstream template request for that file. This does not disable
+other online checks.
+
+Online comparison checks which text belongs to each template name.
+Builds before dev27 could report a text match after a swap. If you relied on
 that comparison, recheck the affected package with an explicit upstream
 reference and `mavris --full --online --model "/path/to/package"`.
 The offline `--targeted` mode cannot fetch an upstream reference.
@@ -45,7 +49,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev27-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev28-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.

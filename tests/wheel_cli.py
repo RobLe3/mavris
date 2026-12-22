@@ -210,6 +210,16 @@ with tempfile.TemporaryDirectory() as work:
             unresolved=len(assessment.get("unresolved", [])),
             artifacts=sorted(artifacts, key=lambda a: a["member"]),
         )
+        if extended and n >= 6:
+            record["template_evidence"] = [
+                dict(
+                    local=a["checks"].get("template_bindings"),
+                    upstream=a.get("upstream_templates"),
+                )
+                for a in m["artifacts"]
+                if Path(a["path"]).name == "tokenizer_config.json"
+            ]
+            record["selection"] = m["package_templates"]["selection"]
         print("equivalence", json.dumps(record, sort_keys=True, allow_nan=False))
         if n > 8 or extended:
             return
@@ -241,7 +251,7 @@ with tempfile.TemporaryDirectory() as work:
         fixture.setUp()
         fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev27")
+        store = R.PackRegistry(db, "1.1.0.dev28")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1
@@ -417,6 +427,96 @@ with tempfile.TemporaryDirectory() as work:
         assert sample.read_bytes() == nan
         for n in range(1, 6):
             compare(n, extended=True)
+
+        # Run the installed CLI entry function, substituting only the registry
+        # transport. Both weight and config bytes have explicit fixture pins.
+        probe = """
+from mavris import audit
+import sys
+should_fetch = sys.argv.pop(1) == "fetch"
+body = sys.argv.pop(1).encode()
+calls = []
+def fixture(route):
+    calls.append(route)
+    return body
+audit.registry_get = fixture
+try:
+    audit.entry()
+finally:
+    assert calls == (["/lab/toy/raw/" + "a"*40 + "/tokenizer_config.json"] if should_fetch else [])
+"""
+        commands.append([bin_dir / "python", "-IB", "-c", probe])
+        named = home / "named templates"
+        named.mkdir()
+        (named / weight.name).write_bytes(valid)
+        sidecar = named / "tokenizer_config.json"
+        default = {"name": "default", "template": "plain greeting"}
+        tool = {"name": "tool_use", "template": "tool greeting"}
+        swapped = [
+            dict(default, template=tool["template"]),
+            dict(tool, template=default["template"]),
+        ]
+        cases = [
+            ([default], [default], 0, True),
+            ([tool, default], [default, tool], 30, True),
+            (swapped, [default, tool], 30, False),
+            ([dict(default, name="tool_use")], [default], 10, False),
+            ([default, default], [default], 30, None),
+            ([default], [default, default], 30, None),
+        ]
+        settings = state / "config.toml"
+        initial = settings.read_text()
+        for n, (local, remote, code, expected) in enumerate(cases, 6):
+            sidecar.write_text(json.dumps({"chat_template": local}))
+            text = initial
+            for path in (named / weight.name, sidecar):
+                key = json.dumps(str(path), ensure_ascii=False)
+                text += f'\n[references.{key}]\nsource="fixture"\n'
+                text += f'sha256="{hashlib.sha256(path.read_bytes()).hexdigest()}"\n'
+            text += f'[references.{key}.upstream]\nrepo="lab/toy"\n'
+            text += 'revision="' + "a" * 40 + '"\nfilename="tokenizer_config.json"\n'
+            settings.write_text(text)
+            ambiguous = len({item["name"] for item in local}) != len(local)
+            cli(
+                3,
+                code,
+                "skip" if ambiguous else "fetch",
+                json.dumps({"chat_template": remote}),
+                "--full",
+                "--online",
+                "--model",
+                named,
+            )
+            m = report(n)["models"][0]
+            assert m["assessment"]["reference_matches"] == 2
+            assert m["decision"] == {0: "PASS", 10: "REVIEW", 30: "INCOMPLETE"}[code]
+            assert any(x["id"] == "LMSCA-TPL-003" for x in m["findings"]) == (
+                expected is False
+            )
+            member = next(a for a in m["artifacts"] if a["path"] == str(sidecar))
+            upstream = member.get("upstream_templates", {})
+            assert upstream.get("exact_text_match") is expected
+            if ambiguous:
+                assert [x["coverage_class"] for x in m["findings"]] == [
+                    "INCOMPLETE_MODEL_PACKAGE"
+                ]
+            elif expected is None:
+                assert [x["coverage_class"] for x in m["findings"]] == [
+                    "EXTERNAL_PROVENANCE_DEPENDENCY"
+                ]
+                assert any(
+                    "upstream template comparison unavailable" in x["explanation"]
+                    for x in m["findings"]
+                )
+            else:
+                assert upstream["named_digests"] == {
+                    hashlib.sha256(x["name"].encode()).hexdigest(): hashlib.sha256(
+                        x["template"].encode()
+                    ).hexdigest()
+                    for x in remote
+                }
+            compare(n, extended=True)
+        assert (named / weight.name).read_bytes() == valid
 
         sys.exit(0)
     if sys.platform == "linux":

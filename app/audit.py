@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev27"
+APP = "1.1.0.dev28"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -341,6 +341,8 @@ def gap_class(why):
         return "EXTERNAL_PROVENANCE_DEPENDENCY"
     if why.startswith(
         (
+            "duplicate template name",
+            "invalid template assignment",
             "missing shard",
             "missing indexed",
             "unfinished download",
@@ -360,6 +362,7 @@ def gap_class(why):
         return "UPSTREAM_SCANNER_LIMITATION"
     if why.startswith(
         (
+            "template assignment coverage incomplete",
             "unsupported",
             "no independent numerical",
             "metadata-only",
@@ -537,6 +540,48 @@ def signed_yara(m, a, store, releases, region, counts=None):
                 m["findings"][-1].update(source=r["source"], signature=r)
 
 
+def compare_upstream(m, a, reference):
+    local = a["checks"].get("template_bindings")
+    if set(a["templates"]) == {"standalone"}:
+        path = Path(a["path"])
+        if path.parent.name == "additional_chat_templates":
+            local = {sha(path.stem.encode()): a["templates"]["standalone"]}
+        elif path.name == "chat_template.jinja":
+            local = {sha(b"default"): a["templates"]["standalone"]}
+    reason = a["checks"].get("template_assignment_gap")
+    if reason:
+        if not any(
+            f["artifact"] == a["path"]
+            and f["level"] == "INCOMPLETE"
+            and f["explanation"] == reason
+            for f in m["findings"]
+        ):
+            gap(m, a, "missing local template failure record")
+        return
+    if a["templates"] and not local:
+        gap(m, a, "unsupported local template assignments")
+        return
+    try:
+        expected = upstream_templates(reference)
+    except Exception:
+        gap(m, a, "immutable upstream template comparison unavailable")
+        return
+    matched = expected == local
+    a["upstream_templates"] = dict(
+        reference={k: reference[k] for k in ("repo", "revision", "filename")},
+        digests=sorted(expected.values()),
+        named_digests=expected,
+        exact_text_match=matched,
+    )
+    if not matched:
+        record(
+            m,
+            a,
+            "TPL-003",
+            "upstream template text or name assignment differs; runtime-specific changes possible",
+        )
+
+
 def provenance(m, a, c, args, rules):
     actual = a["sha256"]
     conflicting_digest = None
@@ -544,35 +589,7 @@ def provenance(m, a, c, args, rules):
     expected = ref.get("sha256")
     source = ref.get("source")
     if args.online and "upstream" in ref:
-        try:
-            expected_templates = upstream_templates(ref["upstream"])
-            local = a["checks"].get("template_bindings")
-            if set(a["templates"]) == {"standalone"}:
-                path = Path(a["path"])
-                if path.parent.name == "additional_chat_templates":
-                    local = {sha(path.stem.encode()): a["templates"]["standalone"]}
-                elif path.name == "chat_template.jinja":
-                    local = {sha(b"default"): a["templates"]["standalone"]}
-            if a["templates"] and not local:
-                raise ValueError("unresolved template assignments")
-            matched = expected_templates == local
-            a["upstream_templates"] = dict(
-                reference={
-                    k: ref["upstream"][k] for k in ("repo", "revision", "filename")
-                },
-                digests=sorted(expected_templates.values()),
-                named_digests=expected_templates,
-                exact_text_match=matched,
-            )
-            if not matched:
-                record(
-                    m,
-                    a,
-                    "TPL-003",
-                    "upstream template text or name assignment differs; runtime-specific changes possible",
-                )
-        except Exception:
-            gap(m, a, "immutable upstream template comparison unavailable")
+        compare_upstream(m, a, ref["upstream"])
     if args.online and ref.get("repo"):
         try:
             got = online(ref)

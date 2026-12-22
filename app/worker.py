@@ -170,6 +170,11 @@ def loader_links(field, value, location):
         add(value if field == "model_file" else None)
 
 
+def assignment_gap(reason):
+    out["checks"]["template_assignment_gap"] = reason
+    gap(reason)
+
+
 def bind_templates(data):
     """Keep template assignments, not just a bag of content fingerprints."""
     if fmt == "gguf":
@@ -187,7 +192,7 @@ def bind_templates(data):
         elif isinstance(raw, list) and all(isinstance(x, dict) for x in raw):
             entries = [(x.get("name"), x.get("template")) for x in raw]
         else:
-            gap("unsupported template assignments")
+            assignment_gap("unsupported template assignments")
             return
     else:
         return
@@ -202,15 +207,15 @@ def bind_templates(data):
             and isinstance(text, str)
             and len(text) <= 1000000
         ):
-            gap("invalid template assignment")
+            assignment_gap("invalid template assignment")
             return
         label = hashlib.sha256(name.encode()).hexdigest()
         if label in bindings:
-            gap("duplicate template name")
+            assignment_gap("duplicate template name")
             return
         bindings[label] = hashlib.sha256(text.encode()).hexdigest()
     if sorted(bindings.values()) != sorted(out["templates"].values()):
-        gap("template assignment coverage incomplete")
+        assignment_gap("template assignment coverage incomplete")
         return
     out["checks"]["template_bindings"] = bindings
 

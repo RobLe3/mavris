@@ -63,7 +63,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B06 | Run natively on macOS | M installed checks | SATISFIED | arm64 only; not full platform qualification |
 | B07 | Run native Linux suite on claimed targets | e4b14ae [ARM64 suite](../platform-support.md#dev24-arm64-equivalence), P platform states | IN_PROGRESS | Debian arm64 container and CLI tested, x86-64 untested |
 | B08 | Run native Windows suite on claimed targets | P platform states | NOT_STARTED | No native Windows evidence |
-| B09 | Compare normalized equivalent evidence on shared fixtures | e4b14ae [matched cases](../platform-support.md#dev24-arm64-equivalence) | IN_PROGRESS | 23 matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
+| B09 | Compare normalized equivalent evidence on shared fixtures | [dev28 matched cases](../platform-support.md#dev28-arm64-equivalence) | IN_PROGRESS | 29 matches on arm64 Mac and Linux; Windows and x86-64 outstanding |
 | B10 | Independently exercise every target's isolation properties | 02b1e21, 025eb74 [worker controls](../platform-support.md#worker-loopback-delivery-controls); P cases 13–17 | IN_PROGRESS | macOS and Linux arm64 controls only |
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |

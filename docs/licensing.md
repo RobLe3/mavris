@@ -1500,3 +1500,20 @@ byte for byte. No dependency pins changed. Binary release remains on hold.
 | macOS ARM64 experimental archive | `9ac81749dd83e9e54cfebbf4b24e7fb58a117d246c5afe0113dbdf30c0384be5` |
 | Linux ARM64 experimental archive | `f41225c579626b5bb363f527e1174388658b3639c46829d755fe17c2e173a73b` |
 | Review SHA256SUMS | `268a17ef90af91e8a22d7bdc56057a8d33c27e651e57d0c10c4b4f82e6c59c69` |
+
+## Dev28 packaging
+
+22 December 2026 · Unsigned test builds only. Source and wheel allowlists
+passed, six XML SBOMs validated and all 213 manifest entries matched.
+The [OpenSSL review](#openssl-advisory-comparison) returned 20 and reproduced
+the earlier comparison output. The template fixes do not change scanner
+dependencies or resolve native library advisories.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `fb928a7cbf8bddad52a6aca984b411c8a3371f5102a2deecfec37a9c00bcf447` |
+| Wheel | `873736af512e442012bbaa5fe7fc83e3bf48f52a5f37d81e12a24c989575a5ac` |
+| Setup script (checkout) | `21d8a5abfa9bfe0ee7650e42b9c744b553efa5c1d5d96b9160bf1df13d746645` |
+| macOS ARM64 experimental archive | `15a10ea664d8bc8a252a4650b75c77b5c293f47d54ddf22b3ed5bb0a558418c5` |
+| Linux ARM64 experimental archive | `c47e48af7da8c7048191154b3bb7cd1b439d645a192f8ccbfaf5df957b6526ee` |
+| Review SHA256SUMS | `70744b5fa1346c385c535af403fd2d896bde6afcc4cd4c29bb9dd8bbf019c9a5` |

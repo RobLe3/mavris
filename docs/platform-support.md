@@ -944,3 +944,39 @@ installation, Doctor, synthetic template, history and removal tests on
 Apple Silicon (Homebrew CPython 3.12.16) and Debian 13 ARM64 (container).
 The four template demo outcomes remained PASS, targeted BLOCK, full BLOCK
 and REVIEW. Neither archive is cleared for redistribution.
+
+### Dev28 ARM64 equivalence
+
+The [installed wheel comparison](../tests/wheel_cli.py) now checks six
+additional named-template cases. Both local artifact digests match the
+fixture references in every case. The tests call the installed entry
+function and replace the registry transport with a local response. They
+check the exact request path and count, not live service availability.
+
+| Local versus reference | Template request | Result |
+|---|---:|---|
+| One matching default | 1 | PASS within fixture scope |
+| Same assignments in reverse list order | 1 | INCOMPLETE: runtime selection unresolved; no mismatch |
+| Two assignments exchanged | 1 | INCOMPLETE: selection unresolved, plus TPL-003 |
+| Same text under a different name | 1 | REVIEW: TPL-003 |
+| Duplicate name in local configuration | 0 | INCOMPLETE: local package |
+| Duplicate name in reference response | 1 | INCOMPLETE: external provenance |
+
+On dev27, both platforms reported the same incorrect reasons in the fifth
+case: an implementation defect and an external provenance gap. Dev28
+classifies the duplicate as a local package problem and skips that
+template request. It does not suppress independent file digest checks.
+The assessment remains INCOMPLETE. A separate [failure control](../tests/test_audit.py)
+verifies that missing worker evidence cannot silently skip a comparison.
+
+All 29 ordered equivalence rows matched between macOS 27.3 ARM64 with
+Homebrew CPython 3.12.16 and the Debian 13 ARM64 container with CPython
+3.12.13. Both installed the [same dev28 wheel](licensing.md#dev28-packaging)
+with their respective locks. The first 23 rows retained the [dev24 digest](#dev24-arm64-equivalence).
+Only row 28 changed relative to the expanded dev27 comparison. SHA-256 of
+the 29 lines beginning with `equivalence `, including line endings:
+`79b344e62553f970f463446817053965e231ec550bacfe433d1303bc0831a0f8`.
+
+Both wheels also passed 33/33 signature, registry, reassessment and YARA
+tests (6, 13, 7 and 7). The results do not qualify other architectures
+or establish equal process isolation.

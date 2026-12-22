@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev28 · source preview
+
+- Report duplicate local template names as a package problem rather than
+  an unavailable upstream reference. Skip the unnecessary template request.
+  Duplicate names in an upstream response remain a reference problem.
+
 ## 1.1.0.dev27 · source preview
 
 - Compare named chat templates with the upstream assignment, not just

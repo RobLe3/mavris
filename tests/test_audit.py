@@ -1453,12 +1453,47 @@ class TestAudit(unittest.TestCase):
     def test_duplicate_template_names(self):
         self.put(trust=True)
         item = {"name": "default", "template": "same text"}
-        self.put(
+        path = self.put(
             "tokenizer_config.json",
             json.dumps({"chat_template": [item, item]}).encode(),
             True,
         )
-        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.c["references"][str(path)]["upstream"] = dict(
+            repo="lab/toy", revision="a" * 40, filename=path.name
+        )
+        self.args.online = True
+        with patch.object(A, "registry_get") as fetch:
+            self.assertEqual(self.scan(), "INCOMPLETE")
+            fetch.assert_not_called()
+        self.assertEqual(
+            self.s["coverage_class_groups"], {"INCOMPLETE_MODEL_PACKAGE": 1}
+        )
+        html = (self.b / "reports/1.html").read_text()
+        self.assertIn("duplicate template name", html)
+        self.assertIn("assigns one template name more than once", html)
+
+    def test_assignment_gap_requires_incomplete_finding(self):
+        self.put(trust=True)
+        path = self.put("tokenizer_config.json", b'{"chat_template":"hello"}', True)
+        self.c["references"][str(path)]["upstream"] = dict(
+            repo="lab/toy", revision="a" * 40, filename=path.name
+        )
+        self.args.online = True
+        parse = A.parse_result
+
+        def damaged(blob):
+            result = parse(blob)
+            if result["templates"]:
+                result["checks"]["template_assignment_gap"] = "missing evidence"
+            return result
+
+        with (
+            patch.object(A, "parse_result", damaged),
+            patch.object(A, "registry_get") as fetch,
+        ):
+            self.assertEqual(self.scan(), "INCOMPLETE")
+            fetch.assert_not_called()
+        self.assertEqual(self.s["coverage_class_groups"], {"IMPLEMENTATION_DEFECT": 1})
 
     def test113_template_equivalent_and_conflict(self):
         self.put(trust=True)
