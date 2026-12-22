@@ -224,3 +224,18 @@ The release review needs evidence about the exact linked builds or a
 qualified replacement. A version match alone proves neither exploitation
 nor safety. Keep this candidate experimental; do not infer clearance
 from synthetic test counts or the number of models approved.
+
+## Dev40 shard index correction
+
+**22 December 2026 · A18 still open.** Two IMPLEMENTATION_DEFECT cases
+affect the [dev39 review](#a18-review-of-dev39), specifically §5 C–D
+and §§8–9. Full skipped shard index annotations and stopped reconciling
+a map at the first discrepancy. [Five matched controls](../docs/platform-support.md#dev40-shard-index-checks)
+show the effect on both the decision and the coverage flag. T180–182
+exercise the corrections. A genuinely absent shard remains an
+INCOMPLETE_MODEL_PACKAGE, not an auditor defect. An older PASS does
+not verify these properties. No historical assessment has been changed.
+
+The [dev40 builds](../docs/licensing.md#dev40-packaging) retain the
+same scanner dependencies. Nothing in these checks resolves the
+native advisory review or installer network observation limits.

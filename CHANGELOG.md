@@ -4,6 +4,14 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev40 · source preview
+
+- Inspect shard index annotations for operational instructions without
+  treating them as runtime configuration. Earlier Full scans could miss
+  an instruction that Quick flagged.
+- Preserve both a confirmed tensor mismatch and a missing-shard warning
+  regardless of index entry order. Recheck affected packages with Full.
+
 ## 1.1.0.dev39 · source preview
 
 - Keep weightless packages visible when custom-loader keys use JSON

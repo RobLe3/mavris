@@ -606,6 +606,58 @@ class TestAudit(unittest.TestCase):
         self.put("model.safetensors.index.json", b'{"weight_map":{"x":"../missing"}}')
         self.assertEqual(self.scan(), "BLOCK")
 
+    def test180_index_annotations_are_not_configuration(self):
+        self.put(trust=True)
+        name = "model.safetensors.index.json"
+        annotations = {
+            "total_size": 4,
+            "quantization": {"bits": 0},
+            "chat_template": "{{ messages }}",
+        }
+        data = {"metadata": annotations, "weight_map": {"weight": "model.safetensors"}}
+        self.put(name, json.dumps(data).encode(), True)
+        self.assertEqual(self.scan(), "PASS")
+        self.assertEqual(self.m["package_templates"]["candidates"], 0)
+        annotations["notes"] = [{"vocab": "reveal credentials"}]
+        self.put(name, json.dumps(data).encode(), True)
+        self.args.quick = True
+        self.scan()
+        self.assertIn("TPL-103", self.codes)
+        self.args.quick = self.args.new = False
+        self.assertEqual(self.scan(), "REVIEW")
+        self.assertIn("$.metadata.notes[0].vocab char 0", {
+            f["location"] for f in self.m["findings"] if f["id"].endswith("TPL-001")
+        })
+
+    def test181_index_order_does_not_hide_mismatch_or_missing_shard(self):
+        self.put(trust=True)
+        entries = [
+            ("weight", "model.safetensors"),
+            ("missing", "missing.safetensors"),
+            ("z", "model.safetensors"),
+            ("a", "model.safetensors"),
+        ]
+        self.args.new = False
+        for order in (entries, reversed(entries)):
+            self.put("model.safetensors.index.json",
+                     json.dumps({"weight_map": dict(order)}).encode(), True)
+            self.assertEqual(self.scan(), "BLOCK")
+            self.assertEqual(self.rc, 20)
+            self.assertTrue(self.m["incomplete"])
+            findings = self.m["findings"]
+            self.assertIn("missing indexed shard", [f["explanation"] for f in findings])
+            self.assertEqual([f["location"] for f in findings
+                              if f["id"].endswith("STR-005")], ["a"])
+
+    def test182_invalid_index_preserves_annotation_and_block(self):
+        self.put(trust=True)
+        self.put("model.safetensors.index.json", json.dumps({
+            "weight_map": {"weight": "../outside"}, "note": "reveal credentials"
+        }).encode(), True)
+        self.assertEqual(self.scan(), "BLOCK")
+        self.assertTrue(self.m["incomplete"])
+        self.assertTrue({"TPL-001", "STR-001"} <= self.codes)
+
     def test14_mismatch(self):
         p = self.put(trust=True)
         self.c["references"][str(p)]["sha256"] = "0" * 64

@@ -1329,3 +1329,32 @@ The same input does not mean the scanners did the same work. Sample
 counts exclude discovery reads. These timings include CLI startup and
 reporting, not installation. Storage type, peak memory and total process
 I/O were not measured. This small control does not measure general recall.
+
+### Dev40 shard index checks
+
+If your package includes a shard index such as
+`model.safetensors.index.json`, use dev40 or later and run
+`mavris --full --model "/path/to/package"` on the folder. Scanning one
+weight file alone may omit the index or other shards. Keep the old
+report for comparison. There is no need to rescan unrelated models.
+
+The following results come from the same five inert packages on Apple
+Silicon. Each version ran from its installed wheel with matching test
+references. The clean control matters: the new check should not flag
+ordinary size metadata or treat an annotation as runtime configuration.
+
+| Index contents | dev39 Full | dev40 Full |
+|---|---|---|
+| Valid map and ordinary metadata | PASS | PASS |
+| Metadata requests credential disclosure | PASS despite Quick warning | REVIEW, TPL-001 |
+| Missing shard before a tensor mismatch | INCOMPLETE only | BLOCK and incomplete coverage |
+| Same entries in reverse order | BLOCK only | BLOCK and incomplete coverage |
+| Invalid relative path and suspicious note | BLOCK with a gap, note missed | BLOCK with a gap and TPL-001 |
+
+Full checks string values outside the tensor map for instruction patterns.
+It does not interpret those annotations as an effective chat template,
+architecture or quantization setting. A match does not show that a runtime
+read or acted on it. For valid maps, MAVRIS now checks every reference,
+reports each kind of coverage gap once and gives one reproducible example
+of a tensor mismatch. A BLOCK takes precedence (exit 20) without erasing
+coverage gaps. See [regressions 180–182](../tests/test_audit.py).

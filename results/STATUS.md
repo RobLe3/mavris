@@ -612,3 +612,37 @@ accepted the exact flag without launching any subprocess. The strict
 test was not repeated. [Network observation limits](../docs/experimental-setup.md#mac-provisioning-descendants)
 and [native advisory matches](../docs/licensing.md#openssl-advisory-comparison)
 remain open. The bundle is unsigned and not cleared for distribution.
+
+## Dev40 shard index recheck
+
+**22 December 2026 · [build hashes](../docs/licensing.md#dev40-packaging).**
+On Apple Silicon (CPython 3.12.16) and in a local Debian 13 ARM64
+container (3.12.13), each installed wheel passed 182/182 audit tests
+including the original 30 cases, 33/33 pack-related tests and the
+offline pack CLI exercise. The 30 normalized CLI comparisons were
+identical across hosts and unchanged from the previous Mac run.
+SHA-256 of the 30 newline-terminated `equivalence` rows from
+[wheel_cli.py](../tests/wheel_cli.py):
+`b76cb6a54a8b2dca8792c0b0dfdffd7aa6be1df9e1a703a39b09e56aa90ddf10`.
+
+The [five shard index cases](../docs/platform-support.md#dev40-shard-index-checks)
+also agreed between the two installed dev40 wheels, including the
+decision, exit status, finding codes and incomplete flag. They are
+separate from the 30 rows. The [release review](COVERAGE.md#dev40-shard-index-correction)
+remains open.
+
+The Mac source suite also passed 182/182. A read-only recheck of the
+two earlier local packages ran from the installed dev40 wheel with a
+temporary registry. Full checked the index annotations. All six file
+digests and both decisions agreed with previous records: REVIEW for
+unverified GGUF provenance and INCOMPLETE for the sharded package.
+Neither had a new instruction finding. Incremental mode reused the
+former without hashing and retried the latter. Both Quick checks
+returned 30. Neither package was approved.
+
+All six JSON summaries and package records agreed with SQLite and the
+HTML package sections. Both Full reports passed the consistency check.
+The two CLI names returned identical help, doctor, history and findings
+output outside the checkout. The original registry passed its integrity
+check. Configuration, registry and prior report hashes stayed unchanged.
+This was not another machine-wide audit or an upgrade of rc15.

@@ -297,11 +297,19 @@ def token_table(key, name, value):
     return True
 
 
-def inspect_data(v, key="$", depth=0):
+def inspect_data(v, key="$", depth=0, *, annotations=False):
     if depth > 40:
         raise Limit("metadata depth")
+    # Shard annotations are untrusted prose, not runtime settings. Do not
+    # let them supply architecture, template selection or packing parameters.
+    if annotations and isinstance(v, str):
+        instructions(v, key)
+        return
     if isinstance(v, dict):
         for k, x in v.items():
+            if annotations:
+                inspect_data(x, key + "." + k[:120], depth + 1, annotations=True)
+                continue
             if (
                 k
                 in (
@@ -343,11 +351,11 @@ def inspect_data(v, key="$", depth=0):
             if token_table(key, k, x):
                 continue
             inspect_data(x, key + "." + k[:120], depth + 1)
-        if not depth and (out["templates"] or v.get("chat_template")):
+        if not annotations and not depth and (out["templates"] or v.get("chat_template")):
             bind_templates(v)
     elif isinstance(v, (tuple, list)):
         for i, x in enumerate(v):
-            inspect_data(x, key + f"[{i}]", depth + 1)
+            inspect_data(x, key + f"[{i}]", depth + 1, annotations=annotations)
     elif isinstance(v, str):
         if "chat_template" in key and not re.fullmatch(
             r"\$\.chat_template\[\d+\]\.name", key
@@ -1261,8 +1269,9 @@ def run(f, fmt, cap):
         ):
             d = json.loads(s, object_pairs_hook=pairs)
             if fmt == "index":
-                w = d.get("weight_map")
-                require(
+                require(isinstance(d, dict), "invalid shard index")
+                w = d.pop("weight_map", None)
+                valid = (
                     isinstance(w, dict)
                     and w
                     and all(
@@ -1271,10 +1280,15 @@ def run(f, fmt, cap):
                         and not any(part in ("", ".", "..") for part in v.split("/"))
                         and not any(c in v for c in ("\x00", ":", "\\"))
                         for v in w.values()
-                    ),
-                    "invalid shard index",
+                    )
                 )
-                out["index"] = w
+                if valid:
+                    out["index"] = w
+                else:
+                    issue("STR-001", "invalid shard index", "header or package", "BLOCK")
+                    gap("invalid shard index")
+                inspect_data(d, annotations=True)
+                out["checks"]["index_annotations"] = "static instruction scan"
             else:
                 inspect_data(d)
         else:

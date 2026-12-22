@@ -3080,3 +3080,35 @@ native library recovery and removal. Installed supplemental notice counts
 were 11 on macOS and 9 on Linux. On the Mac, 31 selected setup tests and
 51 release tests passed. The lifecycle tests do not establish the absence
 of network attempts throughout the process tree.
+
+## Dev40 packaging
+
+**22 December 2026 · Unsigned, local test builds only.** Two builds
+without network access produced byte-identical wheels and source
+distributions on the same Mac. This does not establish reproducibility
+on other hosts or authenticate the publisher. The runtime locks did not
+change. The [native dependency review](#openssl-advisory-comparison)
+remains open.
+
+| Artifact | SHA-256 |
+|---|---|
+| Python wheel | `d08072023bf442d5b0ce333d39a2cce8f9056dc0140ef6c51ca98158736a3458` |
+| Source distribution | `2c8cf16a149a546d45e1f24fb7af6a6c2735db481ec80fae803d9ef715c11978` |
+| macOS ARM64 experimental archive | `f6a67fb698bfbef5bcfdf209d3c86fcf5ed0b529eb325d66d5ba444f81a53d63` |
+| Linux ARM64 experimental archive | `d7421f12df7aae507ec261658eb1fa2b1363f6892f2f8985992bda30d1b61edf` |
+| Checkout setup script | `73443ae8f1939915bef9d996d06f2323506006299fe9a222b7aea88072732a22` |
+| Review SHA256SUMS | `3c51de972434c1d95896fe4927368203fadc77c8d601883e8692a3a035a721b4` |
+
+All 222 outer checksums matched. The privacy review checked 596 text
+records and verified dependency wheels against their locks only.
+The Mac passed 51 release tests and 31 selected setup tests. These
+exclude deliberate process termination and crash probes.
+
+Both ARM64 archives passed the [offline lifecycle](../tests/offline_cli.py)
+in temporary homes. Each checked 90 wheels, rejected missing, changed
+and external wheels, exercised both commands and repaired a missing
+native library before uninstalling. Neither installer launched an audit.
+In the local Debian container the network observer saw no covered
+attempt during installation. It caught the ignored error control and
+all six loopback operations before and after the exercise. That
+observation does not extend to the Mac.

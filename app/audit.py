@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev39"
+APP = "1.1.0.dev40"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -736,16 +736,22 @@ def package(m):
             gap(m, files[0], "missing shard")
     for a in files:
         if "index" in a:
+            missing = unvalidated = False
+            mismatch = None
             for t, n in a["index"].items():
                 if n not in names:
-                    gap(m, a, "missing indexed shard")
-                    break
-                if n not in validated:
-                    gap(m, a, "indexed shard could not be validated")
-                    break
-                if seen.get(t) != n:
-                    record(m, a, "STR-005", "tensor/index mismatch", t, "BLOCK")
-                    break
+                    missing = True
+                elif n not in validated:
+                    unvalidated = True
+                elif seen.get(t) != n and (mismatch is None or t < mismatch):
+                    mismatch = t
+            # One bounded finding per condition, independent of JSON order.
+            if missing:
+                gap(m, a, "missing indexed shard")
+            if unvalidated:
+                gap(m, a, "indexed shard could not be validated")
+            if mismatch is not None:
+                record(m, a, "STR-005", "tensor/index mismatch", mismatch, "BLOCK")
             if set(seen) - set(a["index"]):
                 record(m, a, "STR-006", "unindexed tensors")
         a["tensor_count"] = len(a.pop("tensors", {}))

@@ -1,10 +1,17 @@
-# MAVRIS 1.1.0.dev39 · source preview
+# MAVRIS 1.1.0.dev40 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
 in a clean user account. Keep an existing legacy Mac deployment in place.
 
 ## What changed
+
+For a package with a `.index.json` shard map, rerun
+`mavris --full --model "/path/to/package"` on the folder. Earlier previews
+could return PASS despite an instruction in index metadata. A missing
+shard could also hide a separate tensor mismatch, depending on entry
+order. [Full now checks annotations and retains both findings](docs/platform-support.md#dev40-shard-index-checks).
+This does not establish that a runtime used the metadata.
 
 If a downloaded folder has custom code but no weights, scan the folder
 again with `mavris --model "/path/to/package"`. Earlier previews could miss
@@ -15,7 +22,7 @@ read is inconclusive. The scanner still decides whether a loader exists.
 Earlier Full scans could miss instructions under token-related field names,
 even when Quick flagged them. Full now checks those fields in Safetensors
 metadata and nested configuration. If you relied on an earlier PASS for
-such a package, use dev39 in a separate account and rerun `mavris --full --model "/path/to/package"`.
+such a package, use dev40 in a separate account and rerun `mavris --full --model "/path/to/package"`.
 
 Quick catches markers split between adjacent windows. It checks
 sampled Safetensors header text for instruction patterns without searching
@@ -91,7 +98,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev39-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev40-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.
