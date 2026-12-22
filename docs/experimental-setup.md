@@ -1176,3 +1176,50 @@ checked interrupted staging, rollback after failed activation, repair,
 history preservation and removal without deleting the inert input.
 The [startup version tests](platform-support.md#dev34-startup-and-setup)
 also cover launching the wheel without going through setup.
+
+### Same-version YARA replacement on Apple Silicon
+
+**Review only.** On 22 December 2026 a disposable managed installation
+moved from dev34 to the [optimized local scanner build](licensing.md#mac-yara-scanner-comparison)
+on macOS 27.3 with CPython 3.12.16. Both YARA wheels have the same filename
+and version, but only the original ships a separate libcrypto. Comparing
+versions cannot tell them apart.
+
+The [setup exercise](../tests/setup_cli.py) now accepts a previous YARA
+wheel alongside the previous application. Use only reviewed inputs. Supply
+the replacement wheel in its own directory, ahead of the common runtime
+wheels. This test option does not change what the installer trusts.
+
+    python3.12 -IB tests/setup_cli.py \
+      --previous PREVIOUS_CHECKOUT PREVIOUS_MAVRIS_WHEEL \
+      --previous-yara PREVIOUS_YARA_WHEEL \
+      TARGET_MAVRIS_WHEEL REPLACEMENT_DIRECTORY COMMON_WHEELS
+
+The test deliberately offered the previous YARA wheel to the candidate
+installer first. The installer rejected it by digest with exit 40 before
+activation. After a configuration failure and an interrupted upgrade, the
+previous release stayed selected and its YARA native files still matched
+the original wheel. A successful upgrade then selected the replacement
+extension without the old library. The previous release directory retained
+its original native files. Repair restored both a missing launcher and the
+missing extension. Registry rows, the trusted reference, synthetic incident
+evidence, the supplemental rule and report bytes survived. Removal kept
+the configuration, history, reports and inert model.
+
+An earlier run used a wheel directory with symlinks. The installer refused
+the inputs and the test never observed a staged environment. That run does
+not count as a successful rollback test. The test now requires proof that
+the isolated doctor completed before it credits a subsequent existing-state
+failure. The repeat used regular files.
+
+The candidate used a disposable copy of the dev34 installer. Its application,
+lock and source list hashes were pinned to the test inputs. It accepted only
+the exact local YARA filename for that entry, required offline mode and
+refused downloads. The normal installer still requires the original PyPI
+wheel. This was not a public download, a production upgrade, a rollback
+after successful activation or a test of the minimum OS version.
+
+As a control, the same test without the replacement option passed the
+ordinary dev33 → dev34 offline upgrade, interrupted staging, repair and
+removal using the unmodified installer and standard dependency wheels.
+All 21 setup unit tests passed.

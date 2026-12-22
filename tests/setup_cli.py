@@ -13,6 +13,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import zipfile
 
 repo = Path(__file__).resolve().parents[1]
 
@@ -103,11 +104,18 @@ initial_mode.add_argument(
     action="store_true",
     help="Download pinned wheels and test just the two README commands in a temporary home",
 )
+parser.add_argument(
+    "--previous-yara",
+    type=Path,
+    help="With --previous, exercise a different YARA build with the same wheel name. Put its replacement in the first source directory.",
+)
 parser.add_argument("wheel", type=Path, nargs="?")
 parser.add_argument("sources", nargs="*")
 args = parser.parse_args()
 if not __debug__:
     parser.error("Tests require assertions")
+if args.previous_yara and not args.previous:
+    parser.error("--previous-yara requires --previous")
 if args.first_use_online:
     if args.wheel or args.sources:
         parser.error("--first-use-online takes no wheel arguments")
@@ -122,6 +130,60 @@ sources = [
     for arg in ("--wheelhouse", str(Path(path).resolve(strict=True)))
 ]
 assert sources
+target_version = wheel.name.split("-")[1]
+
+
+def yara_files(path):
+    """Read only the native members of a reviewed, bounded YARA test input."""
+    assert path.is_file() and not path.is_symlink() and path.stat().st_size <= 16 << 20
+    with zipfile.ZipFile(path) as archive:
+        assert sum(entry.file_size for entry in archive.infolist()) <= 32 << 20
+        assert len(set(archive.namelist())) == len(archive.infolist())
+        files = {
+            entry.filename: hashlib.sha256(archive.read(entry)).hexdigest()
+            for entry in archive.infolist()
+            if entry.filename.startswith(
+                ("yara.cpython-", "yara_python.dylibs/", "yara_python.libs/")
+            )
+            and not entry.is_dir()
+        }
+        assert all(".." not in Path(name).parts and "\\" not in name for name in files)
+        (extension,) = (name for name in files if name.startswith("yara.cpython-"))
+        assert Path(extension).name == extension and extension.endswith(".so")
+        return files
+
+
+def check_yara(release, expected):
+    if not expected:
+        return
+    site = release.resolve(strict=True) / "lib/python3.12/site-packages"
+    assert site.resolve(strict=True) == site
+    for folder in ("yara_python.dylibs", "yara_python.libs"):
+        assert not (site / folder).is_symlink()
+    members = {}
+    for pattern in (
+        "yara.cpython-*",
+        "yara_python.dylibs/**/*",
+        "yara_python.libs/**/*",
+    ):
+        for member in site.glob(pattern):
+            assert not member.is_symlink()
+            if member.is_file():
+                members[member.relative_to(site).as_posix()] = hashlib.sha256(
+                    member.read_bytes()
+                ).hexdigest()
+    assert members == expected, "Installed YARA files differ from the selected wheel"
+
+
+old_native = new_native = {}
+if args.previous_yara:
+    prior_yara = args.previous_yara.absolute()
+    assert prior_yara.name.startswith("yara_python-") and prior_yara.suffix == ".whl"
+    old_native = yara_files(prior_yara)
+    new_native = yara_files(Path(args.sources[0]) / prior_yara.name)
+    assert old_native != new_native
+
+
 with tempfile.TemporaryDirectory() as tmp:
     home = Path(tmp).resolve() / "Disposable Ω"
     home.mkdir(mode=0o700)
@@ -183,6 +245,12 @@ with tempfile.TemporaryDirectory() as tmp:
         previous, old_wheel = args.previous
         initial[0] = (previous / "install.sh").resolve(strict=True)
         initial[initial.index(wheel)] = old_wheel.resolve(strict=True)
+        if args.previous_yara:
+            initial[-len(sources) :] = [
+                "--wheelhouse",
+                str(prior_yara.parent),
+                *sources,
+            ]
     if args.download_source:
         # No --wheel, --wheelhouse or --offline: use the real source path.
         # All subsequent upgrade and repair checks still use local wheels.
@@ -204,8 +272,9 @@ with tempfile.TemporaryDirectory() as tmp:
     original = current.readlink()
     startup = run(["mavris", "--doctor"])
     assert b"startup OK" in startup
-    prior = old_wheel.name.split("-")[1] if args.previous else "1.1.0.dev34"
+    prior = old_wheel.name.split("-")[1] if args.previous else target_version
     assert prior.encode() in startup
+    check_yara(current, old_native)
     root = home / "fixtures"
     root.mkdir()
     sample = root / "synthetic.gguf"
@@ -326,9 +395,24 @@ with tempfile.TemporaryDirectory() as tmp:
         fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for option in ("--upgrade", "--uninstall"):
             assert b"active" in run([*setup, option], 40)
+    if args.previous_yara:
+        wrong = setup[: -len(sources)] + [
+            "--wheelhouse",
+            str(prior_yara.parent),
+            *sources,
+        ]
+        rejection = run([*wrong, "--upgrade"], 40)
+        assert ("Integrity failure: " + prior_yara.name).encode() in rejection
+        assert current.readlink() == original and snapshot() == baseline
+        check_yara(current, old_native)
+        print("Same-name wrong YARA wheel rejected before activation", flush=True)
     config.write_bytes(b"invalid TOML [")
-    run([*setup, "--upgrade"], 40)
+    failure = run([*setup, "--upgrade"], 40)
+    assert b"Isolated doctor passed" in failure, (
+        "Did not reach the existing-state check"
+    )
     assert current.readlink() == original and config.read_bytes() == b"invalid TOML ["
+    check_yara(current, old_native)
     config.write_bytes(custom)
     assert run(["mavris", "--history"]) == before
     assert snapshot() == baseline
@@ -370,12 +454,15 @@ with tempfile.TemporaryDirectory() as tmp:
         "Interrupted staged upgrade restored prior state and removed staging",
         flush=True,
     )
+    check_yara(current, old_native)
     run([*setup, "--upgrade"])
+    check_yara(current, new_native)
+    check_yara(current.parent / original, old_native)
     assert current.readlink() != original and (current.parent / original).is_dir()
     assert run(["mavris", "--history"]) == before
     doctor = run(["mavris", "--doctor"])
     for message in (
-        b"1.1.0.dev34",
+        target_version.encode(),
         b"match local wheel RECORD",
         b"state permissions and registry quick_check OK",
         b"GGUF and Safetensors",
@@ -454,11 +541,17 @@ with tempfile.TemporaryDirectory() as tmp:
     )
     foreign.unlink()
     (current / "bin/mavris").unlink()
+    if args.previous_yara:
+        extension = next(
+            name for name in new_native if name.startswith("yara.cpython-")
+        )
+        (current / "lib/python3.12/site-packages" / extension).unlink()
     run([*setup, "--repair"])
+    check_yara(current, new_native)
     assert run(["model-audit", "--history"]) == before
     assert b"startup OK" in run(["mavris", "--doctor"])
     print(
-        f"{prior} to dev34" if args.previous else "Same-version",
+        f"{prior} to {target_version}" if args.previous else "Same-version",
         "staged replacement, repair and history OK",
         flush=True,
     )

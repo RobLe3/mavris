@@ -2083,6 +2083,7 @@ applicable evidence tests in their respective environments. Each skipped
 one Linux-only libseccomp test. All four candidate wheels (two MAVRIS and
 two YARA) passed the layout and RECORD checks. These are isolated wheel
 and source tests, not installer, upgrade or minimum-OS qualification.
+A separate [offline upgrade test](experimental-setup.md#same-version-yara-replacement-on-apple-silicon) exercised the candidate with a disposable installer.
 The local source label is not an approved download URL. Distribution
 still requires a reviewed build and delivery path, native license review,
 and verification of installation, repair and rollback.
