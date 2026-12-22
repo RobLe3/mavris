@@ -1008,3 +1008,43 @@ wheels to dev32 on both ARM64 hosts. The active-lock refusal, interrupted
 upgrade rollback, state binding, repair and history checks passed. Removal
 preserved the disposable configuration, registry, reports, model and
 unmanaged marker. These checks do not migrate an rc15 deployment.
+
+## Mac offline process observation
+
+22 December 2026 · [Dev33 archive](licensing.md#dev33-packaging) built
+from 4378231. On Apple Silicon, macOS 27.3, CPython 3.12.16 and Xcode
+xctrace 27.3 (27C47), the System Call Trace instrument recorded the
+following calls in four individually launched processes. Each trace
+had to contain the expected process ID and file open, read and write
+events. The check rejects unexpected socket, connect, connectx, sendto,
+sendmsg and sendmsg_x events in setup and doctor.
+
+| Launched process | Recorded calls | Selected events |
+|---|---:|---|
+| Loopback control before setup | 1,688 | 4 sockets, 2 connects, 1 sendto |
+| Offline Python installer, --yes | 212,425 | None observed |
+| Installed Python module, --doctor | 7,271 | None observed |
+| Loopback control after doctor | 1,684 | 4 sockets, 2 connects, 1 sendto |
+
+Each control made one unsuccessful TCP connection attempt, one successful
+one and a UDP delivery, all on loopback. A separate child also connected
+successfully: the parent accepted both successful connections, but the
+child's connect was absent from the trace. **This is not whole-tree
+coverage.** The trace does not establish what pip, venv, scanner workers,
+other descendants or OS services attempted. It also cannot exclude missed
+events or communication through other interfaces. The
+[provisioning restrictions](#mac-build-step-network-restriction) and
+[Python guard](#offline-python-guard) are separate controls. C05 stays open.
+
+To reproduce with full Xcode at /Applications/Xcode.app, run:
+
+    python3.12 -IB tests/mac_egress.py ARCHIVE TRUSTED_ARCHIVE_SHA256
+
+Use a reviewed test archive, not an arbitrary download. The harness
+verifies the archive, invokes the bundled Python installer and installed
+module via runpy in a disposable home and checks the completion markers.
+It does not profile the shell launcher. It requests only the launched
+target, not all processes. Raw traces and XML stay in temporary local
+directories. Do not publish them. This is a developer check; normal use
+does not require Xcode. Run the separate uninstrumented launcher rehearsal
+with `python3.12 -IB tests/offline_cli.py ARCHIVE TRUSTED_ARCHIVE_SHA256`.

@@ -224,7 +224,7 @@ def template_demo(run, home, state, config, defaults):
         config.write_bytes(original)
 
 
-def exercise(archive, expected, root, removal):
+def exercise(archive, expected, root, removal, *, observe=None):
     assert digest(archive) == expected
     home = root / "Private Ω"
     home.mkdir(mode=0o700)
@@ -378,7 +378,9 @@ def exercise(archive, expected, root, removal):
     print(
         "Missing, altered and external wheels rejected before installation", flush=True
     )
-    installation = run([script, "--yes"])
+    installation = (
+        observe("install", home, installer) if observe else run([script, "--yes"])
+    )
     assert b"Offline Python network guard active (setup process only)." in installation
     assert b"MAVRIS installed" in installation
     if current_ui or "1.1.0.dev21" in name:
@@ -390,7 +392,9 @@ def exercise(archive, expected, root, removal):
         installed_members(home, inventory),
         flush=True,
     )
-    doctor = run(["mavris", "--doctor"])
+    doctor = (
+        observe("doctor", home, installer) if observe else run(["mavris", "--doctor"])
+    )
     assert b"startup OK" in doctor and b"match local wheel RECORD" in doctor
     assert run(["model-audit", "--doctor"]) == doctor
     assert not run(["mavris", "--history"]).strip()
