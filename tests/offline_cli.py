@@ -289,7 +289,18 @@ def exercise(archive, expected, root, removal, *, observe=None):
             for item in component["properties"]
             if item["name"].startswith(prefix)
         } == record
-    assert len(inventory["yara-python"]["native_notices"]) == 1
+    yara = inventory["yara-python"]["native_notices"]
+    (crypto,) = (key for key in yara if "libcrypto" in key)
+    assert yara[crypto]["marker"].startswith("OpenSSL ")
+    if not dev or int(dev[1]) >= 34:
+        assert len(yara) == 2
+        (extension,) = (key for key in yara if key.startswith("yara.cpython-"))
+        assert yara[extension]["terms"] == "MIT"
+        assert yara[extension]["notice_sha256"] == (
+            "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe"
+        )
+    else:
+        assert len(yara) == 1
     if sys.platform == "darwin":
         crc = inventory["google-crc32c"]["native_notices"]
         (library,) = crc

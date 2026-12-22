@@ -425,6 +425,7 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
     native_notices = {}
     if name == "yara-python":
         native_notices = crypto_evidence(expected, crypto, out)
+        native_notices.update(yara_parser_evidence(expected, native, ROOT, out))
     elif name == "cryptography":
         native_notices = crypto_evidence(expected, crypto, out, package=name)
     elif name == "scipy" and target == "darwin":
@@ -634,6 +635,59 @@ def scipy_mac_evidence(wheel_digest, native, notices):
         else:
             evidence[member]["terms"] = "GPL-3.0-or-later WITH GCC-exception-3.1"
     return evidence
+
+
+# Reviewed extension members. The Windows build has no usable symbol table.
+YARA_PARSER = {
+    "e5eae935b05a9f8dc71df55a79c38f52abd93f8840310fe4e0d75fbd78284f24": (
+        "yara.cpython-312-x86_64-linux-gnu.so",
+        "b2bd1fa69b19aea3d80dea6e235eb1a767a060d27f3007839096df74a0e73ee4",
+        True,
+    ),
+    "bf14a8af06b2b980a889bdc3f9e8ccd6e703d2b3fa1c98da5fd3a1c3b551eb47": (
+        "yara.cp312-win_amd64.pyd",
+        "fcebc2513a441cdc201dbdd9030778b7f787328e152cbe2955b2365390fa0895",
+        False,
+    ),
+    "d29d0e137e0d77dd110186369276e88381f784bdc45b5932a2fb3463e2a1b1c7": (
+        "yara.cpython-312-aarch64-linux-gnu.so",
+        "4747f87a1ea112ff4d36231f89d4d70113f4d26bb52dd847db4ed25911b7e474",
+        True,
+    ),
+    "92b233aae320ee9e59728ee23f9faf4a423ae407d4768b47c8f0e472a34dbae2": (
+        "yara.cpython-312-darwin.so",
+        "a2549193ca14573d9c3dce9bc6d26e622c779d06ec343eddc89ca940d63f2a8e",
+        True,
+    ),
+}
+YARA_PARSER_PATH = "LICENSES/YARA-Avast-Authenticode.txt"
+YARA_PARSER_NOTICE = "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe"
+
+
+def yara_parser_evidence(wheel_digest, native, root, out):
+    """Bind the parser notice to the extension, not to the OpenSSL library."""
+    require(
+        wheel_digest in YARA_PARSER and wheel_digest in YARA_CRYPTO,
+        "Unknown YARA build",
+    )
+    member, checksum, observed = YARA_PARSER[wheel_digest]
+    expected = {member: checksum}
+    crypto = YARA_CRYPTO[wheel_digest]
+    if crypto:
+        expected[crypto[0]] = crypto[1]
+    require(native == expected, "YARA native members changed")
+    if not observed:
+        return {}
+    component_notice(root / YARA_PARSER_PATH, YARA_PARSER_NOTICE, out)
+    return {
+        member: dict(
+            source="https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/modules/pe/authenticode-parser/structs.h#L1-L20",
+            notice_sha256=YARA_PARSER_NOTICE,
+            terms="MIT",
+            author="Avast Software",
+            scope="Authenticode parser only; three defined symbols observed, exact source-to-binary mapping unresolved",
+        )
+    }
 
 
 def crypto_evidence(wheel_digest, observed, out, *, package="yara-python"):

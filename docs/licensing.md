@@ -1828,10 +1828,62 @@ These checks do not assess unknown vulnerabilities or establish binary contents.
 
 ## Dev34 packaging
 
-**22 December 2026 · Current test archives after notice review.** The
-wheel, source archive and setup script hashes are unchanged. Only the
-following archive and manifest hashes supersede the first dev34 build.
-No installer is published or signed.
+**22 December 2026 · Current test archives after the Authenticode notice review.**
+Only the two experimental archives and review manifest below supersede the
+previous build. The wheel, source archive, setup script and dependency locks
+are unchanged. No installer is published or signed.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `7875585aa7c2b7f37a0364a12ba270a9b02861630dee577479dda65315f6db02` |
+| Linux ARM64 experimental archive | `36cf0fb5eee4a6bfb7132472adb01f529fac5b134fdb85606020cc5eef77e0b9` |
+| Review SHA256SUMS | `af202a74a662d07ab4a15d04674cf61e4c27c8a56b35bcaa66ce70f997807aa1` |
+
+### Authenticode parser in YARA
+
+The locked YARA extension contains more than the Python binding and the
+engine. Ten files in the [verified source archive](#mac-yara-source-experiment)
+share the same [Avast Software permission notice](../LICENSES/YARA-Avast-Authenticode.txt).
+The first 20 lines match the [upstream header](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/modules/pe/authenticode-parser/structs.h#L1-L20)
+byte for byte. All 129 files under `yara/libyara` in that archive matched
+the corresponding Git blob identifiers in the pinned engine tree.
+
+LLVM 23.1.8 `llvm-nm --defined-only` found `initialize_authenticode_parser`,
+`authenticode_array_free` and `authenticode_new` as defined text symbols in
+the macOS ARM64 and both Linux extensions. The Windows candidate exposed no
+symbols to this check. Its parser status remains unknown. These results
+do not establish the exact source revision linked into a binary or whether
+an inspection invokes these functions.
+
+The [release check](../scripts/release_evidence.py) binds the MIT notice to
+the parser inside each of the three exact extension builds. It does not
+apply that license to the whole extension or to libcrypto. The notice
+digest, attribution and source appear on the extension in the inventory
+and CycloneDX SBOM. Both ARM64 offline archives contain the unchanged
+notice. Compared with the preceding archives, only that file, the
+inventory, SBOM and checksums changed.
+
+All 36 release tests passed. Six XML SBOMs validated, 217 outer checksums
+matched and the artifact review checked 580 text records. Dependency wheels
+were verified by lock only in the privacy check. The OpenSSL advisory
+comparison still returned 20 with an unchanged report.
+
+Both inner manifests matched every file (Mac 231, Linux 228). Two
+disposable Apple Silicon installs verified 90 wheels, 141 installed notice
+members and 159 native members each. The normal run passed both CLI
+diagnostics, the inert QUICK and template cases, all 17 documented options,
+full inspection, cache reuse and default removal. The second passed reset,
+history retention across reinstall, refusal checks and explicit purge.
+These tests did not trace every network operation.
+
+On Debian ARM64, the revised offline archive passed the normal run in a
+local container, including verification of 141 notice and 160 native
+members. The observer saw the grandchild controls before and after the
+installation and no covered outbound attempts during it. On both systems
+the template cases returned PASS for the reference, BLOCK for the changed
+template in targeted and full scans, then REVIEW without the reference.
+
+### Earlier dev34 notice build · hashes superseded
 
 | Artifact | SHA-256 |
 |---|---|

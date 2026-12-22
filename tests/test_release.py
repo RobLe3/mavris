@@ -305,6 +305,41 @@ class EvidenceTests(unittest.TestCase):
             with self.assertRaises(RuntimeError):
                 release.scipy_mac_evidence(*args)
 
+    def test_authenticode_notice_bound_to_yara_extension(self):
+        self.assertEqual(set(release.YARA_CRYPTO), set(release.YARA_PARSER))
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "LICENSES").mkdir()
+            (folder / release.YARA_PARSER_PATH).write_bytes(b"changed")
+            for wheel, (member, checksum, observed) in release.YARA_PARSER.items():
+                crypto = release.YARA_CRYPTO[wheel]
+                native = {member: checksum}
+                if crypto:
+                    native[crypto[0]] = crypto[1]
+                for bad in (
+                    {},
+                    {**native, member: "0" * 64},
+                    {**native, "extra.so": checksum},
+                ):
+                    with self.assertRaises(RuntimeError):
+                        release.yara_parser_evidence(wheel, bad, release.ROOT, folder)
+                result = release.yara_parser_evidence(
+                    wheel, native, release.ROOT, folder
+                )
+                self.assertEqual(observed, not member.endswith(".pyd"))
+                if not observed:
+                    self.assertEqual(result, {})
+                    continue
+                self.assertEqual(list(result), [member])
+                self.assertEqual(result[member]["terms"], "MIT")
+                notice = result[member]["notice_sha256"]
+                self.assertEqual(
+                    release.digest(folder / "LICENSES" / (notice + ".txt")),
+                    release.YARA_PARSER_NOTICE,
+                )
+                with self.assertRaises(RuntimeError):
+                    release.yara_parser_evidence(wheel, native, folder, folder)
+
     def test_native_notices_require_exact_wheel_member_and_marker(self):
         with tempfile.TemporaryDirectory() as work:
             out = Path(work)
