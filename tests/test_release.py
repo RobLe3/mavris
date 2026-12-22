@@ -340,6 +340,37 @@ class EvidenceTests(unittest.TestCase):
                 with self.assertRaises(RuntimeError):
                     release.yara_parser_evidence(wheel, native, folder, folder)
 
+    def test_engine_notices_are_separate_from_binding_and_parser(self):
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            (folder / "LICENSES").mkdir()
+            wheel = next(
+                w
+                for w, (member, _, _) in release.YARA_PARSER.items()
+                if "darwin" in member
+            )
+            member, checksum, _ = release.YARA_PARSER[wheel]
+            library, lib_hash, _ = release.YARA_CRYPTO[wheel]
+            native = {member: checksum, library: lib_hash}
+            for path in [release.YARA_PARSER_PATH] + [
+                v[0] for v in release.YARA_ENGINE_NOTICES.values()
+            ]:
+                (folder / path).write_bytes((release.ROOT / path).read_bytes())
+            result = release.yara_parser_evidence(wheel, native, folder, folder)[member]
+            self.assertEqual(result["tlshc_terms"], "Apache-2.0 OR BSD-3-Clause")
+            self.assertEqual(result["dotnet_terms"], "Apache-2.0")
+            self.assertEqual(result["engine_authors_terms"], "BSD-3-Clause")
+            for key, (path, sha, *_) in release.YARA_ENGINE_NOTICES.items():
+                self.assertEqual(result[key + "_notice_sha256"], sha)
+                self.assertEqual(
+                    release.digest(folder / "LICENSES" / (sha + ".txt")), sha
+                )
+                original = (folder / path).read_bytes()
+                (folder / path).write_bytes(original[:-1])
+                with self.assertRaisesRegex(RuntimeError, "Changed component notice"):
+                    release.yara_parser_evidence(wheel, native, folder, folder)
+                (folder / path).write_bytes(original)
+
     def test_native_notices_require_exact_wheel_member_and_marker(self):
         with tempfile.TemporaryDirectory() as work:
             out = Path(work)

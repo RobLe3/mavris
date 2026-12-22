@@ -664,6 +664,34 @@ YARA_PARSER_PATH = "LICENSES/YARA-Avast-Authenticode.txt"
 YARA_PARSER_NOTICE = "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe"
 
 
+YARA_ENGINE_SOURCE = (
+    "https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/"
+)
+YARA_ENGINE_NOTICES = {
+    "tlshc": (
+        "LICENSES/YARA-TLSH-C.txt",
+        "ad18f3db3225882e03535e586402699684c744115a667dbbc240ef02b16fdbfc",
+        "https://github.com/avast/tlshc/blob/c8dc45d4d61b0c1f2913e992afa819d7e8594e66/LICENSE",
+        "Apache-2.0 OR BSD-3-Clause",
+        "Trend Micro TLSH via Avast C port; YARA modified five files after import",
+    ),
+    "dotnet": (
+        "LICENSES/YARA-dotnet.txt",
+        "36d9dca36f870dd3072b32d0f884ff7879b9ef7758fc7278fc9faaf74f4c502e",
+        YARA_ENGINE_SOURCE + "libyara/modules/dotnet/dotnet.c#L1-L15",
+        "Apache-2.0",
+        "The YARA Authors; dotnet.c header only",
+    ),
+    "engine_authors": (
+        "LICENSES/YARA-Authors.txt",
+        "f8f613eea25f7b460e4ccd867df72a75156bffb2dcb522655e9a61fcdcd0daa1",
+        YARA_ENGINE_SOURCE + "COPYING",
+        "BSD-3-Clause",
+        "93 YARA Authors headers grouped by original credit; other credits not covered",
+    ),
+}
+
+
 def yara_parser_evidence(wheel_digest, native, root, out):
     """Bind the parser notice to the extension, not to the OpenSSL library."""
     require(
@@ -679,9 +707,18 @@ def yara_parser_evidence(wheel_digest, native, root, out):
     if not observed:
         return {}
     component_notice(root / YARA_PARSER_PATH, YARA_PARSER_NOTICE, out)
+    supplemental = {}
+    for key, (path, sha, url, terms, scope) in YARA_ENGINE_NOTICES.items():
+        component_notice(root / path, sha, out)
+        supplemental[key + "_notice_sha256"] = sha
+        supplemental[key + "_source"] = url
+        supplemental[key + "_terms"] = terms
+        supplemental[key + "_scope"] = scope
     return {
         member: dict(
-            source="https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/modules/pe/authenticode-parser/structs.h#L1-L20",
+            **supplemental,
+            source=YARA_ENGINE_SOURCE
+            + "libyara/modules/pe/authenticode-parser/structs.h#L1-L20",
             notice_sha256=YARA_PARSER_NOTICE,
             terms="MIT",
             author="Avast Software",

@@ -299,6 +299,11 @@ def exercise(archive, expected, root, removal, *, observe=None):
         assert yara[extension]["notice_sha256"] == (
             "aa0abcac28d9870d8b39f2e1168c44817393a55cfb3158cac3ae0fde7ee20ebe"
         )
+        assert yara[extension]["tlshc_notice_sha256"] == (
+            "ad18f3db3225882e03535e586402699684c744115a667dbbc240ef02b16fdbfc"
+        )
+        assert yara[extension]["engine_authors_terms"] == "BSD-3-Clause"
+        assert yara[extension]["dotnet_terms"] == "Apache-2.0"
     else:
         assert len(yara) == 1
     if sys.platform == "darwin":
@@ -339,6 +344,9 @@ def exercise(archive, expected, root, removal, *, observe=None):
         for member, notice in row.get("native_notices", {}).items():
             checksum = notice["notice_sha256"]
             assert digest(base / "LICENSES" / (checksum + ".txt")) == checksum
+            for key, value in notice.items():
+                if key.endswith("_notice_sha256"):
+                    assert digest(base / "LICENSES" / (value + ".txt")) == value
             (lib,) = (
                 child
                 for component in sbom["components"]

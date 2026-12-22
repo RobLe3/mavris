@@ -1828,10 +1828,71 @@ These checks do not assess unknown vulnerabilities or establish binary contents.
 
 ## Dev34 packaging
 
-**22 December 2026 · Current test archives after the Authenticode notice review.**
-Only the two experimental archives and review manifest below supersede the
-previous build. The wheel, source archive, setup script and dependency locks
-are unchanged. No installer is published or signed.
+**22 December 2026 · Current test archives after the YARA engine review.**
+The wheel, source archive, setup script and runtime pins are unchanged.
+These are unsigned local tests, not approved downloads.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `60f956f977ccb5ee7d0e2dd0403356890d1307054787121cb561ccc6b7a27c08` |
+| Linux ARM64 experimental archive | `a574d7fb78ef876de7faffba78f258975a07b48eecddc2f09c994990249e486b` |
+| Review SHA256SUMS | `e0896ed72f03f9093df671055107f9cb4897eb9199a2463715e3a1aed95b2091` |
+
+### YARA engine credits and TLSH
+
+Removing the direct OpenSSL dependency does not remove all embedded
+third-party code. The locked Mac and Linux extensions and the optimized
+local Mac candidate all define `tlsh_new`, `tlsh_update`, `tlsh_final` and
+`dotnet__declarations` (LLVM 23.1.8, `llvm-nm --defined-only`). Symbol
+names alone cannot identify the exact source or show runtime use. The
+Windows candidate remains unverified.
+
+[YARA’s integration record](https://github.com/VirusTotal/yara/pull/1624)
+identifies [Avast’s C port](https://github.com/avast/tlshc/tree/c8dc45d4d61b0c1f2913e992afa819d7e8594e66)
+of Trend Micro TLSH. The five files under `src/` and the public header
+have identical Git blob IDs in that port and [YARA’s initial import](https://github.com/VirusTotal/yara/commit/19ac2efeb89b88f938fd64234791149ec7edf00f).
+In the [engine revision bound to the reviewed source](https://github.com/VirusTotal/yara/tree/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/tlshc)
+only the public header remains byte-identical. The preserved
+[TLSH license](../LICENSES/YARA-TLSH-C.txt) includes the complete
+[Trend Micro notice](https://github.com/avast/tlshc/blob/c8dc45d4d61b0c1f2913e992afa819d7e8594e66/NOTICE.txt).
+It offers Apache-2.0 **or** BSD-3-Clause for that component, not for the
+entire wheel.
+
+The 129 libyara files in the signed source archive break down as follows.
+Counts describe source files, not linked objects.
+
+| Files | Evidence and remaining scope |
+|---:|---|
+| 93 | [YARA Authors notices](../LICENSES/YARA-Authors.txt) grouped by 21 original credits. Shared terms matched COPYING after whitespace normalization. |
+| 2 | [hex_lexer.h](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/include/yara/hex_lexer.h) and [lexer.h](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/include/yara/lexer.h) carry a separate Victor M. Alvarez credit. The grouped notice does not cover it. Retain the original notice before distribution. |
+| 10 | [Avast Authenticode parser](#authenticode-parser-in-yara), MIT. Excluded from the local no-OpenSSL candidate. |
+| 6 | TLSH C port described above. |
+| 6 | Generated grammar sources and headers include the [Bison exception](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/grammar.c#L21-L32). Check applicability to the distributed work, not the generator alone. |
+| 1 | [dotnet.c header](../LICENSES/YARA-dotnet.txt), Apache-2.0. |
+| 11 | Six headers, the module list and four generated protocol files had no matched license header. Absence of a header is not a permission grant. |
+
+Three lexer sources in the first row identify Flex 2.6.4. The
+[generator notice](https://github.com/westes/flex/blob/v2.6.4/COPYING)
+distinguishes generated scanner output from Flex itself. The YARA credits
+in those files remain relevant.
+
+The inventory and CycloneDX component properties now carry the three
+additional notice digests, source URLs and separate terms for each
+reviewed extension. The [release tests](../tests/test_release.py) reject
+changed notices. All 37 passed; six XML SBOMs validated, 220 outer
+checksums matched and 589 text records passed the artifact review.
+Dependency wheels were checked by lock in that privacy review. The
+OpenSSL comparison still returned 20 and the report did not change.
+Redistribution remains on hold.
+
+Both revised ARM64 archives passed the [offline tests](../tests/offline_cli.py):
+234 checksums on Mac and 231 on Debian, 90 wheels each. Both rejected
+missing, altered and external wheels. The installer, both CLI diagnostics,
+the inert template cases, reuse and removal passed. The Linux observer
+detected both grandchild controls and no covered outbound attempts during
+setup. The Mac whole-process-tree observation gap remains open.
+
+### Earlier dev34 Authenticode build · hashes superseded
 
 | Artifact | SHA-256 |
 |---|---|

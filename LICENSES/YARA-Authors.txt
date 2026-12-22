@@ -1,0 +1,163 @@
+YARA Authors notices from libyara (7ff39042be5c63682a037e13a75221d59393cf8b)
+
+Copyright (c) 2007-2013. The YARA Authors. All Rights Reserved.
+    exefiles.c
+    include/yara.h
+    lexer.c
+    mem.c
+    proc.c
+
+Copyright (c) 2007-2014. The YARA Authors. All Rights Reserved.
+    include/yara/sizedstr.h
+    include/yara/strutils.h
+    strutils.c
+
+Copyright (c) 2007-2015. The YARA Authors. All Rights Reserved.
+    filemap.c
+    include/yara/filemap.h
+    include/yara/integers.h
+
+Copyright (c) 2007-2017. The YARA Authors. All Rights Reserved.
+    proc/mach.c
+    proc/none.c
+    proc/windows.c
+
+Copyright (c) 2007-2021. The YARA Authors. All Rights Reserved.
+    proc/linux.c
+
+Copyright (c) 2007. The YARA Authors. All Rights Reserved.
+    include/yara/exefiles.h
+    include/yara/mem.h
+    include/yara/proc.h
+
+Copyright (c) 2013-2014. The YARA Authors. All Rights Reserved.
+    exec.c
+    include/yara/exec.h
+
+Copyright (c) 2013-2018. The YARA Authors. All Rights Reserved.
+    atoms.c
+    compiler.c
+
+Copyright (c) 2013. The YARA Authors. All Rights Reserved.
+    ahocorasick.c
+    hash.c
+    hex_lexer.c
+    include/yara/ahocorasick.h
+    include/yara/atoms.h
+    include/yara/compiler.h
+    include/yara/elf.h
+    include/yara/hash.h
+    include/yara/limits.h
+    include/yara/parser.h
+    include/yara/pe.h
+    include/yara/re.h
+    include/yara/re_lexer.h
+    include/yara/types.h
+    libyara.c
+    parser.c
+    re.c
+    re_lexer.c
+    rules.c
+
+Copyright (c) 2014-2015. The YARA Authors. All Rights Reserved.
+    modules/pe/pe_utils.c
+
+Copyright (c) 2014-2017. The YARA Authors. All Rights Reserved.
+    modules/time/time.c
+
+Copyright (c) 2014-2021. The YARA Authors. All Rights Reserved.
+    modules/math/math.c
+
+Copyright (c) 2014-2022. The YARA Authors. All Rights Reserved.
+    modules/string/string.c
+
+Copyright (c) 2014. The YARA Authors. All Rights Reserved.
+    include/yara/error.h
+    include/yara/globals.h
+    include/yara/libyara.h
+    include/yara/macho.h
+    include/yara/modules.h
+    include/yara/object.h
+    include/yara/rules.h
+    include/yara/scan.h
+    include/yara/utils.h
+    modules/cuckoo/cuckoo.c
+    modules/demo/demo.c
+    modules/elf/elf.c
+    modules/hash/hash.c
+    modules/macho/macho.c
+    modules/magic/magic.c
+    modules/pe/pe.c
+    modules/tests/tests.c
+    modules.c
+    object.c
+    scan.c
+    sizedstr.c
+
+Copyright (c) 2015. The YARA Authors. All Rights Reserved.
+    exception.h
+    include/yara/stream.h
+    stream.c
+
+Copyright (c) 2016. The YARA Authors. All Rights Reserved.
+    include/yara/endian.h
+    include/yara/threading.h
+    include/yara/unaligned.h
+    threading.c
+
+Copyright (c) 2017. The YARA Authors. All Rights Reserved.
+    crypto.h
+    endian.c
+    include/yara/stopwatch.h
+    proc/freebsd.c
+    proc/openbsd.c
+    stopwatch.c
+
+Copyright (c) 2018. The YARA Authors. All Rights Reserved.
+    bitmask.c
+    include/yara/bitmask.h
+    include/yara/scanner.h
+    include/yara/stack.h
+    modules/dex/dex.c
+    scanner.c
+    stack.c
+
+Copyright (c) 2020. The YARA Authors. All Rights Reserved.
+    arena.c
+    base64.c
+    include/yara/arena.h
+    include/yara/base64.h
+    notebook.c
+
+Copyright (c) 2021. The YARA Authors. All Rights Reserved.
+    modules/console/console.c
+
+Copyright (c) 2022. The YARA Authors. All Rights Reserved.
+    simple_str.c
+
+Shared redistribution terms for the files above:
+
+Redistribution and use in source and binary forms, with or without modification,
+are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this
+list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice,
+this list of conditions and the following disclaimer in the documentation and/or
+other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors
+may be used to endorse or promote products derived from this software without
+specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR
+ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES
+(INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES;
+LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON
+ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
