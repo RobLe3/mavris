@@ -1154,3 +1154,25 @@ The combined repeat passed without relaxing the caller check (161,661
 scanner import calls). It also verified 228 manifest entries, 90 wheels,
 141 installed notices and 159 native members, both doctor commands,
 the inert template cases, quick inspection and application removal.
+
+### Dev34 first use and upgrade
+
+22 December 2026 · [Source preview](https://github.com/RobLe3/mavris/commit/23faa25)
+on Apple Silicon, macOS 27.3 and CPython 3.12.16. The scripted
+[first-use exercise](#dev26-first-use-and-upgrade) ran from a clean
+export of the staged checkout, not a published installer. After checkout,
+setup took 60.723 seconds. Quick took 0.106 seconds on a four-byte
+truncated fixture. It returned 30 and both the terminal and HTML report
+prioritized the file for inspection. Its bytes stayed unchanged.
+
+Two commands, one confirmation and 12 wheel verification checkpoints
+were unchanged from dev30. This setup run took longer than the earlier
+35.095 seconds. Each timing includes network downloads, and one trial
+per revision cannot attribute the difference to the changes. No human
+adoption rate was measured.
+
+In a separate disposable home, the offline dev33 → dev34 exercise
+checked interrupted staging, rollback after failed activation, repair,
+history preservation and removal without deleting the inert input.
+The [startup version tests](platform-support.md#dev34-startup-and-setup)
+also cover launching the wheel without going through setup.

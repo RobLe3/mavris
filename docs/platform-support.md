@@ -1090,3 +1090,11 @@ controls 34/34. With CPython 3.12.16, the wheel passed 33 signature
 tests and the CLI exercise. A managed dev33 to dev34 upgrade in a
 temporary home preserved history. Interrupted staging, failed activation,
 repair and removal passed. No existing deployment was upgraded.
+
+The same [dev34 source](https://github.com/RobLe3/mavris/commit/23faa25)
+passed 171/171 shared tests and 32/32 evidence tests in the Debian 13
+ARM64 container with CPython 3.12.13. The installed Linux wheel passed
+33 signature tests. All 29 normalized CLI records compared byte for byte
+with the Apple Silicon records and retained the [dev28 digest](#dev28-arm64-equivalence).
+These results cover the two ARM64 environments only. See the [build
+fingerprints](licensing.md#dev34-packaging) and [first-use observation](experimental-setup.md#dev34-first-use-and-upgrade).
