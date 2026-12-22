@@ -1002,3 +1002,9 @@ The [lock controls](platform-support.md#dev32-registry-and-lock-controls)
 also apply to installation. Wait for any active audit or setup to finish.
 If the error persists, check file ownership, permissions and link count.
 Do not delete a lock to force an upgrade.
+
+For source `931da37`, setup_cli.py --previous upgraded managed dev31
+wheels to dev32 on both ARM64 hosts. The active-lock refusal, interrupted
+upgrade rollback, state binding, repair and history checks passed. Removal
+preserved the disposable configuration, registry, reports, model and
+unmanaged marker. These checks do not migrate an rc15 deployment.
