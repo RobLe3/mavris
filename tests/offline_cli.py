@@ -308,6 +308,9 @@ def exercise(archive, expected, root, removal):
     assert b"quick" in run(["mavris", "--history"])
     if not removal and ("1.1.0.dev6" in name or (base / "README.md").exists()):
         guide = (base / "README.md").read_text()
+        diagram = "docs/assets/mavris-workflow.svg"
+        assert f"]({diagram})" in guide and (base / diagram).is_file()
+        assert guide.count("<details>") == guide.count("</details>") > 0
         assert archive.name in guide and (base / "SECURITY.md").stat().st_size
         app = next((base / "wheels").glob("mavris-*.whl"))
         assert app.name in guide and app.name.split("-")[1].encode() in doctor

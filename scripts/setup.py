@@ -18,9 +18,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev17"
+VERSION = "1.1.0.dev18"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "562d99b4a3800f8320e93cf74d2f9f31d1963dea7a66daa1f5e279089e54cf72"
+DIGEST = "541f36cc9fec81f066e0fcb5a51d49fdd0ff7f3fbe3373ea48375f54c3f76e50"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -977,6 +977,7 @@ def offline_profile(args):
         "SBOM.cdx.json",
         "RELEASE_NOTES.md",
         "README.md",
+        "docs/assets/mavris-workflow.svg",
         "SECURITY.md",
         "inventory.json",
         *LOCKS[sys.platform][::2],

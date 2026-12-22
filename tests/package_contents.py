@@ -47,6 +47,7 @@ modules |= helpers
 source |= {
     "LICENSE",
     "README.md",
+    "docs/assets/mavris-workflow.svg",
     "pyproject.toml",
     "requirements/build-cp312-macos-arm64.lock",
     "requirements/build-sources.tsv",
@@ -91,6 +92,8 @@ with zipfile.ZipFile(wheel) as archive:
     )
     assert archive.read(meta + "licenses/LICENSE") == (root / "LICENSE").read_bytes()
     assert b"License-Expression: Apache-2.0" in archive.read(meta + "METADATA")
-    assert b"Private :: Do Not Upload" in archive.read(meta + "METADATA")
+    metadata = archive.read(meta + "METADATA")
+    assert b"Private :: Do Not Upload" in metadata
+    assert metadata.split(b"\n\n", 1)[1].strip() == (root / "README.md").read_bytes().strip()
     assert archive.read(meta + "entry_points.txt").count(b"mavris.audit:entry") == 2
 print("Source and wheel allowlists, code, rule and notice bytes verified.")

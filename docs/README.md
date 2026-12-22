@@ -4,7 +4,7 @@
 to a coding agent, shell or other tools. MAVRIS reads local files. It does
 not run the model, change its weights or prevent another app from loading it.
 
-[Installation and platform status](../README.md#private-installation--110dev17) · [Reading a result](#what-to-do-next) · [How the audit works](#inside-a-full-audit)
+[Installation and platform status](../README.md#install) · [Reading a result](#what-to-do-next) · [How the audit works](#inside-a-full-audit)
 
 ## Check one model
 

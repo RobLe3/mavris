@@ -47,7 +47,7 @@ TOOLS = {
     "packaging": "26.4",
     "packageurl-python": "0.17.6",
 }
-SDIST_HASH = "2ba47e74c73610bf464058234169e8c14403cad1d4ceebb5b60954cfe4d78568"
+SDIST_HASH = "e9d4133f9383f7ec5f4ea6448fc06f8c2e94ce76a176d8024d752e8bedd0248f"
 # Evidence only. Never add a target to the installer's supported LOCKS here.
 CANDIDATES = {
     "linux-x86_64": (
@@ -806,6 +806,7 @@ def bundle(system, wheels, out):
 
         for item in (
             "README.md",
+            "docs/assets/mavris-workflow.svg",
             "SECURITY.md",
             "LICENSE",
             "NOTICE.md",
@@ -910,11 +911,12 @@ def generate(args, out):
     sdist = dist / f"mavris-{setup.VERSION}.tar.gz"
     require(digest(sdist) == SDIST_HASH, "Unexpected sdist")
     with tarfile.open(sdist, "r:gz") as source:
-        readme = source.extractfile(f"mavris-{setup.VERSION}/README.md")
-        require(
-            readme and readme.read() == (ROOT / "README.md").read_bytes(),
-            "Guide does not match pinned source",
-        )
+        for relative in ("README.md", "docs/assets/mavris-workflow.svg"):
+            resource = source.extractfile(f"mavris-{setup.VERSION}/{relative}")
+            require(
+                resource and resource.read() == (ROOT / relative).read_bytes(),
+                "Guide does not match pinned source",
+            )
     assets = {}
     with zipfile.ZipFile(dist / setup.WHEEL) as archive:
         for name, (rev, url, lic) in ASSETS.items():
@@ -1017,6 +1019,7 @@ def generate(args, out):
         "scripts/setup.py",
         "scripts/release_evidence.py",
         "README.md",
+        "docs/assets/mavris-workflow.svg",
         "SECURITY.md",
         "LICENSE",
         "NOTICE.md",

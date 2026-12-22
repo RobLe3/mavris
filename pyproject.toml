@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "mavris"
-version = "1.1.0.dev17"
+version = "1.1.0.dev18"
 description = "MAVRIS — Model Artifact Verification, Risk and Integrity Scanner"
 requires-python = ">=3.12,<3.13"
 readme = "README.md"
@@ -27,6 +27,7 @@ model-audit = "mavris.audit:entry"
 [tool.hatch.build.targets.sdist]
 include = [
   "/signatures/verify.py", "/signatures/registry.py", "/signatures/reassess.py", "/signatures/yara_review.py",
+  "/docs/assets/mavris-workflow.svg",
   "/app/*.py", "/rules/radar.yar", "/rules/seed.json", "/NOTICE.md",
   "/LICENSES/Promptfoo-MIT.txt", "/LICENSES/YARA-COPYING.txt", "/LICENSES/packageurl-python-MIT.txt",
   "/THIRD_PARTY_NOTICES.md", "/LICENSES/GGUF-Radar-LICENSE-ASSETS.txt",

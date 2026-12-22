@@ -929,3 +929,25 @@ Output SHA-256: `16153c0d2538ae6e4c276d767ec6ccf2338531f78d1f7352ae1eda9c317117d
 
 The comparison cannot clear native components bundled inside wheels.
 The [YARA/OpenSSL review](#bundled-native-libraries) remains open.
+
+### Dev18 packaging
+
+22 December 2026 · private, unsigned preview. The wheel metadata now
+contains the user guide with an explicitly versioned dev17 comparison.
+The sdist and offline installers include the workflow diagram. The wheel
+is for command-line use; viewing the diagram needs the archive or repository.
+Earlier dev17 archives have different contents, not interchangeable hashes.
+
+    source                e9d4133f9383f7ec5f4ea6448fc06f8c2e94ce76a176d8024d752e8bedd0248f
+    wheel                 541f36cc9fec81f066e0fcb5a51d49fdd0ff7f3fbe3373ea48375f54c3f76e50
+    setup.py              10fc58db9f3ec29e06b3271ae23e06c2631d6de24b9ec1d49b7d1f02c31355b5
+    SHA256SUMS            8ebd816fac6b3875ae25ede3d5a74c22bc59658dde130de3cbeb653658212b6e
+    macOS arm64 archive   269691ed891e4f71097f0029250777fe580f4ebb42c2e3ef2d3e19ad32cbd0eb
+    Linux arm64 archive   b5646dcb652bcfed2d29446f5bae68b83bbb03f941d8e8bf1ea3591ec06f9b11
+
+Source and wheel allowlists passed, including the README metadata byte
+comparison. All 203 evidence manifest entries verified. The release suite
+passed 22/22 and setup controls passed 16/16. The [December advisory
+check](#dev17-advisory-comparison-against-release-inventories) against the
+above manifest and six dev18 inventories yielded the same package results.
+No native redistribution or vulnerability clearance follows from that check.

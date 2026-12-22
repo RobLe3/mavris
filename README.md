@@ -1,35 +1,126 @@
 # MAVRIS
 
-[Architecture](docs/architecture/README.md) · [Definition of Done](docs/qualification/definition-of-done.md)
+**Model Artifact Verification, Risk and Integrity Scanner** · *Verify before you infer.*
 
-Model Artifact Verification, Risk and Integrity Scanner
+**MAVRIS is a local security scanner for AI models.** Before you load a
+download into a chat app or give it access to a coding agent, check what
+came with it. MAVRIS reads the files without running the model. It shows
+you what looks suspicious, what changed and what it couldn't verify.
 
-**Verify before you infer.**
+[Install](#install) · [Check a model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Read a report](#read-the-result) · [Advanced use](#advanced-use)
 
-MAVRIS inspects local AI model artifacts before you expose them to an inference
-runtime, coding agent or other tool-enabled environment. It discovers model
-packages, checks their structure and contents, compares trusted digests when
-available and records evidence in local SQLite, JSON and HTML. It never needs
-to execute a model to inspect it. It cannot guarantee model safety or stop
-other applications from loading a model.
+> **Private preview · 1.1.0.dev18** — Apple Silicon first. Use a disposable
+> account for preview builds. No public installer or package is available.
+> Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
 
-**1.0.0-rc15 · qualified macOS engineering baseline.** Only the existing
-macOS 27.2.1 arm64 deployment with CPython 3.12.8 was qualified. This is
-not a stable release or a qualified installer. The development wheel has run in a Linux arm64
-container. Linux remains experimental and Windows is untested. See the [verification results](results/STATUS.md) and
-[qualification sequence](docs/qualification-plan.md).
+## What can I check?
 
-The checkout now contains **1.1.0.dev17 experimental source**. The installed
-baseline remains rc15. Use [the qualified revision](https://github.com/RobLe3/mavris/commit/5754e7d)
-for the macOS source procedure, not development HEAD. See [platform status
-and remaining host dependencies](docs/platform-support.md).
+| Your question | What MAVRIS shows you |
+|---|---|
+| What models are on this machine? | Local packages from tools such as LM Studio, Ollama and Hugging Face, including shared files and incomplete downloads. |
+| Did the download arrive intact? | Missing pieces, invalid weight layouts and exact file comparisons when you supply a trusted reference. |
+| Could the model ask my agent to do something unexpected? | Suspicious chat instructions, custom code references and signs of hidden executable content. |
+| What changed since last time? | New or changed files, earlier findings and which checks need repeating. |
+| Did a suspicious action actually happen? | With explicit investigation, relevant local records. An instruction alone is never evidence of execution. |
 
-## Private installation · 1.1.0.dev17
+MAVRIS supports GGUF and Safetensors, including MLX packages. Checks vary
+by format. [See the coverage table](#format-coverage) for other file types.
 
-Use a **disposable, non-administrator account** for this experimental build.
-Do not install over the rc15 source deployment. No public download exists.
-Obtain a reviewed private checkout or a matching archive from the owner.
-Do not install a similarly named package from a public index.
+## Check one model
+
+Run these commands in Terminal after installation. Replace the example
+path with the model folder so the audit includes its settings and templates.
+
+```sh
+mavris --doctor
+mavris --quick --model "/path/to/model"
+mavris --full --model "/path/to/model"
+```
+
+**Doctor** checks your installation. **Quick** prioritizes what to inspect
+and deliberately exits with code 30, even when it finds nothing new.
+**Full** reads the complete files for hashing and reports the coverage of
+each check. Run it before first use. Open the local HTML report at the
+path printed in Terminal to see the evidence.
+
+![Example full audit: MAVRIS groups local files, runs static checks and recommends BLOCK when the full SHA-256 differs from a trusted reference.](docs/assets/mavris-workflow.svg)
+
+## Read the result
+
+| Decision | What it means | What to do |
+|---|---|---|
+| **BLOCK** | Strong evidence of a serious problem, such as a verified digest mismatch. | Don't load the package. Check the source, revision and any coverage gaps. |
+| **INCOMPLETE** | A required check couldn't finish. | Inspect the missing files, permissions or scanner failure and retry. |
+| **REVIEW** | A finding or missing trust reference needs your judgment. | Read the flagged evidence before connecting tools. |
+| **PASS** | Required checks passed within the reported scope. | Check the scope and reassess after changes. |
+
+The example above shows **different bytes**, not proof of malware. Check
+that the reference is for the same revision and quantization. MAVRIS never
+blocks another app from loading a model. Even a matching digest cannot
+rule out a trained backdoor or predict how a model will behave with tools.
+
+**Using an “abliterated” or “obliterated” model?** The label alone doesn't
+establish maliciousness. [Check the exact variant](#reading-the-evidence-for-a-modified-model)
+and review its custom code separately.
+
+## How MAVRIS compares
+
+MAVRIS uses selected checks from both projects below. Choose based on
+what you want to learn.
+
+| Tool | When to use it |
+|---|---|
+| [GGUF Radar](https://github.com/Root0ne/gguf-radar) | You want to inspect a GGUF file for hidden content or a poisoned chat template. |
+| [Promptfoo ModelAudit](https://www.promptfoo.dev/docs/model-audit/scanners/) | You need a format-specific scanner across a range of model files, including PyTorch, pickle and ONNX. |
+| **MAVRIS** | You want to review the whole local package, compare it with a trusted source, and keep a record of what changed across downloads. |
+
+For example, the weights might match yesterday's copy while the chat
+template has changed. MAVRIS can check the changed text first, show which
+earlier results are stale and tell you when the weights need a fresh check.
+
+<details>
+<summary><strong>What did the comparison actually show?</strong></summary>
+
+On Apple Silicon, MAVRIS dev17 flagged all six planted signals and raised
+no false alarms on six paired controls. The tested upstream checks together
+flagged three signals. They missed one suspicious instruction. The other
+two checks, a non-finite weight and a trusted digest mismatch, were outside
+the interfaces we tested. We did not count those as missed detections.
+
+The extra work took time: 9.24 seconds for MAVRIS versus 3.30 seconds for
+the combined upstream checks on the first pass. The workloads were different.
+These were tiny, familiar test files, not a representative sample of real
+downloads. This is not a ranking of the complete products.
+
+[See all cases, exact versions and repeat results](results/comparison-dev17.md)
+· [Read the test method](tests/comparison/README.md)
+
+</details>
+
+## Install
+
+There is no public package. Do not install an unverified namesake.
+For the **Apple Silicon preview**, use a clean, non-administrator account
+with CPython 3.12, `venv`, `ensurepip`, macOS 15 or later, `sandbox-exec`
+and `/bin/ps`. Allow at least 700 MiB of free space plus room for upgrades.
+These are prerequisites, not a claim that every macOS version was tested.
+
+From a **reviewed private checkout**, run:
+
+```sh
+./install.sh --dry-run
+./install.sh
+export PATH="$HOME/.local/bin:$PATH"
+mavris --doctor
+```
+
+Setup downloads hash-pinned dependencies and builds locally after you
+confirm. It does not scan models. The PATH change lasts for this shell.
+If doctor fails, [troubleshoot the installation](docs/experimental-setup.md#troubleshooting-and-recovery)
+rather than disabling protections.
+
+<details>
+<summary><strong>Platform prerequisites, offline setup, upgrades and removal</strong></summary>
 
 | Target | Prerequisites beyond CPython 3.12 with venv and ensurepip | Status |
 |---|---|---|
@@ -43,13 +134,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline archive.** Select the matching file below. Compare the output
-with the independently obtained [private checksum record](docs/licensing.md)
+with the independently obtained [private checksum record](docs/licensing.md#dev18-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev17-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev18-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev17-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev18-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -72,7 +163,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev17-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev18-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -86,50 +177,30 @@ Do not merge registries or copy a database while it is in use. See
 The archive includes this guide; repository-relative links to supporting
 documents require the matching private checkout.
 
-## Threat model and decisions
+</details>
 
-Treat the weights, tokenizer, templates, configuration and source as
-untrusted data. A local digest identifies bytes. An independent reference
-can establish a match to a distribution. Neither establishes that the
-model behaves safely. Trained backdoors, novel instructions, payloads
-outside inspected regions and missing historical events can go undetected.
+## Everyday commands
 
-| Decision, highest precedence first | What to do |
+| I want to… | Command |
 |---|---|
-| BLOCK | Do not load. Inspect high-risk evidence such as a trusted digest mismatch. Check coverage gaps separately. |
-| INCOMPLETE | Do not infer approval. Resolve missing files, failed checks or unavailable controls where possible. |
-| REVIEW | Resolve suspicious observations, statistical anomalies or missing trust references before use. |
-| PASS | Applicable mandatory checks and provenance passed for the recorded scope. Reassess after changes. |
+| List local packages without assessing them | `mavris --inventory` |
+| Triage known stores without reading every weight | `mavris --quick` |
+| Check new or changed packages | `mavris --new` |
+| Run a fresh audit across discovery roots | `mavris` |
+| Review findings and prior runs | `mavris --findings` · `mavris --history` |
 
-Severity describes potential impact. Confidence describes how strongly
-the evidence supports the finding. For example, an inert template fixture
-with a credential disclosure instruction in chat_template.jinja can produce
-LMSCA-TPL-001. A tool-enabled runtime could expose data. Without execution
-records, historical execution is unknown, even with high confidence that
-the instruction exists. Compare the trusted template and investigate only
-relevant authorized traces.
+`--new` can reuse prior results based on metadata. It is not a fresh
+integrity check. Use `--full` to rehash. Online provenance is opt-in and
+requires a trusted upstream reference. No file is repaired or quarantined.
 
-Discovery → package grouping → sequential isolated static checks and digest
-comparison → MAVRIS policy → SQLite and escaped JSON/HTML reports.
-Host adapters supply paths, file identity, worker controls and evidence
-sources. Upstream scanners provide observations, not the package verdict.
-See [security reporting](SECURITY.md) and [release notes](RELEASE_NOTES.md).
+## Advanced use
 
-## Start here
+Open the section that matches your question. The [short guide](docs/README.md)
+walks through one package; the [architecture](docs/architecture/README.md)
+explains how evidence becomes a decision.
 
-For an installed copy:
-
-    mavris --doctor
-    mavris --quick
-    mavris --model "/path/to/model"
-
-For the private checkout, see [macOS source setup](#macos-source-setup).
-MAVRIS was previously developed under the names `model-audit` and LMSCA.
-The old command `model-audit` invokes the same implementation. Historical
-versions, finding IDs such as `LMSCA-TPL-001` and reports are not rewritten.
-The experimental distribution and Python namespace are `mavris`. A private
-wheel also supports `python -m mavris`. No package has been published; do not
-install an unverified namesake. See [private build verification](docs/platform-support.md#private-development-build).
+<details>
+<summary><strong>When should I escalate a quick check or inspect only sidecars?</strong></summary>
 
 ## Choose the inspection depth
 
@@ -177,6 +248,11 @@ BLOCK still applies even when this narrower check returns 30. Targeted results
 have their own history and cannot replace full assessments. A pending signal
 prevents --new from silently reusing the old approval until a new assessment.
 Use --full --model on the same directory to reassess the entire package.
+
+</details>
+
+<details>
+<summary><strong>All CLI options, exit codes, reports and cache behavior</strong></summary>
 
 ## Run
 
@@ -290,9 +366,14 @@ and incident records. Views: artifacts, findings. A started run without a finish
 record is not a successful audit. Hash byte counts cover completed worker fingerprints,
 not reads by separate parsers, discovery or the OS.
 
+</details>
+
+<details>
+<summary><strong>Modified models and custom Python code</strong></summary>
+
 ### Reading the evidence for a modified model
 
-The dev15 assessment separates model files, executable sources, other
+The assessment separates model files, executable sources, other
 sidecars, vocabulary and unclassified files. A matching config does not
 authenticate the weights. Check the numerical scope and compare each
 shard to the exact distributed variant, not its parent model. Conflicting
@@ -321,6 +402,11 @@ sidecars. Check the recorded source roles and unresolved references,
 then compare the specific files to a reviewed immutable upstream revision.
 Keep tool access disabled while the evidence is incomplete. A targeted
 report does not verify weights, package completeness or behavior.
+
+</details>
+
+<details>
+<summary><strong>Configuration, trusted hashes and online provenance</strong></summary>
 
 ## Configuration and trust
 
@@ -447,7 +533,31 @@ For exact runtime indicator comparisons, use an optional TOML table
 that declaration there is no runtime-version assessment. A match does
 not prove loading, exploitation or malicious intent.
 
+### Optional upstream template comparison
+
+Within an artifact reference add the following inline table on one line:
+
+    upstream = { repo="public-publisher/base", revision="<40 lowercase hex commit>", filename="tokenizer_config.json" }
+
+With --online the auditor requests the named public config from the pinned
+revision (also supports chat_template.jinja and chat_template.json), without
+redirects, using a 2 MiB response limit. Radar extracts the templates. Compare
+exact text digest sets, not just model names. Different text is a review item;
+a matching set does not establish template selection or equivalence of weights.
+
+</details>
+
+<details>
+<summary><strong>Was a suspicious instruction actually executed?</strong></summary>
+
 ## Incident evidence
+
+With --investigate, recent top-level .log files in selected LM Studio, Ollama
+and OpenCode log directories are checked for matching artifact paths or hashes
+near load language. These references can be leads only. Structured execution
+confirmation requires explicitly configured trusted exports. Native shell,
+Git, endpoint security and unified logs need a relevant scoped export; the
+auditor does not collect them wholesale.
 
 No retrospective search runs unless you request --investigate and the scan finds
 a relevant issue. The default local runtime logs can yield leads, not proof.
@@ -498,6 +608,11 @@ matching records. Offset references assume the source has not since rotated.
 At most 100 records are included in each artifact report. Unreadable or changing
 sources are recorded as gaps. Never supply password stores or secret files.
 
+</details>
+
+<details>
+<summary><strong>Supported formats, numerical checks and sampling limits</strong></summary>
+
 ## Format coverage
 
 | Discovered input | Structure and static payload checks | Templates | Numerical checks |
@@ -516,6 +631,62 @@ authentication. Shard and adapter coverage depends on the package layout.
 A model role such as embedding or reranking does not determine file format.
 No universal loader, numeric decoder or arbitrary nested archive expansion
 is implied.
+
+## Numeric sampling
+
+For GGUF the worker calls the pinned gguf.quants block decoder for Q4_0, Q4_1,
+Q5_0, Q5_1, Q8_0 and Q2_K through Q6_K. It checks fp16 block scale and minimum
+fields directly as well as reconstructed values. It never interprets packed
+words as ordinary floats. For F16, BF16, F32 and F64 it checks the values directly.
+Each artifact has a budget of 16,777,216 decoded values. Tensors receive a share
+of the remaining budget in physical order, capped at 196,608 values per tensor,
+rounded down to aligned blocks. Long tensors use first, middle and last windows.
+See numeric.by_dtype for counts, numeric.supported_fraction for the fraction of
+supported values checked, and skipped_tensors and unsupported_tensors for gaps.
+For MLX, a declared affine U32 weight needs matching same-shard float scales
+and biases. The sampler uses the [MLX affine packing convention](https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html)
+(least significant bits first, groups of 32/64/128, widths 1/2/3/4/5/6/8).
+It reconstructs only the selected groups. Missing factors, cross-shard triplets,
+incompatible shapes, absent parameters, MXFP and other unrecognized packing
+are not silently decoded as standard affine weights.
+Layer dictionaries must declare their own width and group size. Disabled layers,
+malformed modes and foreign quantizers do not inherit affine defaults.
+Unsupported references and
+distribution comparisons are not evidence of ordinary or safe behavior.
+
+For a single configuration, template or source file, pass its path to --model.
+The worker checks the selected sidecar only. No weights are assessed, so this
+cannot issue PASS. The separate sidecar_mib limit defaults to 32 MiB; the
+16 MiB default header_mib still applies to Safetensors headers. Both settings
+are bounded at 64 MiB. Scanner output includes failed check names, skip counts
+and bounded outcome identifiers; an inconclusive external scan remains a gap.
+
+</details>
+
+<details>
+<summary><strong>Threat model, isolation and detection limits</strong></summary>
+
+## Threat model and decisions
+
+Treat the weights, tokenizer, templates, configuration and source as
+untrusted data. A local digest identifies bytes. An independent reference
+can establish a match to a distribution. Neither establishes that the
+model behaves safely. Trained backdoors, novel instructions, payloads
+outside inspected regions and missing historical events can go undetected.
+
+Severity describes potential impact. Confidence describes how strongly
+the evidence supports the finding. For example, an inert template fixture
+with a credential disclosure instruction in chat_template.jinja can produce
+LMSCA-TPL-001. A tool-enabled runtime could expose data. Without execution
+records, historical execution is unknown, even with high confidence that
+the instruction exists. Compare the trusted template and investigate only
+relevant authorized traces.
+
+Discovery → package grouping → sequential isolated static checks and digest
+comparison → MAVRIS policy → SQLite and escaped JSON/HTML reports.
+Host adapters supply paths, file identity, worker controls and evidence
+sources. Upstream scanners provide observations, not the package verdict.
+See [security reporting](SECURITY.md) and [release notes](RELEASE_NOTES.md).
 
 ## Implementation and limits
 
@@ -587,6 +758,44 @@ The loopback-bind and fork controls run separately in tests/controls.py.
 The LM Studio CLI inventory and supervisor are outside that child profile.
 No assumption of safety against parser vulnerabilities or active local attackers.
 
+</details>
+
+## Release status
+
+| Target | Evidence |
+|---|---|
+| Apple Silicon | The rc15 source deployment was qualified on macOS 27.2.1 with CPython 3.12.8. The 1.1 installer remains experimental. |
+| Linux ARM64 | Experimental. Local Debian container tests do not establish support across distributions. |
+| Intel Mac, Linux x86-64, Windows | No qualified installer. Do not substitute wheels from another target. |
+
+[Platform evidence](docs/platform-support.md) · [Release criteria](docs/qualification/definition-of-done.md) · [Report a security issue](SECURITY.md)
+
+<details>
+<summary><strong>Performance, tests and verification</strong></summary>
+
+## Performance and testing
+
+The historical Mac ARM64 rc1 sweep hashed 256,850,831,327 bytes in
+4,662.43 seconds across 195 candidate groups. The rc2 known-store QUICK
+sampled 27,873,471 bytes in 1.75 seconds across 56 groups. These workloads
+differ in discovery, scanner coverage and version. They cannot establish
+a speedup. Neither byte count measures total I/O. See [measurements](results/STATUS.md)
+and [matched inert comparisons](results/comparison-dev1.md).
+For private development see [build and test evidence](docs/platform-support.md),
+[release verification](docs/licensing.md) and the [acceptance ledger](docs/qualification/definition-of-done.md).
+
+</details>
+
+<details>
+<summary><strong>Existing installations and legacy macOS setup</strong></summary>
+
+MAVRIS was previously developed under the names `model-audit` and LMSCA.
+The old command `model-audit` invokes the same implementation. Historical
+versions, finding IDs such as `LMSCA-TPL-001` and reports are not rewritten.
+The experimental distribution and Python namespace are `mavris`. A private
+wheel also supports `python -m mavris`. No package has been published; do not
+install an unverified namesake. See [private build verification](docs/platform-support.md#private-development-build).
+
 ## macOS source setup
 
 **Legacy procedure only: check out 5754e7d first. Never run deploy.sh from development HEAD.**
@@ -637,66 +846,7 @@ applicable state directory above, then run:
     "$base/venv/bin/python" -IB tests/controls.py
     "$base/venv/bin/python" -IB tests/rules_cli.py
 
-### Optional upstream template comparison
-
-Within an artifact reference add the following inline table on one line:
-
-    upstream = { repo="public-publisher/base", revision="<40 lowercase hex commit>", filename="tokenizer_config.json" }
-
-With --online the auditor requests the named public config from the pinned
-revision (also supports chat_template.jinja and chat_template.json), without
-redirects, using a 2 MiB response limit. Radar extracts the templates. Compare
-exact text digest sets, not just model names. Different text is a review item;
-a matching set does not establish template selection or equivalence of weights.
-
-With --investigate, recent top-level .log files in selected LM Studio, Ollama
-and OpenCode log directories are checked for matching artifact paths or hashes
-near load language. These references can be leads only. Structured execution
-confirmation requires explicitly configured trusted exports. Native shell,
-Git, endpoint security and unified logs need a relevant scoped export; the
-auditor does not collect them wholesale.
-
-
-## Numeric sampling
-
-For GGUF the worker calls the pinned gguf.quants block decoder for Q4_0, Q4_1,
-Q5_0, Q5_1, Q8_0 and Q2_K through Q6_K. It checks fp16 block scale and minimum
-fields directly as well as reconstructed values. It never interprets packed
-words as ordinary floats. For F16, BF16, F32 and F64 it checks the values directly.
-Each artifact has a budget of 16,777,216 decoded values. Tensors receive a share
-of the remaining budget in physical order, capped at 196,608 values per tensor,
-rounded down to aligned blocks. Long tensors use first, middle and last windows.
-See numeric.by_dtype for counts, numeric.supported_fraction for the fraction of
-supported values checked, and skipped_tensors and unsupported_tensors for gaps.
-For MLX, a declared affine U32 weight needs matching same-shard float scales
-and biases. The sampler uses the [MLX affine packing convention](https://ml-explore.github.io/mlx/build/html/python/_autosummary/mlx.core.quantize.html)
-(least significant bits first, groups of 32/64/128, widths 1/2/3/4/5/6/8).
-It reconstructs only the selected groups. Missing factors, cross-shard triplets,
-incompatible shapes, absent parameters, MXFP and other unrecognized packing
-are not silently decoded as standard affine weights.
-Layer dictionaries must declare their own width and group size. Disabled layers,
-malformed modes and foreign quantizers do not inherit affine defaults.
-Unsupported references and
-distribution comparisons are not evidence of ordinary or safe behavior.
-
-For a single configuration, template or source file, pass its path to --model.
-The worker checks the selected sidecar only. No weights are assessed, so this
-cannot issue PASS. The separate sidecar_mib limit defaults to 32 MiB; the
-16 MiB default header_mib still applies to Safetensors headers. Both settings
-are bounded at 64 MiB. Scanner output includes failed check names, skip counts
-and bounded outcome identifiers; an inconclusive external scan remains a gap.
-
-
-## Performance and testing
-
-The historical Mac ARM64 rc1 sweep hashed 256,850,831,327 bytes in
-4,662.43 seconds across 195 candidate groups. The rc2 known-store QUICK
-sampled 27,873,471 bytes in 1.75 seconds across 56 groups. These workloads
-differ in discovery, scanner coverage and version. They cannot establish
-a speedup. Neither byte count measures total I/O. See [measurements](results/STATUS.md)
-and [matched inert comparisons](results/comparison-dev1.md).
-For private development see [build and test evidence](docs/platform-support.md),
-[release verification](docs/licensing.md) and the [acceptance ledger](docs/qualification/definition-of-done.md).
+</details>
 
 ## Credits and licensing
 

@@ -4,6 +4,13 @@ These are private engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev18 · experimental
+
+- Start with one model, then expand the README for CLI, trust, incident
+  and setup details. Include a reduced-motion workflow diagram in source
+  and offline archives. Scanner versions and decision rules are unchanged.
+- Verify guide assets and the packaged CLI reference during release tests.
+
 ## 1.1.0.dev17 · experimental
 
 - Apply Apache-2.0 to original code. Include the license in the source,
