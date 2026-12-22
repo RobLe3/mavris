@@ -3,7 +3,7 @@
 [Architecture](architecture/README.md) · [Definition of Done](qualification/definition-of-done.md)
 
 This is a work plan, not a release or support claim. The original v1 requirements
-and Goals A and B are cumulative. Keep the repository private until the publication checks pass; preserve one Python
+and Goals A and B are cumulative. Separate source visibility from binary release approval; preserve one Python
 implementation, static-only scanner allowlist and existing registry. Never put
 real models, inventory, paths, history, credentials, reports, logs, environments,
 wheelhouses or release binaries in Git or CI. Use only inert fixtures in CI.
@@ -14,7 +14,7 @@ Require secret checks and artifact content review before release.
 Ship macOS Apple Silicon first. The owner authorized a public GitHub repository
 and macOS release. Before changing visibility, review contact metadata and
 all reachable history, clear rights for tracked assets and check repository
-surfaces for private data. This does not authorize publishing to package indexes.
+surfaces for private data. The owner accepted the retained GitHub contact metadata for source visibility on 22 December. This does not authorize publishing to package indexes.
 
 Qualify one exact macOS release candidate against the applicable A–E criteria.
 The rc15 baseline is evidence for its own revision, not installer approval for

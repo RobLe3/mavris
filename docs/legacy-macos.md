@@ -2,8 +2,7 @@
 
 **Legacy procedure only: check out 5754e7d first. Never run deploy.sh from development HEAD.**
 
-Use a trusted checkout of [RobLe3/mavris](https://github.com/RobLe3/mavris)
-with private repository access. This interim source installer targets macOS
+Use a trusted checkout of [RobLe3/mavris](https://github.com/RobLe3/mavris). This interim source installer targets macOS
 arm64 with Python 3.12 and sandbox-exec. It does not publish packages or
 automatically start a model scan. A release installer and offline wheelhouse
 are not yet qualified.

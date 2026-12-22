@@ -1,12 +1,10 @@
 # Reporting a MAVRIS security problem
 
-MAVRIS is private. For a **sanitized report** from a collaborator, first
-confirm that [RobLe3/mavris](https://github.com/RobLe3/mavris) still
-shows **Private**. Open an issue there and mention @RobLe3. Everyone
-with access to the repository may see the issue, including attachments.
-Use an existing private channel with the owner instead if the description
-itself is sensitive, access is unavailable or visibility changes. No
-public reporting address, encrypted intake or response deadline is promised.
+**Never disclose a vulnerability in a public issue, pull request or comment.**
+Use **Security → Report a vulnerability** on [GitHub](https://github.com/RobLe3/mavris/security)
+if offered. Otherwise use an established private channel with the maintainer.
+If neither is available, ask for a private contact in an issue without
+describing the problem. Wait for a private channel before sharing details.
 
 Include only the MAVRIS version and commit, operating system and CPU family,
 inspection mode, affected check or finding ID, expected and observed behavior,
@@ -39,4 +37,4 @@ pasting the secret. Removing a line from the latest commit is insufficient.
 The [platform record](docs/platform-support.md) identifies the scoped
 macOS engineering baseline and experimental builds. There is no generally
 supported public release. See [release notes](RELEASE_NOTES.md) for the
-current private build, open dependencies and test limitations.
+current source preview, open dependencies and test limitations.

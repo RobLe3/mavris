@@ -1,6 +1,6 @@
 # MAVRIS · Third-party notices
 
-**Private review copy. Not a complete redistribution notice.** The current
+**Source preview. Binary redistribution review is incomplete.** The current
 candidate is unsigned. No upstream endorsement is implied. See the
 [attribution for shipped rules and indicators](NOTICE.md) and
 [component review procedure](docs/licensing.md).

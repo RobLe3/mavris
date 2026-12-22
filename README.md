@@ -12,9 +12,12 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Private preview · 1.1.0.dev20** — Apple Silicon first. Use a disposable
-> account for preview builds. No public installer or package is available.
+> **Source preview · 1.1.0.dev21** — Apple Silicon first. Use a disposable
+> account for preview builds. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
+
+**Just curious?** [Try the desktop mockup](docs/preview/README.md) from a local
+checkout. It uses simulated results. The command line runs real scans.
 
 ## Why scan a local model?
 
@@ -165,17 +168,28 @@ with CPython 3.12, `venv`, `ensurepip`, macOS 15 or later, `sandbox-exec`
 and `/bin/ps`. Allow at least 700 MiB of free space plus room for upgrades.
 These are prerequisites, not a claim that every macOS version was tested.
 
-From a **reviewed private checkout**, run:
+Get the source with Git, then review the checkout before running setup:
 
 ```sh
-./install.sh --dry-run
-./install.sh
-export PATH="$HOME/.local/bin:$PATH"
-mavris --doctor
+git clone https://github.com/RobLe3/mavris.git
+cd mavris
 ```
 
-Setup downloads hash-pinned dependencies and builds locally after you
-confirm. It does not scan models. The PATH change lasts for this shell.
+**First scan on Apple Silicon.** Run each line separately. Wait for setup
+to finish successfully, then replace the example path with your model folder.
+
+```sh
+./install.sh
+"$HOME/.local/bin/mavris" --quick --model "/path/to/model"
+```
+
+Setup checks prerequisites, downloads pinned dependencies after confirmation,
+builds locally and runs Doctor. It never starts a scan. For a prerequisite
+check alone use `./install.sh --dry-run`. **Quick returns 30 by design.**
+It prioritizes review, not approval. [Run Full before use](#check-one-model).
+
+For the shorter commands below, if your shell cannot find `mavris`, run
+`export PATH="$HOME/.local/bin:$PATH"` in this terminal.
 If doctor fails, [troubleshoot the installation](docs/experimental-setup.md#troubleshooting-and-recovery)
 rather than disabling protections.
 
@@ -193,14 +207,14 @@ plus space for retained environments. The installer does not install Python.
 Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
-**Offline archive.** Select the matching file below. Compare the output
-with the independently obtained [private checksum record](docs/licensing.md#dev20-packaging)
+**Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
+with the independently obtained [build checksum record](docs/licensing.md#dev21-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev20-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev21-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev20-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev21-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -215,15 +229,14 @@ Use the following commands there. No model scan starts during setup.
 Omit --yes to confirm interactively. On a fresh account, history should
 be empty. If doctor fails, stop. Do not remove protections to get a pass.
 
-**Private source checkout.** With authorized Git access, clone
-`https://github.com/RobLe3/mavris.git` and check out the reviewed revision.
+**Source checkout.** Use a reviewed revision.
 The same setup commands in the repository instead fetch pinned dependencies
 from files.pythonhosted.org and build locally. For a prepared offline
 checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev20-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev21-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -235,7 +248,7 @@ maintenance. Save a private copy of the complete state directory first.
 Do not merge registries or copy a database while it is in use. See
 [recovery, removal and troubleshooting](docs/experimental-setup.md).
 The archive includes this guide; repository-relative links to supporting
-documents require the matching private checkout.
+documents require the matching source checkout.
 
 </details>
 

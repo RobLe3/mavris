@@ -18,9 +18,9 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 BUNDLE_ONLY = False  # Set by the private offline archive builder, never a CLI option.
 # Private build with third-party notices. Refresh only after source and wheel review.
-VERSION = "1.1.0.dev20"
+VERSION = "1.1.0.dev21"
 WHEEL = f"mavris-{VERSION}-py3-none-any.whl"
-DIGEST = "6bb0d663cd670ab0e8e96a2e3a555c7a01a81817d15874062fc51f4ae4b7c67a"
+DIGEST = "5b8647addd1fae20c1c4a48193c83bed0385a0479308048112c833dc0d73ce19"
 BUILD = (
     "requirements/build-cp312-macos-arm64.lock",
     "6375cca9b7491204c02617b34b5cbfc6babdda07b3e79b2f2a5f98bd4870b948",
@@ -401,7 +401,7 @@ def preflight(uninstall=False):
     else:
         mac_requirements()
     print(
-        "MAVRIS private setup ·",
+        "MAVRIS preview setup ·",
         sys.platform,
         platform.machine(),
         platform.python_version(),
@@ -983,12 +983,18 @@ def install(args):
             raise
     print("MAVRIS installed. No models scanned.")
     primary = next(iter(commands))
-    print(
-        "Run:",
-        "mavris --doctor"
-        if shutil.which("mavris") == str(primary)
-        else repr(str(primary)) + " --doctor",
-    )
+    print("Doctor passed. Replace /path/to/model with your model folder.")
+    if shutil.which("mavris") == str(primary):
+        command = "mavris"
+    elif primary == Path.home() / ".local/bin/mavris":
+        command = '"$HOME/.local/bin/mavris"'
+    else:
+        print("Use the installed command at", ascii(str(primary)))
+        print("Arguments: --quick --model \"/path/to/model\"")
+        command = None
+    if command:
+        print(f'First check: {command} --quick --model "/path/to/model"')
+    print("Quick triage returns 30, not approval. Use --full before first use.")
 
 
 def offline_profile(args):

@@ -1,8 +1,13 @@
 # MAVRIS changelog
 
-These are private engineering builds, not signed public releases.
+These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
+
+## 1.1.0.dev21 · source preview
+
+- Show the first scoped scan and explain exit 30 after successful setup.
+- Document private vulnerability reporting and separate source access from binary releases.
 
 ## 1.1.0.dev20 · experimental
 

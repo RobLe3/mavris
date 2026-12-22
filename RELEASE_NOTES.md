@@ -1,6 +1,8 @@
-# MAVRIS 1.1.0.dev20 · private engineering build
+# MAVRIS 1.1.0.dev21 · source preview
 
-**Unsigned. Not a stable release. Do not redistribute.** Dev20 stops same-group helpers that keep the output pipe open after a supervised process exits and the scan times out.
+**Source only. No stable release or downloadable installer.** Dev21 guides you from setup to a first quick scan. Test bundles are unsigned and not cleared for redistribution.
+
+Dev20 stops same-group helpers that keep the output pipe open after a supervised process exits and the scan times out.
 Dev17 added the Apache-2.0
 license for original code only.
 The installed macOS 1.0.0-rc15 baseline is separate. Do not replace it
@@ -59,7 +61,7 @@ covers macOS and a local Debian container. It does not establish native
 Windows, x86-64, other Linux distributions or security equivalence across
 all hosts. Earlier offline setup tests passed on those ARM64 environments; Mac outbound
 attempts were not fully observed. See [setup and recovery](docs/experimental-setup.md)
-and [archive checksums](docs/licensing.md#dev20-packaging).
+and [archive checksums](docs/licensing.md#dev21-packaging).
 Verify the exact archive before use in a disposable account. Rebuilding
 may change the SBOM serial number and timestamp, and thus the archive hash.
 

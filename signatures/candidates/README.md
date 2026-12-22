@@ -3,7 +3,7 @@
 **2026-12-13 · PREPARED / PENDING_REVIEW. Do not install.** No approval,
 trusted publisher signature or independent pack digest exists. These files
 are outside app/, rules/ and the wheel and source allowlists. They must
-stay out of releases. This private register records factual identifiers and
+stay out of releases. This inactive register records factual identifiers and
 review notes, not upstream articles, vendor rule bodies or malware.
 
 ## Acquisition and deduplication

@@ -100,7 +100,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E04 | Resolve redistribution rights for each deliverable | P | BLOCKED | C13–14 |
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
 | E06 | Review repository and full history for sensitive content | 83e76af [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
-| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review) | IN_PROGRESS | Personal address excluded by owner directive; verify server retention and final artifacts |
+| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review) | IN_PROGRESS | Owner accepted retained historical GitHub contact metadata for source visibility only; final artifacts pending |
 | E08 | Validate README, threat model and prominent unsupported scope | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
 | E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 83e76af [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | Owner directive, 2026-12-21; [scope](../qualification-plan.md) | SATISFIED | Public GitHub visibility and macOS release authorized; privacy, rights and build gates remain independent |

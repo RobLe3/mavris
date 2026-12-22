@@ -1,4 +1,4 @@
-# Private component and release review
+# Source licensing and binary release review
 
 On 21 December 2026 the owner confirmed rights and approved [Apache-2.0](../LICENSE)
 for original MAVRIS code only. Separate third-party rights and binary
@@ -9,7 +9,7 @@ The evidence generator does not grant release approval.
 ## Reproduce the local evidence
 
 Use an isolated development environment installed from the reviewed
-Mac arm64 runtime lock. Run from the trusted private checkout, not a
+Mac arm64 runtime lock. Run from the trusted source checkout, not a
 model directory. The script requires the pinned CycloneDX Python library
 11.14.0, packaging 26.4, packageurl-python 0.17.6 and /usr/bin/xmllint.
 It verifies approved wheel bytes before reading ZIP contents, does not
@@ -1221,3 +1221,19 @@ reviewed Mach-O command differences and all bytes through the start of
 each signature region, and rejects nine synthetic changes across the
 three pairs. It does not authenticate code signatures, rebuild GCC,
 execute either library or prove the exact compiler used to build SciPy.
+
+## Dev21 packaging
+
+22 December 2026 · Source preview. These SHA-256 values identify local
+test builds, not signed downloads. The source and wheel allowlist checks
+passed and all 212 listed review files matched their recorded hashes.
+The native redistribution gates remain open.
+
+| Artifact | SHA-256 |
+|---|---|
+| Source distribution | `ae741cfe160599fc55b594e2bb5f26a263792f6c27ac7468d7c13c6357a424ed` |
+| Wheel | `5b8647addd1fae20c1c4a48193c83bed0385a0479308048112c833dc0d73ce19` |
+| Setup script (checkout) | `fc22268a42b17ead5f0baa377a86627008f224c93b58c05e87566b0adf29ad6a` |
+| macOS ARM64 experimental archive | `e91f9667624e162598a27062e6015c280d03fafd3a2720e59de57057689eed64` |
+| Linux ARM64 experimental archive | `3ca10dee5ba2f78077d683b11937c67fc8f4e4705d2d8b1eed4b9ff892ffd436` |
+| Review SHA256SUMS | `2f431f360af635759bafd1a0786f45dc9c2efd4aa6d00e83d75f0e0172e0b2fd` |
