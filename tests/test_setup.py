@@ -139,7 +139,7 @@ class SetupTests(unittest.TestCase):
             self.assertEqual(verify(), {"notices": 1, "native": 1})
 
     def test_staged_native_notices(self):
-        for system, count in (("darwin", 10), ("linux", 8)):
+        for system, count in (("darwin", 11), ("linux", 9)):
             originals = setup.native_notices(system)
             self.assertEqual(len(originals), count)
             with (

@@ -827,6 +827,13 @@ YARA_ENGINE_SOURCE = (
     "https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/"
 )
 YARA_ENGINE_NOTICES = {
+    "bison": (
+        "LICENSES/YARA-Bison.txt",
+        "47db0792b66dd6025894c7fce39fce9e5304345230f584e167473bca62788d5e",
+        YARA_ENGINE_SOURCE + "libyara/grammar.c#L1-L32",
+        "GPL-3.0-or-later WITH Bison-exception-2.2",
+        "Free Software Foundation; generated parser skeleton only, not the engine or binding",
+    ),
     "lexer_headers": (
         "LICENSES/YARA-Lexer.txt",
         "543a9c5ddfd5e71dd12f6ee10940c94409797733c29a20ec5df58e4e232e774a",

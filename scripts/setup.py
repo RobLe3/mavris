@@ -46,6 +46,7 @@ LOCKS = {
 
 # Independently pinned supplemental texts, not a package-wide license grant.
 COMMON_NOTICES = {
+    "47db0792b66dd6025894c7fce39fce9e5304345230f584e167473bca62788d5e": "YARA-Bison.txt",
     "a1f30b77c01e0995fa32a00119e00749e8731ee8a3c4c3549bce74083c72b0b6": "CRC32C-1.1.2.txt",
     "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a": "OpenSSL-3.5.0.txt",
     "f8f613eea25f7b460e4ccd867df72a75156bffb2dcb522655e9a61fcdcd0daa1": "YARA-Authors.txt",

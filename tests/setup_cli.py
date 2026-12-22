@@ -587,10 +587,11 @@ with tempfile.TemporaryDirectory() as tmp:
         return {path.name: path.read_bytes() for path in supplemental.iterdir()}
 
     notices = notice_snapshot()
-    assert len(notices) == (10 if sys.platform == "darwin" else 8)
+    assert len(notices) == (11 if sys.platform == "darwin" else 9)
     for name, data in notices.items():
         assert (repo / "LICENSES" / name).read_bytes() == data
     (supplemental / "YARA-Authors.txt").unlink()
+    (supplemental / "YARA-Bison.txt").unlink()
     (current / "bin/mavris").unlink()
     if args.previous_yara:
         extension = next(

@@ -81,6 +81,17 @@ def check_inputs(work, link):
         path = (work / row["archive_path"]).resolve(strict=True)
         assert path.is_relative_to(work)
         assert hashlib.sha256(path.read_bytes()).hexdigest() == row["sha256"]
+    notice = (inventory.parents[1] / "LICENSES/YARA-Bison.txt").read_bytes()
+    parsers = [
+        row["archive_path"] for row in rows if row["source_notice"] == "bison-exception"
+    ]
+    assert len(parsers) == 6
+    for name in parsers:
+        assert expected[name] > 0
+        prefix = b"".join((work / name).read_bytes().splitlines(True)[:32])
+        if name.endswith(".h"):
+            prefix = prefix.replace(b"Bison interface", b"Bison implementation", 1)
+        assert prefix == notice
     objects = list(work.glob("build/**/*.o"))
     assert len(objects) == len([x for x in link.split() if x.endswith(b".o")]) == 55
     counts = Counter()

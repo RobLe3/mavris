@@ -169,10 +169,10 @@ not install them.
 
 | ARM64 target | Shared notices | Additional target-specific notices |
 |---|---|---|
-| macOS | CRC32C, OpenSSL 3.5.0 and five YARA credits and notices | libquadmath license text and two Sun notices |
-| Linux | Same seven texts | OpenSSL 1.1.1w |
+| macOS | CRC32C, OpenSSL 3.5.0 and six YARA credits and notices | libquadmath license text and two Sun notices |
+| Linux | Same eight texts | OpenSSL 1.1.1w |
 
-These references document the [native dependency review](licensing.md#dev39-packaging).
+These references document the [native dependency review](licensing.md#generated-yara-parser-notices).
 They do not resolve whether every notice applies to the shipped binary
 or whether all redistribution conditions have been met.
 

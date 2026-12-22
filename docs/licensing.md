@@ -2250,6 +2250,10 @@ and verification of installation, repair and rollback.
 
 ## Dev39 packaging
 
+The [parser notice revision](#generated-yara-parser-notices) supersedes
+the archive, setup and manifest hashes below. The wheel and source
+distribution remain unchanged.
+
 **22 December 2026 · Unsigned test builds only.** Compare an authorized
 test archive against a separately trusted copy of this record before
 extraction. The table identifies the builds. It does not authenticate
@@ -3012,3 +3016,38 @@ Separate negative controls appended one byte to the candidate YARA wheel,
 the application archive and the Hatchling wheel in turn. All three inputs
 were refused. This demonstrates repeatability on the tested host, not
 independent build attestation, redistributability or a qualified installer.
+
+### Generated YARA parser notices
+
+The [six generated parser files](../results/mac-yara-source-scope-dev34.tsv)
+in the YARA source input carry the Free Software Foundation's Bison notice.
+The [preserved text](../LICENSES/YARA-Bison.txt) is the first 32 lines
+of [grammar.c](https://github.com/VirusTotal/yara/blob/7ff39042be5c63682a037e13a75221d59393cf8b/libyara/grammar.c#L1-L32).
+All three C prefixes matched byte for byte. The three headers say
+“interface” instead of “implementation” in the description. The
+[reproduction test](../tests/mac_yara_build.py) checked all six against
+the compiler inputs in two fresh local builds.
+
+The [Bison exception](https://spdx.org/licenses/Bison-exception-2.2.html)
+concerns incorporating the skeleton into a larger work, with a specific
+restriction for parser generators. The inventory records
+`GPL-3.0-or-later WITH Bison-exception-2.2` for the skeleton alone.
+MAVRIS uses YARA to scan data, not to generate parsers. This source
+reference does not identify the exact inputs of every published wheel.
+The Mac ARM64 and both Linux inventories and their CycloneDX reports
+carry this reference. The Windows candidate lacks the corresponding
+binary evidence and does not inherit that attribution by assumption.
+
+**22 December 2026 · dev39 unsigned local rebuild.** Only the additional
+notice, setup script, inventory, SBOM and manifest changed inside each
+ARM64 archive. All 222 outer checksums matched, six CycloneDX XML files
+validated and 596 text records passed the privacy check. Dependency wheels
+were checked by lock only. The 51 release tests and the targeted staging
+test passed. These checks do not authorize redistribution.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `7873441bf1b462871604e8596b604a6653bef47b26ce2629c9e3bf3a4df75fe7` |
+| Linux ARM64 experimental archive | `e8f6631d57583dc9ec9a7e24d63c550c58732d1a56edaacc4656aaacabf290ac` |
+| Checkout setup script | `73d0324430c2b2cb6d92e17684ba89d856bef95b88488169dffd85c8322810b2` |
+| Review SHA256SUMS | `68aa782e18d651df8d4f84d10abd6892f00dd56251a43e3a73b739f1840840b3` |
