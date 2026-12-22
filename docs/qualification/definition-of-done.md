@@ -88,7 +88,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | C17 | Verify independent installation, CLI, configuration and operation from README | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Both experimental ARM64 archives; repeat for new targets |
 | C18 | Document security, limitations and supported platforms | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | No native Windows or x86-64 claims |
 | C19 | Test troubleshooting and recovery instructions | 77f99f2 [recovery controls](../experimental-setup.md#recovery-controls) | SATISFIED | Mac and Debian container ARM64 setup only; repeat for each additional target |
-| C20 | Verify qualified artifacts match one release and contain only approved files | 08fa403 package_contents.py, fbb1ff4 test_release.py | IN_PROGRESS | Private candidate only |
+| C20 | Verify qualified artifacts match one release and contain only approved files | 08fa403 package_contents.py, fbb1ff4 test_release.py, [dev31 rebuild](../licensing.md#dev31-rebuild-and-privacy-check) | IN_PROGRESS | Private candidate only |
 | D01 | Freeze independently labeled inert cases and applicable capabilities | f5b5b76 [D01 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
 | D02 | Execute four matched conditions with versions and configurations | 27b0388 [D02 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
 | D03 | Calculate category-specific detection and coverage metrics | 27b0388 [D03 evidence](../../results/comparison-dev1.md) | SATISFIED | — |
@@ -100,7 +100,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | E04 | Resolve redistribution rights for each deliverable | P | BLOCKED | C13–14 |
 | E05 | Verify final release artifacts | P | NOT_STARTED | C20 |
 | E06 | Review repository and full history for sensitive content | 83e76af [reachable history review](#private-release-review) | SATISFIED | Repeat on exact publication revision and every new ref |
-| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review) | IN_PROGRESS | Owner accepted retained historical GitHub contact metadata for source visibility only; final artifacts pending |
+| E07 | Confirm no private data in release, history, logs or examples | 83e76af [identity review](#private-release-review), [dev31 artifacts](../licensing.md#dev31-rebuild-and-privacy-check) | IN_PROGRESS | Owner accepted retained historical GitHub contact metadata for source visibility only; final artifacts pending |
 | E08 | Validate README, threat model and prominent unsupported scope | 39d614e [packaged instructions](../platform-support.md#scope-and-packaged-instructions) | SATISFIED | Private dev7 scope only; repeat before publication |
 | E09 | Verify SECURITY.md reporting process, release notes and consistent version identity | 83e76af [intake and version check](#private-release-review) | SATISFIED | Private dev7 only; revalidate before a release or visibility change |
 | E10 | Obtain explicit owner authorization for public release | Owner directive, 2026-12-21; [scope](../qualification-plan.md) | SATISFIED | Public GitHub visibility and macOS release authorized; privacy, rights and build gates remain independent |

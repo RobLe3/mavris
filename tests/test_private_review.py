@@ -60,6 +60,85 @@ class PrivateReview(unittest.TestCase):
             review.inspect(b"guide.svg", b"100644", b'<a href="./model-audit"/>')
         review.inspect(b"test.py", b"100644", b"model-audit --doctor")
 
+    def test_artifact_checks(self):
+        import io
+        import tarfile
+        import zipfile
+        import setup
+
+        def sha(data):
+            return hashlib.sha256(data).hexdigest()
+
+        def manifest(files):
+            return "".join(
+                f"{sha(data)}  {name}\n" for name, data in files.items()
+            ).encode()
+
+        with tempfile.TemporaryDirectory() as work:
+            folder = Path(work)
+            prefix = "mavris-" + setup.VERSION
+            app = folder / setup.WHEEL
+            with zipfile.ZipFile(app, "w") as archive:
+                archive.writestr("mavris/__init__.py", b"# inert")
+
+            def pack(name, files, uid=0):
+                with tarfile.open(folder / (name + ".tar.gz"), "w:gz") as archive:
+                    for member, data in files.items():
+                        info = tarfile.TarInfo(name + "/" + member)
+                        info.size = len(data)
+                        info.uid = uid
+                        archive.addfile(info, io.BytesIO(data))
+
+            def run():
+                files = {
+                    p.relative_to(folder).as_posix(): p.read_bytes()
+                    for p in folder.rglob("*")
+                    if p.is_file() and p.name != "SHA256SUMS"
+                }
+                sums = manifest(files)
+                (folder / "SHA256SUMS").write_bytes(sums)
+                review.artifact_review(folder, sha(sums))
+
+            member = "wheels/" + setup.WHEEL
+            docs = {"SBOM.cdx.json": b"{}", "inventory.json": b"{}"}
+            for profile in ("macos-arm64", "linux-arm64"):
+                (folder / profile).mkdir()
+                for key, value in docs.items():
+                    (folder / profile / key).write_bytes(value)
+                files = {member: app.read_bytes(), **docs}
+                bundle = prefix + "-" + profile + "-experimental"
+                pack(bundle, {**files, "SHA256SUMS": manifest(files)})
+
+            with (
+                patch.object(setup, "DIGEST", sha(app.read_bytes())),
+                patch.object(setup, "pins", return_value=[]),
+            ):
+                pack(prefix, {"README.md": b"clean"})
+                run()
+                with self.assertRaises(ValueError):
+                    review.artifact_review(folder, "0" * 64)
+                for name, uid in (
+                    ("reports/private.json", 0),
+                    ("../escape", 0),
+                    ("README.md", 501),
+                ):
+                    pack(prefix, {name: b"synthetic"}, uid)
+                    with self.assertRaises(ValueError):
+                        run()
+                marker = b"github_token = gh" + b"p_" + sha(b"not real")[:36].encode()
+                pack(prefix, {"README.md": marker})
+                with self.assertRaisesRegex(ValueError, "secret check"):
+                    run()
+                pack(prefix, {"README.md": b"clean"})
+                for changed in ({member: b"wrong"}, {"inventory.json": b"mismatch"}):
+                    altered = {**files, **changed}
+                    pack(bundle, {**altered, "SHA256SUMS": manifest(altered)})
+                    with self.assertRaises(ValueError):
+                        run()
+                pack(bundle, {**files, "SHA256SUMS": b""})
+                with self.assertRaises(ValueError):
+                    run()
+
     def test_staged_and_deleted_history(self):
         with tempfile.TemporaryDirectory() as work:
             root = Path(work).resolve()

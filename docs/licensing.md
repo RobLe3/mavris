@@ -1633,3 +1633,49 @@ remains open. No scanner dependency changed.
 | macOS ARM64 experimental archive | `250a6ba47040e129117fcaa0fe84b2ff098505ace4d0a510d7a6cd3eb3a0f306` |
 | Linux ARM64 experimental archive | `42a03ae0682ee603994a419e127803c668aca108b785512c7f2ac4901a6855a7` |
 | Review SHA256SUMS | `279dc3d98f3a9e9f44ea17688e12cf1275831a5bc9b53f808a60fa220788ca85` |
+
+### Dev31 rebuild and privacy check
+
+22 December 2026 · A second build from a clean Git export of f678619
+used the same Apple Silicon host, build environment and locked wheel
+inputs with network access denied. It reproduced the source distribution
+and wheel byte for byte. Of 214 outer manifest entries, 200 matched. The
+12 CycloneDX JSON and XML files differed only in serial number and
+timestamp. The two offline archives differed in content only in the
+JSON SBOM and the inner manifest reflecting that change. The full set is
+**not** byte-reproducible. This comparison does not establish independent
+build provenance or cross-host reproducibility.
+
+The [release check](../scripts/private_review.py) read each build without
+extracting or running the archived files. For the original candidate:
+
+    python3.12 -IB scripts/private_review.py --artifacts evidence/review92 \
+      279dc3d98f3a9e9f44ea17688e12cf1275831a5bc9b53f808a60fa220788ca85
+
+Use a trusted checkout and the independently recorded digest for the exact
+build under review. The second local manifest digest was
+`87932b7066514d4b965710b4213ce74dbb52056118cc5cbdba44c4af8ec220f6`.
+This mode complements the package allowlist and Git history checks; it
+does not run them. Never use a digest from an untrusted archive as proof
+of origin.
+
+Each pass verified the outer file set, both inner manifests, the bundled
+wheels against the application pin and platform locks, and the bundled
+inventories and SBOMs against their respective outer files. It checked
+573 text records per build, including repeated copies, for excluded paths,
+local home markers and Gitleaks matches. It checked tar ownership fields
+and rejected links. Dependency wheels were compared as whole files, not
+recursively searched for secrets.
+
+Seven initial Gitleaks matches traced to two generated inventory lines.
+The values matched the SHA-256 digests of the license-expression 30.4.4
+`license_key_index.json.ABOUT` and Windows multidict 7.2.1
+`_testcapi.cp312-win_amd64.pyd` members in the locked wheels. Only the
+exact line hashes in inventory files are excepted from the secret scan.
+No other matches remained. This does not rule out unrecognized secrets,
+other private information, or sensitive data in a future release.
+
+[Regression controls](../tests/test_private_review.py) cover a clean
+synthetic build, wrong manifest digest, private and escaping paths,
+owner metadata, synthetic token, substituted wheel, divergent inventory
+and incorrect inner manifest. Both candidates remain unsigned and private.
