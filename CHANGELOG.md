@@ -4,6 +4,13 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev36 · source preview
+
+- Keep managed Mac installations on their enrolled registry. Stop an
+  unmanaged wheel if an XDG override would redirect macOS state.
+- Check local dependency hashes during setup dry runs. Report missing
+  offline inputs before building. Retain native reference notices.
+
 ## 1.1.0.dev35 · source preview
 
 - Verify the YARA extension and bundled libcrypto by SHA-256, including

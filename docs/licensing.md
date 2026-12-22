@@ -2248,6 +2248,31 @@ still requires a reviewed build and delivery path, native license review,
 and verification of installation, repair and rollback.
 
 
+## Dev36 packaging
+
+**22 December 2026 · Unsigned test builds only.** Compare an authorized
+test archive against a separately trusted copy of this record before
+extraction. The table identifies the builds. It does not authenticate
+the publisher or grant redistribution approval.
+
+| Artifact | SHA-256 |
+|---|---|
+| macOS ARM64 experimental archive | `2e533c439d06c90f45afbae3763058a17f32b9e89326cabbbcb386aaf682549a` |
+| Linux ARM64 experimental archive | `a6708baf409fc00ae45234a70c8eac18a6fd2ea115495abf91952b66e6b31747` |
+| Wheel | `9b8715871dcf237f776243c2bf27efa701ede9bb8faf491833f3e489183055b6` |
+| Source distribution | `bbb41e1bb80c69a9c914cf5681fe0f0de7985276d2edeb602c68d7acd09f1c0e` |
+| Checkout setup script | `f74e297a10d466a952b833010f910ff6e857883a893309d9cade1224176d0939` |
+| Review SHA256SUMS | `bdce7aae5e7a51e1e142f6587b4508146e2fb11a6fecfd9927429b14a02d3c15` |
+
+All 221 manifest entries matched. The local review checked 593 text
+records. It verified dependency wheels against their locks, not by
+reviewing their code. The 22 December PyPI advisory snapshot returned
+zero matches and no unresolved versions across 97 releases. The separate
+[native library comparison](#openssl-advisory-comparison) reproduced the
+dev35 results byte for byte, including the outstanding OpenSSL matches.
+The [Mac registry fix](experimental-setup.md#dev36-mac-state-selection)
+does not address those advisories.
+
 ## Dev35 packaging
 
 **22 December 2026 · Unsigned test builds only.** Compare an authorized

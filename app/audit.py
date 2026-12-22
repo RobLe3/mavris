@@ -17,7 +17,7 @@ else:
 
 CODE = MODULE if __package__ else MODULE.parent
 BASE = None if __package__ else state_dir(CODE)
-APP = "1.1.0.dev35"
+APP = "1.1.0.dev36"
 WORKER = MODULE / "worker.py"
 EXIT = {"PASS": 0, "REVIEW": 10, "BLOCK": 20, "INCOMPLETE": 30, "INVENTORY": 0}
 
@@ -1987,6 +1987,9 @@ def locked_request(args):
 def entry():
     try:
         sys.exit(main())
+    except host.MacStateOverride:
+        say("Unexpected macOS data directory. Check XDG_DATA_HOME and locate your existing registry before retrying. No state was selected.")
+        sys.exit(40)
     except host.BindingError:
         say("Managed state binding mismatch. Restore the original home, data directory and registry before retrying.")
         sys.exit(40)

@@ -65,7 +65,7 @@ never substitute a locally computed digest just to bypass a mismatch.
 
 ## Private offline archives
 
-The two [internal ARM64 archives](licensing.md#dev35-packaging)
+The two [internal ARM64 archives](licensing.md#dev36-packaging)
 include MAVRIS, all locked scanner wheels, rules and default configuration.
 No source checkout or network download is needed at installation time.
 The host still needs CPython 3.12 and the native prerequisites above.
@@ -73,8 +73,8 @@ Use only a disposable account, not the rc15 workstation installation.
 These unsigned test artifacts are not cleared for distribution.
 
 1. Select the matching archive. On macOS use
-   `shasum -a 256 mavris-1.1.0.dev35-macos-arm64-experimental.tar.gz`;
-   on Linux use `sha256sum mavris-1.1.0.dev35-linux-arm64-experimental.tar.gz`.
+   `shasum -a 256 mavris-1.1.0.dev36-macos-arm64-experimental.tar.gz`;
+   on Linux use `sha256sum mavris-1.1.0.dev36-linux-arm64-experimental.tar.gz`.
    Compare against the exact trusted review record **before extraction**.
    Stop on mismatch. The inner manifest cannot authenticate its own installer.
 2. Extract into a fresh user-only directory. Open the extracted directory
@@ -125,7 +125,7 @@ If you already have the matching private application wheel, you only
 need the runtime dependencies. Add `--dry-run` to check without installing:
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev35-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev36-py3-none-any.whl
 
 Repeat --wheelhouse for separate directories. To build from source offline,
 omit --wheel and include the eight build dependencies in the wheelhouse.
@@ -169,7 +169,7 @@ not install them.
 | macOS | CRC32C, OpenSSL 3.5.0 and five YARA credits and notices | libquadmath license text and two Sun notices |
 | Linux | Same seven texts | OpenSSL 1.1.1w |
 
-These references document the [native dependency review](licensing.md#dev35-packaging).
+These references document the [native dependency review](licensing.md#dev36-packaging).
 They do not resolve whether every notice applies to the shipped binary
 or whether all redistribution conditions have been met.
 
@@ -212,6 +212,22 @@ Only an unactivated staging environment can initialize a missing registry.
 The source deployment and unmanaged development wheels do not use this
 enrollment mechanism.
 
+### Dev36 Mac state selection
+
+On macOS, the installer registers the database under
+`~/Library/Application Support/mavris/`. A managed wheel verifies that
+binding even if your shell sets `XDG_DATA_HOME`. A standalone wheel has
+no such binding. If the setting points elsewhere, the command stops
+with exit 40 instead of creating another history.
+
+If you used a standalone wheel before dev36, check
+`~/Library/Application Support/mavris/registry.sqlite3` and, if set,
+`$XDG_DATA_HOME/mavris/registry.sqlite3` before changing the setting. If only the
+standard location contains your history, try
+`env -u XDG_DATA_HOME mavris --history`. If you find two histories or
+only a custom one, keep both directories intact. This preview cannot
+merge or migrate them. Linux still respects its original XDG location.
+
 If startup returns 40 after an environment change, check HOME and, on Linux,
 XDG_DATA_HOME against the original installation. Restore those settings
 and the original file at its enrolled path. Run `mavris --doctor` and
@@ -224,6 +240,16 @@ markers, purge data or retry with a different prefix.
 The check guards against accidental substitution. It is not a content
 digest, proof against inode reuse or atomic protection against concurrent
 replacement. It cannot protect against someone who controls the account.
+
+**Verification on 22 December 2026.** In a temporary Mac home directory,
+three standalone doctor runs used the default path, a custom XDG path,
+then the default path again. Dev35 returned 0 each time and left two
+databases. Dev36 returned 0, 40, 0 and left one. The
+[wheel test](../tests/wheel_cli.py) also checks history and signature
+listing before an alternate directory can be created. The
+[upgrade test](../tests/setup_cli.py) checks managed history through
+`mavris` and `python -m mavris`, and doctor through `model-audit`,
+with the override set. All three kept the registered location.
 
 ### Uninstall choices
 
@@ -285,7 +311,7 @@ Use the default uninstall to retain the data instead.
 
 ## Reproduce the lifecycle test
 
-    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev35-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py /path/to/mavris-1.1.0.dev36-py3-none-any.whl /path/to/wheels
 
 The test creates its own home, prefix and synthetic inputs. Without --previous it
 exercises same-version replacement. See the [dev2 upgrade](#dev2-upgrade) below. It needs room for three environments
@@ -294,7 +320,7 @@ and temporary staging. Use only a reviewed candidate and approved wheel set.
 To test a **live download** from the pinned wheel URLs, explicitly pass
 `--download-source` instead of `--previous`:
 
-    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev35-py3-none-any.whl /path/to/wheels
+    python3.12 -IB tests/setup_cli.py --download-source /path/to/mavris-1.1.0.dev36-py3-none-any.whl /path/to/wheels
 
 Only the initial interactive install uses the network. The test answers
 the confirmation prompt and supplies no wheel, wheelhouse or offline flag
@@ -459,7 +485,7 @@ Never use setup to change a model or bypass an isolation failure.
 |---|---|
 | Unsupported interpreter, architecture or native prerequisite | Run `./install.sh --dry-run` and follow [prerequisite diagnostics](#source-checkout). A supported host must pass preflight before installation. Windows and Intel are not tested targets. |
 | Unsafe directory permissions or owner | Stop. Setup refuses linked, shared-writable or differently owned installation directories. If you have the original Mac installation, leave its commands and registry alone. For a first preview use a clean non-administrator account, then retry `./install.sh --dry-run`. Do not change permissions recursively. |
-| Missing wheel or digest mismatch | Stop. Reacquire the approved set through a trusted channel. Check the [release record](licensing.md#dev35-packaging). Retry only with a verified set. Do not edit pins. |
+| Missing wheel or digest mismatch | Stop. Reacquire the approved set through a trusted channel. Check the [release record](licensing.md#dev36-packaging). Retry only with a verified set. Do not edit pins. |
 | Doctor reports `yara-python native files` | A scanner file is missing or differs from the reviewed build. This is an installation problem, not a finding about the model. [Check and recover the installation](#recover-a-damaged-scanner) before relying on a previous PASS. |
 | Command conflict or missing command | Check `command -v mavris` and `command -v model-audit`. Do not overwrite another program. Use the absolute managed path printed by setup. For a missing managed launcher run `./install.sh --repair` then `mavris --doctor`. |
 | Active audit or failed upgrade | Let the audit finish. Never remove the lock. After a rejected activation verify the previous command and history. For invalid TOML restore your own last known valid configuration, check `mavris --history`, then retry `./install.sh --upgrade`. Verify doctor and compare prior reports. |

@@ -270,6 +270,10 @@ def managed_binding(state):
         raise BindingError() from exc
 
 
+class MacStateOverride(RuntimeError):
+    """The unmanaged wheel would select an unexpected macOS data root."""
+
+
 def package_state(code, *, existing_wheel=False):
     """Separate wheel assets and user state. Never fork an existing registry."""
     from platformdirs import PlatformDirs
@@ -277,7 +281,13 @@ def package_state(code, *, existing_wheel=False):
     if sys.prefix == sys.base_prefix:
         raise RuntimeError("an isolated application environment is required")
     legacy = Path.home() / ".local/share/model-audit"
-    fresh = PlatformDirs("mavris", appauthor=False).user_data_path
+    selected = PlatformDirs("mavris", appauthor=False).user_data_path
+    # The Mac installer always enrolls Application Support. platformdirs can
+    # honor an XDG override even on Mac. Never initialize a second registry
+    # or consult the alternate location to decide which history to use.
+    fresh = Path.home() / "Library/Application Support/mavris" if sys.platform == "darwin" else selected
+    if selected != fresh and not managed_binding(fresh):
+        raise MacStateOverride()
     if existing_wheel:
         # Signature management must not initialize a new registry or use legacy data.
         if sys.platform == "darwin" and (legacy.is_symlink() or legacy.exists()):

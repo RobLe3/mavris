@@ -58,6 +58,15 @@ with tempfile.TemporaryDirectory() as work:
     assert (state / "config.toml").read_bytes() == (
         root / "config.example.toml"
     ).read_bytes()
+    if sys.platform == "darwin":
+        alternate = home / "other data"
+        env["XDG_DATA_HOME"] = str(alternate)
+        for index, flags in enumerate((["--doctor"], ["--history"], ["signatures", "list"])):
+            assert b"XDG_DATA_HOME" in cli(index, 40, *flags)
+            assert not alternate.exists()
+        del env["XDG_DATA_HOME"]
+        cli(0, 0, "--doctor")
+        assert list(home.rglob("registry.sqlite3")) == [state / "registry.sqlite3"]
     package = home / "fixture α"
     package.mkdir()
     model = package / "fixture.gguf"
@@ -251,7 +260,7 @@ with tempfile.TemporaryDirectory() as work:
         fixture.setUp()
         fixture.rule.update(value="0" * 64, confidence="HIGH", format="any")
         db = sqlite3.connect(state / "registry.sqlite3")
-        store = R.PackRegistry(db, "1.1.0.dev35")
+        store = R.PackRegistry(db, "1.1.0.dev36")
         scan = ["--new", "--model", str(package)]
         cli(0, 0, *scan)
         assert report(9)["summary"]["PASS"] == 1

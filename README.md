@@ -21,7 +21,7 @@ looks suspicious and what still needs checking. The model never has to run.
 
 [Get started](#install) · [Check one model](#check-one-model) · [Compare tools](#how-mavris-compares) · [Features](#how-mavris-works) · [Roadmap](#whats-planned) · [Contribute](#how-to-help)
 
-> **Source preview · 1.1.0.dev35** — Apple Silicon first. Use a disposable
+> **Source preview · 1.1.0.dev36** — Apple Silicon first. Use a disposable
 > account for preview builds. [Native dependency advisories](docs/licensing.md#openssl-advisory-comparison)
 > remain under review. No binary release or package download is available.
 > Already using the qualified Mac baseline? Keep it and [start here](#check-one-model).
@@ -223,13 +223,13 @@ Use python.org on macOS or your distribution's CPython and venv packages
 on Linux. No inference runtime is required.
 
 **Offline testing only.** No archive is distributed here. If you have an authorized test build, select the matching file below. Compare the output
-with the independently obtained [build checksum record](docs/licensing.md#dev35-packaging)
+with the independently obtained [build checksum record](docs/licensing.md#dev36-packaging)
 **before** extracting into a new private directory. Stop on any mismatch.
 
     # macOS
-    shasum -a 256 mavris-1.1.0.dev35-macos-arm64-experimental.tar.gz
+    shasum -a 256 mavris-1.1.0.dev36-macos-arm64-experimental.tar.gz
     # Linux
-    sha256sum mavris-1.1.0.dev35-linux-arm64-experimental.tar.gz
+    sha256sum mavris-1.1.0.dev36-linux-arm64-experimental.tar.gz
 
 Open the extracted directory in Bash or Zsh. Keep its contents unchanged.
 The archive supplies the application, scanner wheels, rules and defaults.
@@ -251,7 +251,7 @@ checkout, replace the install line with the following command. The directory
 must contain every approved runtime wheel for your platform.
 
     ./install.sh --yes --offline --wheelhouse /path/to/wheels \
-        --wheel /path/to/mavris-1.1.0.dev35-py3-none-any.whl
+        --wheel /path/to/mavris-1.1.0.dev36-py3-none-any.whl
 
 **Maintenance.** From the verified archive use one operation at a time:
 `./install.sh --upgrade`, `./install.sh --repair` or
@@ -477,6 +477,10 @@ Both commands live in `~/.local/bin`. If this directory is not on PATH, use
 `"$HOME/.local/bin/mavris"`. No alias is required. Existing installations
 keep state and their dependency environment at `~/.local/share/model-audit/`.
 New macOS installations use `~/Library/Application Support/mavris/`.
+On Mac, managed installs keep that location even if a shell sets
+`XDG_DATA_HOME`. A standalone wheel stops if the setting would redirect
+its registry. If you previously used a custom directory, locate your
+original history before retrying. Do not initialize a replacement database.
 Linux uses `$XDG_DATA_HOME/mavris/` or `~/.local/share/mavris/`.
 Managed installations check the enrolled directory and database
 file identity before opening audit history. If a command reports a binding

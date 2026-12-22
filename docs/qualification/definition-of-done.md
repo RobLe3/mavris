@@ -68,7 +68,7 @@ limits and sanitized evidence. Keep private operational evidence local.
 | B11 | Execute all 25 applicable portability cases per target | P portability matrix | IN_PROGRESS | Shared tests do not establish native equivalence |
 | B12 | Publish tested, untested and unsupported target states | [Host status](../platform-support.md) | SATISFIED | Update with every claim |
 | B13 | Verify TARGETED freshness and stale/unverified property labels | 7b72793 T138–142, rules_cli.py; ADR-006 | SATISFIED | Also exercised in both arm64 wheels at a8505c1; repeat on other targets |
-| B14 | Preserve macOS installation compatibility | M migration, R | SATISFIED | Retest upon package changes |
+| B14 | Preserve macOS installation compatibility | M migration, R, [dev36 state checks](../experimental-setup.md#dev36-mac-state-selection) | SATISFIED | Retest upon package changes |
 | C01 | Validate prerequisites and diagnose failures without escalation | 7c33717 [prerequisite controls](../experimental-setup.md#prerequisite-verification--7c33717) | SATISFIED | Current ARM64 installer targets only; wider qualification under C11 |
 | C02 | Install per-user from pinned artifacts automatically | 992449b [setup_cli.py](../experimental-setup.md#test-record--992449b) | SATISFIED | Offline private installs on both arm64 test targets; [live Mac source install](../experimental-setup.md#live-source-installation-on-apple-silicon) passed, Linux live path untested |
 | C03 | Run mavris from arbitrary cwd | M migration | SATISFIED | — |

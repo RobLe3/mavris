@@ -510,6 +510,13 @@ with tempfile.TemporaryDirectory() as tmp:
     # a different home or with a different data directory.
     alternate = home / "alternative Ω"
     alternate.mkdir(mode=0o700)
+    if sys.platform == "darwin":
+        env["XDG_DATA_HOME"] = str(alternate)
+        assert run(["mavris", "--history"]) == before
+        assert run(["model-audit", "--doctor"]) == doctor
+        assert run([current / "bin/python", "-IB", "-m", "mavris", "--history"]) == before
+        assert not list(alternate.iterdir())
+        del env["XDG_DATA_HOME"]
     for variable in ["HOME", "XDG_DATA_HOME"] if sys.platform == "linux" else ["HOME"]:
         saved_env = env.copy()
         env[variable] = str(alternate)

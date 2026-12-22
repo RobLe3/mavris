@@ -1,10 +1,14 @@
-# MAVRIS 1.1.0.dev35 · source preview
+# MAVRIS 1.1.0.dev36 · source preview
 
 **Source only.** There is no stable release, signed installer or public
 package download. [Install from a reviewed checkout](README.md#install)
 in a clean user account. Keep an existing legacy Mac deployment in place.
 
 ## What changed
+
+On macOS, managed installations keep their enrolled history even when
+a shell sets XDG_DATA_HOME. Standalone wheels refuse a conflicting
+location instead of creating another registry. No records are migrated.
 
 MAVRIS checks the YARA extension and its bundled libcrypto against pinned
 SHA-256 digests before scanner use and cache reuse. On a mismatch,
@@ -71,7 +75,7 @@ ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
 Do not treat matching results as proof of equivalent isolation.
 
-The [archive checksums](docs/licensing.md#dev35-packaging) identify unsigned
+The [archive checksums](docs/licensing.md#dev36-packaging) identify unsigned
 test builds. Native dependency review and Mac installer-wide observation
 of network attempts remain open. No production trust keys or candidate
 intelligence are activated by this preview.

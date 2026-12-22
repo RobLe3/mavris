@@ -1134,3 +1134,32 @@ The Linux observer detected the grandchild control and no covered
 installation network attempts. That observation does not extend to
 macOS. See [build checksums](licensing.md#dev35-packaging). These tests
 do not qualify other architectures or native Windows.
+
+## Dev36 state selection and upgrade
+
+The [Mac registry check](experimental-setup.md#dev36-mac-state-selection)
+uses disposable homes. It neither migrates nor qualifies a change to an
+existing legacy installation. On macOS 27.3 ARM64 with CPython 3.12.8,
+172/172 shared tests, 32/32 applicable evidence tests (Linux resolver
+skipped), 33/33 setup tests and 46/46 release tests passed.
+
+The [dev36 wheel](licensing.md#dev36-packaging) passed 33/33 signature
+tests on each of macOS ARM64 (CPython 3.12.16) and Debian 13 ARM64
+(container, CPython 3.12.13). The 29 normalized CLI records matched byte
+for byte across these two targets, retaining the [earlier comparison
+digest](#dev28-arm64-equivalence). Both managed upgrades from dev35
+preserved history through failed activation, interrupted staging, repair
+and default uninstall. Linux continued to reject a changed data root.
+These are targeted Linux checks, not a repeat of the entire dev35 suite.
+
+On Mac, offline installation from the checkout took 21.92 seconds in
+one fresh home with local wheels. Both commands produced identical doctor
+output from outside the checkout. Uninstall left one registry. The Mac
+archive passed the nested network controls and offline repair after a
+missing native library. Those controls test enforcement, not a complete
+trace of connection attempts.
+
+The Linux ARM64 archive passed the offline removal test, including reset,
+history retention on reinstall, refusal checks and explicit removal of
+synthetic history. The loopback control connected before filtering and
+was terminated after filtering. Neither archive is approved for release.
