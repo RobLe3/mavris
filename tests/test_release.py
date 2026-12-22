@@ -12,6 +12,7 @@ import zipfile
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
 import release_evidence as release
 import native_links
+import native_advisories
 
 
 def record(archive, corrupt=False):
@@ -29,6 +30,38 @@ def record(archive, corrupt=False):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_native_advisory_bounds(self):
+        compare = native_advisories.compare
+        page = (
+            '<h2 id="CVE-2000-0000">CVE-2000-0000</h2>'
+            '<span>Severity</span></div><div class="col-span-5">Low</div>'
+            '<span>Affected</span><ul><li>from 3.5.1 before 3.5.10 </li></ul>'
+        )
+        for version, expected in (("3.5.0", False), ("3.5.1", True),
+                                  ("3.5.9", True), ("3.5.10", False)):
+            rows = compare("3.5", version, page, 1)
+            self.assertIs(rows["CVE-2000-0000"]["in_range"], expected)
+        for bad in (
+            page + page,
+            page.replace("before", "through"),
+            page.replace("3.5.10", "3.5.0"),
+            page.replace("3.5.10", "3.6.1"),
+            page.replace("</ul>", "<li>unknown</li></ul>"),
+            page.replace("Low", "Unknown"),
+        ):
+            with self.assertRaises(RuntimeError):
+                compare("3.5", "3.5.1", bad, bad.count("<h2"))
+        with self.assertRaises(RuntimeError):
+            compare("3.5", "3.5.1", page, 2)
+
+    def test_native_legacy_patch_order(self):
+        sequence = ["1.1.1", "1.1.1a", "1.1.1w", "1.1.1z", "1.1.1za", "1.1.1zk"]
+        keys = [native_advisories.order("1.1.1", v) for v in sequence]
+        self.assertTrue(all(a < b for a, b in zip(keys, keys[1:])))
+        for bad in ("1.1.1rc1", "1.1.1aa", "1.1.2", "1.1.10"):
+            with self.assertRaises(RuntimeError):
+                native_advisories.order("1.1.1", bad)
+
     def test_release_closure_excludes_disconnected_pins(self):
         rows = {
             "mavris": dict(version="1", requires=['scanner; extra == "scanners"']),

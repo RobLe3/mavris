@@ -1403,3 +1403,50 @@ manifest entries matched. These checks do not clear native redistribution.
 | macOS ARM64 experimental archive | `113d57eeee5c02899bdb6fe8b615e6bec3f55f9ba65cfdfc4714dc1793311c3d` |
 | Linux ARM64 experimental archive | `dd8de0bb4cec6c9a4e4711d59dc3db6d7ff23a8754f985e511e0dd58ac65d69f` |
 | Review SHA256SUMS | `edf1ecdd841bf183942195afba167c912e2a154c24b74abe1e317fc0ac263ad1` |
+
+### OpenSSL advisory comparison
+
+**Keep the binary release on hold.** The YARA wheels contain native
+libraries whose OpenSSL version markers fall inside published advisory
+ranges. This is separate from checking the Python dependency names and
+versions against OSV. It is not evidence that a specific issue can be
+triggered through MAVRIS or that an incident occurred.
+
+22 December 2026 · [Exact matches and member digests](../results/native-advisories-dev26.json).
+The counts are per marker and series, not per installation. A single
+advisory may affect more than one series. Severity comes from OpenSSL.
+
+| Pinned component | Version marker | Entries checked | High | Moderate | Low |
+|---|---|---:|---:|---:|---:|
+| Mac ARM64 yara-python libcrypto | [3.5.0](https://openssl-library.org/news/vulnerabilities-3.5/) | 74 | 3 | 11 | 60 |
+| Both Linux yara-python libcrypto files | [1.1.1w](https://openssl-library.org/news/vulnerabilities-1.1.1/) | 66 | 2 | 2 | 30 |
+| cryptography extensions in all four inventories | [4.1.1](https://openssl-library.org/news/vulnerabilities-4.1/) | 16 | 0 | 0 | 0 |
+
+For Mac review, prioritize [CVE-2025-15467](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2025-15467),
+[CVE-2026-45447](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2026-45447)
+and [CVE-2026-84782](https://openssl-library.org/news/vulnerabilities-3.5/#CVE-2026-84782).
+The latter two ranges also include 1.1.1w. Determine patch status and
+applicability from build evidence or qualify a replacement before release.
+The Mac YARA reference is to libcrypto, not an entire OpenSSL installation.
+Some entries may concern other components. The Windows YARA candidate has
+no reviewed OpenSSL marker and is **not assessed** here. Zero matches for
+4.1.1 apply only to these pages and ranges.
+
+To reproduce, save the three linked OpenSSL series pages as raw HTML named
+`3.5.html`, `1.1.1.html` and `4.1.html` in a separate directory. Run in the
+release review environment against the four generated inventories:
+
+    python3.12 -IB scripts/native_advisories.py REVIEW_DIRECTORY VENDOR_PAGES
+
+The [offline checker](../scripts/native_advisories.py) pins each page's
+digest and record count. A changed page requires review, not a silent
+refresh. It checks the target lock, wheel, member and recorded marker.
+Ranges include the lower bound and exclude the upper bound. An exit of
+20 indicates a range match, 30 an incomplete comparison and 0 no matches
+within scope. These are review-tool statuses, not model decisions.
+
+The network-denied run returned 20. Two identical positive controls
+surrounded five rejected inputs: altered marker, missing native member,
+wrong platform wheel, missing package and modified vendor page. Each
+returned 30 without a partial result. The release suite passed 29 tests.
+Result SHA-256: `b6156519e7d8edf51ba373860a833f5c0b67612d2f7f3ee908d13891687e9bfc`.

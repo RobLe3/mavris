@@ -31,6 +31,12 @@ substituting another registry or editing its binding.
 
 ## Limits
 
+Use a disposable account for evaluation. The Mac and Linux YARA wheels
+include native libraries with OpenSSL version markers that [match published
+advisory ranges](docs/licensing.md#openssl-advisory-comparison). We have
+not verified all patches or which issues apply to MAVRIS. Keep these
+preview builds out of production.
+
 Apple Silicon and Linux ARM64 are experimental. A [comparison on two
 ARM64 environments](docs/platform-support.md#dev24-arm64-equivalence)
 does not establish native Windows, Intel Mac or Linux x86-64 support.
