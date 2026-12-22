@@ -2212,6 +2212,49 @@ the publisher or grant redistribution approval.
 
 | Artifact | SHA-256 |
 |---|---|
+| macOS ARM64 experimental archive | `20e824f0859a2703964209e071c9779614e7d262ddcc20ead87715f619ec2ad8` |
+| Linux ARM64 experimental archive | `63f6a58079124dcbc86d2d5ac46bbadd6ba73960035f8a57b6c650c12885deae` |
+| Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |
+| Source distribution | `05b2695294d720bb8a3b0f0f8e0534162d7a07dd0269ad61da46955c85489b87` |
+| Checkout setup script | `e2fc3e4741734c22f3d7053ce0391bba39467b0b8cf2c5760acc6d3e4f328f83` |
+| Review SHA256SUMS | `f0440c12ccc95897f79985f2b04d796f2a9b9e36171cc9db66138f2f58693f7c` |
+
+### Linux native notice coverage
+
+Both Linux inventories and CycloneDX reports now associate every
+[private companion](#dev35-linux-companion-libraries) with a notice:
+six files on ARM64 and eight in the x86-64 candidate. The generator
+checks exact wheel and member digests. A reference records what the
+source or wheel declares, not permission to redistribute a binary.
+
+| Wheel | Notice matched to the library | Limit |
+|---|---|---|
+| NumPy 2.5.5 | LICENSE.txt lines 40–44, 76–80 and 131–135 name OpenBLAS, LAPACK and the GCC runtime for the same OpenBLAS file pattern. | Separate declarations, not a single license for the library. |
+| SciPy 1.18.1 | LICENSE.txt lines 41–45 and 77–81 cover the OpenBLAS filename. | The libgfortran and libquadmath patterns on lines 133 and 918 end in `.so`. They do not literally match the versioned filenames. Those records retain the reference and an unresolved status without assigning terms. |
+| google-crc32c 1.9.1 | The offline ARM64 archive adds the unmodified [CRC32C component notice](#crc32c-source-notice), separate from the Python wrapper. | The wrapper's [manylinux script](https://github.com/googleapis/google-cloud-python/blob/bcd86daa8d18df77ecf9f05d1538a8ccc81b9b10/packages/google-crc32c/scripts/manylinux/build_on_centos.sh#L33-L44) requests a shared library and [bundles dependencies](https://github.com/googleapis/google-cloud-python/blob/bcd86daa8d18df77ecf9f05d1538a8ccc81b9b10/packages/google-crc32c/scripts/manylinux/build_on_centos.sh#L80-L83). That does not independently identify every binary input. |
+
+All 41 release tests passed. Six XML SBOMs validated, all 221 manifest
+entries matched and the private-content check covered 593 text records.
+Dependency wheels were checked against locks only. Compared with the
+previous archives, the Linux member changes were the CRC32C notice,
+inventory, SBOM and manifest. Only the SBOM and manifest changed on Mac.
+The [advisory comparison](#openssl-advisory-comparison) still returned 20.
+
+Both revised ARM64 archives passed offline setup, doctor, synthetic
+template checks, refusal to reuse a PASS with a missing scanner library,
+repair, fresh verification and default removal. The Mac rehearsal checked
+235 entries and the Linux rehearsal 233, each with 90 dependency wheels.
+The Linux observer detected both grandchild controls and no covered
+notifications during the exercise. Full Mac process-tree observation
+remains open. No x86-64 installer was built or run.
+
+### First dev35 archives · hashes superseded
+
+The original runtime measurements and removal checks used these files.
+Keep their identifiers for comparison, not for new installations.
+
+| Artifact | SHA-256 |
+|---|---|
 | macOS ARM64 experimental archive | `aef6ce18731f9c7844f15640c27c3d21f2087c1bccdcf8456e3ddca3c7337437` |
 | Linux ARM64 experimental archive | `56d11a636272f5827487219cb739addd9fd3b401d92a35a99f1516a38353964d` |
 | Wheel | `01006d47d9f1437cf5b2822de4fd819e079f58fbc4e6470102f64da89d0fff8b` |

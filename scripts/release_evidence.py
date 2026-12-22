@@ -433,9 +433,21 @@ def wheel(path, expected, source, out, *, target=None, allowed=None, layout=None
         quadmath_notice(ROOT, out)
     elif name == "google-crc32c" and target == "darwin":
         native_notices = crc_mac_evidence(expected, native, ROOT, out)
+    elif target in ("linux", "linux-x86_64") and name in (
+        "numpy",
+        "scipy",
+        "google-crc32c",
+    ):
+        native_notices = linux_companion_evidence(
+            target, name, expected, native, notices, ROOT, out
+        )
     declared = declaration(meta)
     gaps = ["redistribution review pending"]
-    if name == "scipy" and native_notices:
+    if name == "scipy" and target in ("linux", "linux-x86_64"):
+        gaps.append(
+            "Runtime notice patterns end in .so, not the versioned filenames; scope unresolved"
+        )
+    if name == "scipy" and target == "darwin" and native_notices:
         gaps.append(
             "libquadmath notice names .so, not the bundled .dylib; scope unresolved"
         )
@@ -532,7 +544,7 @@ CRYPTO_NOTICES = {
 
 # File patterns in the pinned macOS wheel notice, not inferred library licenses.
 SCIPY_MAC_WHEEL = "7bbf207c4453ce1ad2e00b17313852b33310b83090c2311bdaf97f93c0380d12"
-SCIPY_MAC_LICENSE = "scipy-1.18.1.dist-info/LICENSE.txt"
+SCIPY_LICENSE = "scipy-1.18.1.dist-info/LICENSE.txt"
 SCIPY_MAC_NOTICE = "09a1b9e19573045b0784a181cc4bef677039d4f2111631c747bf72b7f19017d4"
 SCIPY_MAC_LIBS = {
     "scipy/.dylibs/libgcc_s.1.1.dylib": "76ef5f8847dbf656bc2b2cb91f8a08f47589259151e809b11fb30334485503a9",
@@ -582,13 +594,128 @@ def quadmath_notice(root, out):
         component_notice(root / path, checksum, out)
 
 
+# Bind exact wheel and companion bytes, not just package versions.
+LINUX_COMPANIONS = {
+    "3c085faa2cfa879c5141df483f836f4d691045a078224a670fa570fa01612d89": [
+        "linux",
+        "scipy",
+        {
+            "scipy.libs/libgfortran-daac5196-038a5e3c.so.5.0.0": "23ee0d91d5786961b0dfbc201a82e6bc8c832b8bf450b56e918a574269a57400",
+            "scipy.libs/libgfortran-e1b7dfc8.so.5.0.0": "296e40e3d92d0c4377e1f8b40a929045fee6bc5686226faf940fc824e469a7be",
+            "scipy.libs/libscipy_openblas-b7e2810b.so": "5d4ef10608de957609e27942c23e092ce27415dc8394a796d014633ae2995f82",
+        },
+    ],
+    "a0750f2156d53446caca85663d0b65d67214e1664b9050454a731ea1418d176a": [
+        "linux",
+        "numpy",
+        {
+            "numpy.libs/libscipy_openblas64_-1b7162d6.so": "c962048ac62c54f6d3ff043ac8d1ab5cab40f47d6da5695c6845af6e2e5a3756"
+        },
+    ],
+    "9d97071f0e4d2b148a17c090a64c613ea28b89bd29332c7c4a2233423f1ae3d2": [
+        "linux",
+        "google-crc32c",
+        {
+            "google_crc32c.libs/libcrc32c-f753397d.so.1.1.0": "fd2682bece699d22b24ba7490766b89abb74ea7d88dd7b445f1a64fe59ab9887"
+        },
+    ],
+    "f55fa87b6c612ecd6b058f167c53231b1d14e412efe361d3d6e38b3631c73218": [
+        "linux-x86_64",
+        "scipy",
+        {
+            "scipy.libs/libgfortran-040039e1-0352e75f.so.5.0.0": "c6090048eccc763522c12ef016f81da6b627cb3a044f55cf0479a839c41c0980",
+            "scipy.libs/libgfortran-83c28eba.so.5.0.0": "468e71e59e1d784821a76702e5ecd1e0dbcfc024499f74a552d1bea4b26f27ad",
+            "scipy.libs/libquadmath-2284e583.so.0.0.0": "a9307bbaa353623fa014e8b682d50c4629f5e5c7d61daa9a8652f7d165cd421a",
+            "scipy.libs/libquadmath-96973f99-934c22de.so.0.0.0": "6ed5137f412781ad7863439fb543613f620b43c32b63292a0029246162f5bbc6",
+            "scipy.libs/libscipy_openblas-5f890258.so": "2a5b4c1a6311873c59132b2ceaaf3c26258a17350b7cd27ea8782a47e3322981",
+        },
+    ],
+    "704d819265e5d1064d932968e9ee85fff2103ccc78c05b878c06943ba27b8507": [
+        "linux-x86_64",
+        "numpy",
+        {
+            "numpy.libs/libscipy_openblas64_-4b78795a.so": "ad494a874a8241624183202c0313c67605d648c3b3d6807d899bd6b350347472"
+        },
+    ],
+    "b2372ace4ce7947677e4fed33d779f6453f8f924ba55091ece544048c026a02d": [
+        "linux-x86_64",
+        "google-crc32c",
+        {
+            "google_crc32c.libs/libcrc32c-7ebc40c5.so.1.1.0": "c6af5a9217f060d8414cee338944e7170611f71d6c6521e05e374fbd11466e07"
+        },
+    ],
+}
+
+LINUX_MATH_NOTICES = {
+    "scipy": (
+        SCIPY_LICENSE,
+        "17e7db9ffa4913121fa2df484633a362456a482da736c99db4711a98473770ea",
+    ),
+    "numpy": (
+        "numpy-2.5.5.dist-info/licenses/LICENSE.txt",
+        "8c3433f4b8b93e30a2b54a376ef8d0576a3e1e8d14b14eb288da0a75e0c99627",
+    ),
+}
+
+
+def linux_companion_evidence(target, name, wheel_digest, native, notices, root, out):
+    """Report wheel notice declarations separately from binary provenance."""
+    profile = LINUX_COMPANIONS.get(wheel_digest)
+    require(
+        profile and profile[:2] == [target, name], "Unreviewed Linux companion wheel"
+    )
+    libs = {k: v for k, v in native.items() if ".libs/" in k}
+    require(libs == profile[2], "Linux companion set changed")
+    if name == "google-crc32c":
+        (library,) = libs
+        return crc_notice(library, root, out)
+    path, checksum = LINUX_MATH_NOTICES[name]
+    require(notices.get(path) == checksum, "Linux math notice changed")
+    records = {}
+    for member in libs:
+        if "/libscipy_openblas" in member:
+            # The pinned NumPy notice additionally lists GCC's runtime
+            # against the same pattern. Do not combine into one SPDX claim.
+            records[member] = dict(
+                source=path
+                + (":40-44,76-80,131-135" if name == "numpy" else ":41-45,77-81"),
+                notice_sha256=checksum,
+                notice_pattern=name + ".libs/libscipy_openblas*.so",
+                openblas_terms="BSD-3-Clause",
+                lapack_terms="BSD-3-Clause-Open-MPI",
+                scope="Wheel notice patterns match; build provenance and redistribution unresolved",
+            )
+            if name == "numpy":
+                records[member]["gcc_runtime_terms"] = (
+                    "GPL-3.0-or-later WITH GCC-exception-3.1"
+                )
+        else:
+            quad = "/libquadmath" in member
+            require(
+                name == "scipy" and (quad or "/libgfortran" in member),
+                "Unreviewed Linux runtime",
+            )
+            records[member] = dict(
+                source=path + (":917-921" if quad else ":132-136"),
+                notice_sha256=checksum,
+                notice_pattern="scipy.libs/"
+                + ("libquadmath*.so" if quad else "libgfortran*.so"),
+                scope="UNRESOLVED: notice glob ending in .so does not match versioned filename",
+            )
+    return records
+
+
 def crc_mac_evidence(wheel_digest, native, root, out):
     require(wheel_digest == CRC_MAC_WHEEL, "Unreviewed macOS CRC32C wheel")
     libs = {k: v for k, v in native.items() if k.endswith(".dylib")}
     require(libs == {CRC_MAC_MEMBER: CRC_MAC_HASH}, "CRC32C library set changed")
+    return crc_notice(CRC_MAC_MEMBER, root, out)
+
+
+def crc_notice(member, root, out):
     component_notice(root / CRC_PATH, CRC_NOTICE, out)
     return {
-        CRC_MAC_MEMBER: dict(
+        member: dict(
             source="https://github.com/google/crc32c/blob/02e65f4fd3065d27b2e29324800ca6d04df16126/LICENSE",
             wrapper_source="https://github.com/googleapis/google-cloud-python/tree/bcd86daa8d18df77ecf9f05d1538a8ccc81b9b10/packages/google-crc32c",
             notice_sha256=CRC_NOTICE,
@@ -600,14 +727,14 @@ def crc_mac_evidence(wheel_digest, native, root, out):
 
 def scipy_mac_evidence(wheel_digest, native, notices):
     require(wheel_digest == SCIPY_MAC_WHEEL, "Unreviewed macOS SciPy wheel")
-    require(notices.get(SCIPY_MAC_LICENSE) == SCIPY_MAC_NOTICE, "SciPy notice changed")
+    require(notices.get(SCIPY_LICENSE) == SCIPY_MAC_NOTICE, "SciPy notice changed")
     libs = {k: v for k, v in native.items() if k.endswith(".dylib")}
     require(libs == SCIPY_MAC_LIBS, "SciPy runtime library set changed")
     evidence = {}
     for member in libs:
         quad = member.endswith("/libquadmath.0.dylib")
         evidence[member] = dict(
-            source=SCIPY_MAC_LICENSE + (":917-921" if quad else ":132-136"),
+            source=SCIPY_LICENSE + (":917-921" if quad else ":132-136"),
             notice_sha256=SCIPY_MAC_NOTICE,
             scope="UNRESOLVED: notice glob libquadmath*.so does not cover .dylib"
             if quad

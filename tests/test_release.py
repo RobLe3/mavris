@@ -226,7 +226,7 @@ class EvidenceTests(unittest.TestCase):
     def test_scipy_mac_runtime_notice_scope(self):
         libs = release.SCIPY_MAC_LIBS
         wheel = release.SCIPY_MAC_WHEEL
-        notices = {release.SCIPY_MAC_LICENSE: release.SCIPY_MAC_NOTICE}
+        notices = {release.SCIPY_LICENSE: release.SCIPY_MAC_NOTICE}
         records = release.scipy_mac_evidence(wheel, libs, notices)
         self.assertEqual(set(records), set(libs))
         for name, row in records.items():
@@ -265,6 +265,58 @@ class EvidenceTests(unittest.TestCase):
             self.assertEqual(record[member]["terms"], "BSD-3-Clause")
             self.assertEqual(output.read_bytes(), (release.ROOT / release.CRC_PATH).read_bytes())
 
+    def test_linux_companion_declarations(self):
+        from fnmatch import fnmatchcase
+
+        with tempfile.TemporaryDirectory() as work:
+            out = Path(work)
+            (out / "LICENSES").mkdir()
+            counts = {}
+            for pin, (target, package, libs) in release.LINUX_COMPANIONS.items():
+                notices = {}
+                if package != "google-crc32c":
+                    path, sha = release.LINUX_MATH_NOTICES[package]
+                    notices[path] = sha
+
+                def review(system=target, members=libs, texts=notices):
+                    return release.linux_companion_evidence(
+                        system, package, pin, members, texts, release.ROOT, out
+                    )
+
+                rows = review()
+                self.assertEqual(set(rows), set(libs))
+                counts[target, package] = len(rows)
+                for member, note in rows.items():
+                    if package == "google-crc32c":
+                        self.assertEqual(note["notice_sha256"], release.CRC_NOTICE)
+                        self.assertEqual(note["terms"], "BSD-3-Clause")
+                    elif fnmatchcase(member, note["notice_pattern"]):
+                        self.assertIn("openblas", member)
+                        self.assertEqual(
+                            "gcc_runtime_terms" in note, package == "numpy"
+                        )
+                        self.assertIn("lapack_terms", note)
+                    else:
+                        self.assertIn(".so.", member)
+                        self.assertIn("UNRESOLVED", note["scope"])
+                        self.assertNotIn("terms", note)
+                for files in (
+                    {},
+                    {**libs, member: "0" * 64},
+                    {**libs, "x.libs/x.so": "1" * 64},
+                ):
+                    with self.assertRaises(RuntimeError):
+                        review(members=files)
+                with self.assertRaises(RuntimeError):
+                    review(system="darwin")
+                if notices:
+                    with self.assertRaises(RuntimeError):
+                        review(texts={path: "f" * 64})
+            for target, n in (("linux", 3), ("linux-x86_64", 5)):
+                self.assertEqual(counts[target, "scipy"], n)
+                self.assertEqual(counts[target, "numpy"], 1)
+                self.assertEqual(counts[target, "google-crc32c"], 1)
+
     def test_quadmath_supplement_matches_source_only(self):
         with tempfile.TemporaryDirectory() as work:
             folder = Path(work)
@@ -286,7 +338,7 @@ class EvidenceTests(unittest.TestCase):
         rows = release.scipy_mac_evidence(
             release.SCIPY_MAC_WHEEL,
             release.SCIPY_MAC_LIBS,
-            {release.SCIPY_MAC_LICENSE: release.SCIPY_MAC_NOTICE},
+            {release.SCIPY_LICENSE: release.SCIPY_MAC_NOTICE},
         )
         self.assertEqual(len(release.QUADMATH_SUN), 2)
         with tempfile.TemporaryDirectory() as work:
@@ -312,11 +364,11 @@ class EvidenceTests(unittest.TestCase):
     def test_scipy_mac_rejects_substitutions(self):
         libs = release.SCIPY_MAC_LIBS
         wheel = release.SCIPY_MAC_WHEEL
-        notices = {release.SCIPY_MAC_LICENSE: release.SCIPY_MAC_NOTICE}
+        notices = {release.SCIPY_LICENSE: release.SCIPY_MAC_NOTICE}
         for args in (
             ("0" * 64, libs, notices),
             (wheel, libs, {}),
-            (wheel, libs, {release.SCIPY_MAC_LICENSE: "0" * 64}),
+            (wheel, libs, {release.SCIPY_LICENSE: "0" * 64}),
             (wheel, {}, notices),
             (wheel, {**libs, next(iter(libs)): "0" * 64}, notices),
             (wheel, {**libs, "extra.dylib": "0" * 64}, notices),

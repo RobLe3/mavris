@@ -327,6 +327,29 @@ def exercise(archive, expected, root, removal, *, observe=None):
             extra == "32434afcc8666ba060e111d715bfdb6c2d5dd8a35fa4d3ab8ad67d8f850d2f2b"
         )
         assert digest(base / "LICENSES" / (extra + ".txt")) == extra
+    elif sys.platform == "linux" and (not dev or int(dev[1]) >= 35):
+        crc = inventory["google-crc32c"]["native_notices"]
+        (member,) = crc
+        assert member == "google_crc32c.libs/libcrc32c-f753397d.so.1.1.0"
+        assert crc[member]["notice_sha256"] == (
+            "a1f30b77c01e0995fa32a00119e00749e8731ee8a3c4c3549bce74083c72b0b6"
+        )
+        for package, count in (("numpy", 1), ("scipy", 3)):
+            row = inventory[package]
+            mapped = row["native_notices"]
+            assert len(mapped) == count
+            assert set(mapped) == {m for m in row["native"] if ".libs/" in m}
+            for name, note in mapped.items():
+                assert (
+                    note["notice_sha256"]
+                    == row["notices"][note["source"].split(":")[0]]
+                )
+                if name.endswith(".so"):
+                    assert note["openblas_terms"] == "BSD-3-Clause"
+                    assert note["lapack_terms"] == "BSD-3-Clause-Open-MPI"
+                    assert ("gcc_runtime_terms" in note) == (package == "numpy")
+                else:
+                    assert "UNRESOLVED" in note["scope"] and "terms" not in note
     for label, expected_hash in (
         (
             "sun_1993",
