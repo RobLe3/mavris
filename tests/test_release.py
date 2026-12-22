@@ -785,6 +785,61 @@ DynamicSection [ (2 entries)
             with self.assertRaises(RuntimeError):
                 native_links.elf_requirements(data, deps, fmt, arch)
 
+    def test_mac_symbol_providers(self):
+        dep = "@loader_path/yara_python.dylibs/libcrypto.3.dylib"
+        system = "/usr/lib/libSystem.B.dylib"
+        data = (
+            b"   (undefined) external _fixture (from libcrypto)\n"
+            b"   (undefined) external _other (from libSystem)\n"
+            b"   (undefined) external _PyLong_FromLong (dynamically looked up)\n"
+        )
+        read = native_links.mac_symbols
+        self.assertEqual(read(data, [dep, system]), {dep: {"_fixture"}})
+        for bad in (
+            b"",
+            data + data,
+            data.replace(b"libcrypto", b"unknown"),
+            data.replace(b"libcrypto", b"libSystem"),
+            data.replace(b"_PyLong_FromLong", b"_other_lookup"),
+            data.replace(b"external", b"weak external"),
+        ):
+            with self.assertRaises(RuntimeError):
+                read(bad, [dep, system])
+        with self.assertRaises(RuntimeError):
+            read(data, [dep, dep, system])
+        with self.assertRaises(RuntimeError):
+            read(data, [dep, system, "@loader_path/new.dylib"])
+
+    def test_mac_export_provider_match(self):
+        data = b"<stdin>:\n\nExports trie:\n0x0001  _one\n0x0002  _two [weak_def]\n"
+        read = native_links.mac_exports
+        self.assertEqual(read(data), {"_one", "_two"})
+        for bad in (
+            b"",
+            data.replace(b"_two", b"_one"),
+            data.replace(b"weak_def", b"re-export"),
+            data + b"unexpected\n",
+        ):
+            with self.assertRaises(RuntimeError):
+                read(bad)
+        needs = {"a": {"_one"}, "b": {"_two"}}
+        origin = dict(
+            member="main",
+            companions={"a": {"member": "left"}, "b": {"member": "right"}},
+            required_symbols=needs,
+        )
+        left = dict(member="left", exports={"_one"})
+        right = dict(member="right", exports={"_two"})
+        match = native_links.match_mac_symbols
+        match([origin, left, right])
+        for rows in (
+            [origin, dict(left, exports=set()), right],
+            [origin, dict(left, exports={"_two"}), dict(right, exports={"_one"})],
+            [dict(origin, required_symbols={"a": {"_one"}}), left, right],
+        ):
+            with self.assertRaises(RuntimeError):
+                match(rows)
+
     def test_mac_companion_binding(self):
         dep = "@loader_path/../.dylibs/libfixture.dylib"
         system = "/usr/lib/libSystem.B.dylib"

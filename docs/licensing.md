@@ -2354,6 +2354,40 @@ obligations or prove compatibility on macOS 15. The candidate still
 omits the hash module and PE Authenticode parser. The ordinary dev35
 runtime deliberately rejects this alternative build.
 
+### Dev35 Mac companion symbols
+
+All 179 named imports from the five bundled libraries had a corresponding
+export in the requested provider. This checks more than the library name:
+a correctly named library can still lack a function the caller expects.
+
+| ARM64 importer | Required provider | Names matched | Provider exports |
+|---|---|---:|---:|
+| SciPy ODR | libgfortran | 8/8 | 1,442 |
+| libgfortran | libquadmath | 36/36 | 107 |
+| libgfortran | libgcc_s | 19/19 | 120 |
+| Google CRC32C | libcrc32c | 1/1 | 4 |
+| YARA | libcrypto | 115/115 | 8,917 |
+
+On 22 December 2026 the [native import review](#native-import-evidence--dev6)
+used LLVM 23.1.8 on pinned wheel members. For importers with private
+dependencies it reads undefined symbols with `llvm-nm -m -u`, maps
+reviewed provider labels to full install names and checks the corresponding
+ARM64 export tries with `llvm-objdump --macho --exports-trie`. A symbol
+present only in another library does not count. System library exports and
+Python names looked up dynamically are outside this comparison.
+
+Two network-denied runs over all four profiles produced the same private
+JSON (SHA-256 `f44e3c27f0176dcb907aed8daf8f619eb6180e61b5540d7fbac7fe4b0e82fed6`).
+Removing the new Mac counts and llvm-nm digest reproduced the previous
+report's data. Apple's `/usr/bin/nm` on installed files with matching
+SHA-256 also confirmed the counts and provider matches. All 43 release
+tests passed, including denial of missing symbols and swapped providers.
+
+This is static evidence. It does not establish runtime binding, compatible
+argument types, exercised code paths or fixes for the
+[OpenSSL advisories](#openssl-advisory-comparison). The YARA wheel still
+depends on libcrypto.
+
 ### Dev35 Linux companion libraries
 
 On 22 December 2026, the [offline import review](../scripts/native_links.py)

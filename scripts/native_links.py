@@ -118,6 +118,79 @@ MAC_EXTERNAL = {
 }
 
 
+# llvm-nm abbreviates Mach-O install names. Bind only the reviewed labels;
+# don't guess where a dotted name or version suffix ends.
+MAC_LABELS = {
+    "@loader_path/../.dylibs/libgfortran.5.dylib": "libgfortran",
+    "@loader_path/libquadmath.0.dylib": "libquadmath",
+    "@loader_path/libgcc_s.1.1.dylib": "libgcc_s",
+    "@loader_path/.dylibs/libcrc32c.1.1.0.dylib": "libcrc32c.1",
+    "@loader_path/yara_python.dylibs/libcrypto.3.dylib": "libcrypto",
+    "/usr/lib/libSystem.B.dylib": "libSystem",
+    "/System/Library/Frameworks/Accelerate.framework/Versions/A/Accelerate": "Accelerate",
+}
+
+
+def mac_symbols(data, deps):
+    labels = {MAC_LABELS.get(dep): dep for dep in deps}
+    setup.require(
+        None not in labels and len(labels) == len(deps),
+        "Unknown or ambiguous Mac provider",
+    )
+    required = {dep: set() for dep in deps if dep not in MAC_EXTERNAL}
+    seen = set()
+    for line in data.decode("ascii").splitlines():
+        match = re.fullmatch(
+            r" +\(undefined\) external (\S+) \((?:from ([\w.]+)|dynamically looked up)\)",
+            line,
+        )
+        setup.require(match and match[1] not in seen, "Unexpected Mac undefined symbol")
+        symbol, label = match.groups()
+        seen.add(symbol)
+        if label is None:
+            setup.require(
+                symbol.startswith(("_Py", "__Py")), "Unexpected dynamic lookup"
+            )
+            continue
+        setup.require(label in labels, "Unexpected Mac symbol provider")
+        dep = labels[label]
+        if dep in required:
+            required[dep].add(symbol)
+    setup.require(
+        required and all(required.values()), "Missing private symbol requirements"
+    )
+    return required
+
+
+def mac_exports(data):
+    lines = data.decode("ascii").splitlines()
+    setup.require(
+        len(lines) > 3
+        and lines[0] in ("-:", "<stdin>:")
+        and lines[1:3] == ["", "Exports trie:"],
+        "Missing Mac export trie",
+    )
+    exports = set()
+    for line in lines[3:]:
+        match = re.fullmatch(r"0x[0-9A-Fa-f]+ +([^\s\[\]]+)(?: \[weak_def\])?", line)
+        setup.require(match and match[1] not in exports, "Unexpected Mac export")
+        exports.add(match[1])
+    return exports
+
+
+def match_mac_symbols(rows):
+    by_name = {r["member"]: r for r in rows}
+    for row in rows:
+        edges = row.get("companions", {})
+        needs = row.get("required_symbols", {})
+        setup.require(edges.keys() == needs.keys(), "Incomplete Mac symbol evidence")
+        for dep, edge in edges.items():
+            exports = by_name[edge["member"]].get("exports", set())
+            setup.require(
+                needs[dep] and needs[dep] <= exports, "Missing Mac companion symbol"
+            )
+
+
 def bind_macos(rows):
     """Match direct loader-relative names to pinned bytes, never the host."""
     members = {}
@@ -650,6 +723,28 @@ def inspect(tool, wheels, target):
                                 )
                                 deps = requirements.pop("imports")
                                 row.update(requirements)
+                                if any(d not in MAC_EXTERNAL for d in deps):
+                                    row["required_symbols"] = mac_symbols(
+                                        invoke(
+                                            tool.with_name("llvm-nm"),
+                                            ["--arch=arm64", "-m", "-u", "-"],
+                                            data,
+                                        ),
+                                        deps,
+                                    )
+                                if i.filename.endswith(".dylib"):
+                                    row["exports"] = mac_exports(
+                                        invoke(
+                                            tool.with_name("llvm-objdump"),
+                                            [
+                                                "--macho",
+                                                "--arch=arm64",
+                                                "--exports-trie",
+                                                "-",
+                                            ],
+                                            data,
+                                        )
+                                    )
                             else:
                                 deps = imports(
                                     invoke(tool, ["--needed-libs", "-"], data),
@@ -706,6 +801,7 @@ def inspect(tool, wheels, target):
         try:
             if target == "macos-arm64":
                 bind_macos(rows)
+                match_mac_symbols(rows)
             elif fmt.startswith("elf"):
                 bind_linux(rows, arch)
             else:
@@ -715,7 +811,7 @@ def inspect(tool, wheels, target):
                 if "imports" in row:
                     row.pop("companions", None)
                     row.update(status="UNRESOLVED", binding_error=str(err))
-    if target == "windows-x86_64":
+    if target in ("windows-x86_64", "macos-arm64"):
         for row in rows:
             if "exports" in row:
                 row["export_count"] = len(row.pop("exports"))
@@ -739,6 +835,11 @@ if __name__ == "__main__":
     version = invoke(tool, ["--version"], b"").decode("ascii").splitlines()[0]
     objdump = tool.with_name("llvm-objdump")
     ar = tool.with_name("llvm-ar")
+    nm = tool.with_name("llvm-nm")
+    setup.require(
+        version in invoke(nm, ["--version"], b"").decode("ascii").splitlines(),
+        "LLVM symbol tool must match",
+    )
     setup.require(
         version in invoke(ar, ["--version"], b"").decode("ascii").splitlines(),
         "LLVM archive tool must match",
@@ -755,6 +856,7 @@ if __name__ == "__main__":
                 tool_sha256=setup.digest(tool),
                 objdump_sha256=setup.digest(objdump),
                 ar_sha256=setup.digest(ar),
+                nm_sha256=setup.digest(nm),
                 targets=results,
             ),
             indent=2,
