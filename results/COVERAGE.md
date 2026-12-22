@@ -176,3 +176,51 @@ not a new set of acceptance criteria.
   scope. Preserve the broad scan and subsequent targeted comparisons as
   distinct evidence. The [release record](STATUS.md) and [operating guide](../README.md)
   describe the limits. Reopen affected rows if contradictory evidence emerges.
+
+## A18 review of dev39
+
+**22 December 2026 · [36ce4e6](https://github.com/RobLe3/mavris/commit/36ce4e6) ·
+Mac ARM64 wheel only.** The previous rc15 approval does not transfer.
+The [candidate rechecks](STATUS.md#dev39-mac-candidate-recheck) and
+[artifact record](../docs/licensing.md#dev39-packaging) identify what
+ran. Do not upgrade the original installation from this test wheel.
+
+* **Deployment and discovery (§§1–4, 17–18).** A01–06 and A15–17.
+  Both entry points and the installed modules were exercised outside
+  the checkout. The earlier discovery evidence covers the original
+  integrations. T177–179 and the [matched experiment](../docs/platform-support.md#dev39-loader-discovery)
+  address an IMPLEMENTATION_DEFECT: discovery omitted weightless
+  packages with escaped or late loader keys. The correction includes
+  those packages and preserves the ordinary-directory negative control.
+  The 38-root comparison is not a new whole-machine inventory.
+* **Inspection (§5 A–F, H and §16).** A06–11. The worker matches dev38.
+  T175–176 cover the token-field IMPLEMENTATION_DEFECT; the two local
+  full runs and the installed suite retain the structural, numerical,
+  serialization and template controls. Static dispatch remains limited
+  to the reviewed scanner classes. The earlier format and numerical
+  limitations still apply. Unsupported representations and inaccessible
+  files are not negative threat evidence.
+* **Trust and incident evidence (§5 G, §6).** A12 and A14. T14–15,
+  T28–29, T34–38 and T69–88 use independent fixture references, mock
+  responses and synthetic traces. The real sample still lacks trusted
+  references. No historical execution or attribution follows from
+  finding a loader or a process call.
+* **Decisions and evidence (§§7–13).** A03, A10–13 and A15. The
+  precedence check, full report reconciliation, incremental retry and
+  reuse cases and Quick non-approval controls passed. No earlier
+  report was rewritten. Comparing aggregate exit codes alone would
+  have missed the discovery defect.
+* **Safety and release (§§14–15, 19–21).** A07 and A18. Worker
+  isolation controls and resource regressions passed within their
+  documented limits. The strict installer experiment is now opt-in
+  because it disrupts desktop use. It did not establish the absence
+  of network attempts throughout installation. That is a separate
+  [C05 installation requirement](../docs/qualification/definition-of-done.md).
+
+**Disposition: IN_PROGRESS.** The two reproduced inspection defects are
+corrected in this wheel, not in deployed rc15. The Mac scanner still
+uses native components with [unresolved version matches](../docs/licensing.md#openssl-advisory-comparison).
+The release review needs evidence about the exact linked builds or a
+qualified replacement. A version match alone proves neither exploitation
+nor safety. Keep this candidate experimental; do not infer clearance
+from synthetic test counts or the number of models approved.

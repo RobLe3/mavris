@@ -37,13 +37,13 @@ limits and sanitized evidence. Keep private operational evidence local.
 
 | ID | Acceptance condition and verification method | Revision / evidence | Status | Missing evidence or blocker |
 |---|---|---|---|---|
-| A01 | Execute all 30 original scenarios successfully | RC15 and dev38 T01–30 | SATISFIED | — |
-| A02 | Run applicable shared regression suite without failures | RC15 136/136, dev38 installed 176/176, rule CLI | SATISFIED | — |
-| A03 | Detect report inconsistencies; reconcile actual completed runs | RC15 R 9/9; F, S, Y, Z, RC13–15 and dev38 reports | SATISFIED | — |
-| A04 | Verify installed commands from unrelated cwd and doctor | M migration; RC15 and dev38 installed CLI comparisons | SATISFIED | — |
+| A01 | Execute all 30 original scenarios successfully | RC15 and dev39 T01–30 | SATISFIED | — |
+| A02 | Run applicable shared regression suite without failures | RC15 136/136, dev39 installed 179/179, rule CLI | SATISFIED | — |
+| A03 | Detect report inconsistencies; reconcile actual completed runs | RC15 R 9/9; F, S, Y, Z, RC13–15 and dev39 reports | SATISFIED | — |
+| A04 | Verify installed commands from unrelated cwd and doctor | M migration; RC15 and dev39 installed CLI comparisons | SATISFIED | — |
 | A05 | Reconcile discovery, deduplication, shards and inventory limits | F, Z and RC14 inventory; RC15 T12–19,31–32,108–119,126–127,131–134, 7 LM entries | SATISFIED | — |
 | A06 | Exercise approved static scanners with inert and local inputs | S T01–11,66,100–103,111–112, targeted checks | SATISFIED | — |
-| A07 | Run positive/denial isolation controls and prove fail-closed behavior | RC15 and dev38 controls.py, T114–115,128–130 | SATISFIED | macOS profile only |
+| A07 | Run positive/denial isolation controls and prove fail-closed behavior | RC15 and dev39 controls.py, T114–115,128–130 | SATISFIED | macOS profile only |
 | A08 | Validate streaming digests, changes and invalidation on mutation | F independent hashes; M T14,20,104–105 | SATISFIED | — |
 | A09 | Verify applicable structural, numerical and quantization checks | Y T03–07,33,41,50–54,61–66,92–100,124–125; 69 headers and one full package | SATISFIED | Unsupported packing and architecture assumptions remain explicit |
 | A10 | Every failed or unsupported mandatory check stays visible | X T25–26,52,101,107,114,120–121 | SATISFIED | Tested rc10 contracts; new formats require fresh evidence |
@@ -52,9 +52,9 @@ limits and sanitized evidence. Keep private operational evidence local.
 | A13 | Verify metadata reuse, invalidation, resume and non-approving triage | M T21–24,45–49,55–60,89–91 | SATISFIED | rc15 Quick misses some markers at window boundaries; [dev37 checks](../platform-support.md#dev37-quick-windows) do not change installed rc15 |
 | A14 | Verify finding-specific correlation using inert authorized traces | M T28–29,77–88 | SATISFIED | Not host investigation |
 | A15 | Preserve existing configuration, registry, findings and reports | M, X, RC13, RC15 snapshot comparisons, R | SATISFIED | — |
-| A16 | Record final build-specific qualification and required targeted rechecks | F through RC15; e5579ec [dev38 Mac candidate](../../results/STATUS.md#dev38-mac-candidate-recheck) | SATISFIED | Dev38 wheel only. Reopen for material changes. No rc15 upgrade. |
-| A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117 | SATISFIED | Reopen for newly unclassified gaps |
-| A18 | Review all mandatory v1 requirements and close release-blocking defects | RC15 [requirements review](../../results/COVERAGE.md#a18--macos-engineering-qualification-13-december-2026) | IN_PROGRESS | Reopened: RC15 false PASS reproduced. Dev38 correction does not update the deployed baseline |
+| A16 | Record final build-specific qualification and required targeted rechecks | F through RC15; 36ce4e6 [dev39 Mac candidate](../../results/STATUS.md#dev39-mac-candidate-recheck) | SATISFIED | Dev39 wheel only. Reopen for material changes. No rc15 upgrade. |
+| A17 | Classify remaining observed gaps, link defects to corrections and retests | S coverage, T117, T175–179 | SATISFIED | Reopen for newly unclassified gaps |
+| A18 | Review all mandatory v1 requirements and close release-blocking defects | 36ce4e6 [Mac review](../../results/COVERAGE.md#a18-review-of-dev39) | IN_PROGRESS | Two inspection defects corrected in dev39. Native scanner advisory disposition remains open; rc15 unchanged. |
 | B01 | Run one OS-neutral security core without host commands in policy | e2c7b57 [shared policy](../platform-support.md#development-evidence--e2c7b57) | SATISFIED | Native target qualification separate |
 | B02 | Isolate locations, filesystem, evidence, resources and supervision behind adapters | 2b55a71 [mount policy](../platform-support.md#mount-policy-and-cache-links), T137, T149, 124026d [T152–154](../platform-support.md#discovery-snapshots), [timeout cleanup](../platform-support.md#timeout-cleanup-for-helpers-holding-a-pipe), d38e931 [Windows preflight](../platform-support.md#windows-discovery-preflight), 4378231 [adapter controls](../platform-support.md#dev33-adapter-verification) | SATISFIED | Adapter separation only; native Windows and additional targets gated separately |
 | B03 | Build sdist and wheel, verify both console names and python -m mavris | a8505c1 package_contents.py and wheel_cli.py | SATISFIED | Private experimental macOS and Linux arm64 builds |
