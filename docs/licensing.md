@@ -2225,3 +2225,47 @@ The runtime dependencies did not change. The native advisory comparison
 returned 20 with the same results as [the earlier review](../results/native-advisories-dev26.json).
 Verifying a scanner's bytes cannot resolve those advisory matches.
 See [native scanner checks](platform-support.md#dev35-native-scanner-checks).
+
+### Reproduce the Mac YARA trial
+
+This is a developer check for the [optimized candidate](#mac-yara-scanner-comparison),
+not an installation method. Use the already [reviewed source archive](#mac-yara-source-experiment)
+and build wheel, with their original filenames, in a local directory:
+
+- `yara_python-4.5.4.tar.gz`
+- `setuptools-84.2.1-py3-none-any.whl`
+
+From the trusted checkout on the same Apple Silicon toolchain, run:
+
+    /opt/homebrew/bin/python3.12 -IB tests/mac_yara_build.py /path/to/inputs
+
+The [reproduction test](../tests/mac_yara_build.py) checks both hashes
+before unpacking either input. It deliberately runs the pinned upstream
+build script and compiler, **not** an AI model or the resulting scanner.
+Each build uses a fresh temporary environment without pip. The Mac profile
+limits filesystem access, executable paths and network operations. Controls
+check a local write and read, refusal to read or overwrite a sibling marker,
+and loopback bind denial after an unrestricted bind succeeds. This is not
+a hermetic toolchain: the interpreter, system libraries, SDK and compiler
+come from the host. Temporary outputs are discarded.
+
+22 December 2026 · macOS 27.3, Homebrew CPython 3.12.16, Apple clang 21.
+Two clean builds in different directories, one with a space in its name,
+produced the same 205,095-byte wheel as candidate C. Each matched:
+
+| Object | SHA-256 |
+|---|---|
+| Local wheel | `8137e8ea42b266798d52358e3ea514b15be25474a368d71abb20e988f408ba63` |
+| Native extension | `bd55ddbd3487ac8ce367d4712517c62f2bed546f881e0aec620091028960e2e8` |
+
+With Clang's `-MMD` flag, each of the 55 linked objects had a dependency
+file from its actual compilation. All 130 [indexed source hashes and
+per-file counts](../results/mac-yara-source-scope-dev34.tsv) matched the
+earlier replay, including the 21 zero counts. The check counts the binding
+and files under `yara/`, not system headers or retained machine instructions.
+Changing one byte in either input separately stopped the test before build.
+
+This does not qualify the candidate for installation, resolve notice
+obligations or prove compatibility on macOS 15. The candidate still
+omits the hash module and PE Authenticode parser. The ordinary dev35
+runtime deliberately rejects this alternative build.
