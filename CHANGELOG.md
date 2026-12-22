@@ -4,6 +4,12 @@ These are engineering builds, not signed public releases.
 [Qualification status](docs/qualification/definition-of-done.md) is tracked
 separately from features. Earlier reports retain their original identities.
 
+## 1.1.0.dev39 · source preview
+
+- Keep weightless packages visible when custom-loader keys use JSON
+  escapes or occur after the first MiB. A partial read is not proof
+  that the configuration contains no loader reference.
+
 ## 1.1.0.dev38 · source preview
 
 - Fix a false PASS when Safetensors metadata used token field names.

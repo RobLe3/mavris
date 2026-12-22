@@ -11,6 +11,21 @@ WEIGHTS = set("gguf safetensors pt pth ckpt pkl pickle onnx npy npz bin".split()
 CODE = set("py js cjs mjs sh bash zsh dylib so rb ts lua command exe bat ps1".split())
 
 
+# Match only fixed ASCII key spellings or their JSON Unicode escapes.
+# Discovery selects a candidate; only the isolated worker interprets JSON.
+LOADER_KEYS = ("auto_map", "model_file", "custom_pipelines", "_auto_class")
+LOADER_KEY = re.compile(
+    (
+        r'"(?:'
+        + "|".join(
+            "".join(rf"(?:{c}|\\u(?i:{ord(c):04x}))" for c in name)
+            for name in LOADER_KEYS
+        )
+        + r')"\s*:'
+    ).encode("ascii")
+)
+
+
 def regular(p):
     return host.regular(p)
 
@@ -349,14 +364,17 @@ def discover(args, config, base):
                 if name not in names or not local(cfg):
                     continue
                 try:
-                    prefix = small(target(cfg))
+                    limit = (
+                        1 if getattr(args, "quick", False)
+                        else config.get("sidecar_mib", 32)
+                    ) << 20
+                    prefix = small(target(cfg), limit + 1)
                 except (OSError, RuntimeError, StopIteration):
                     errors.append(str(cfg) + " loader check unavailable")
                     continue
-                if re.search(
-                    rb'"(?:auto_map|model_file|custom_pipelines|_auto_class)"\s*:',
-                    prefix,
-                ):
+                # An incomplete prefix cannot prove a loader is absent.
+                # Retain an unresolved candidate for bounded worker inspection.
+                if len(prefix) > limit or LOADER_KEY.search(prefix):
                     loader_candidate = True
                     break
         inspect_helpers = loader_candidate or (

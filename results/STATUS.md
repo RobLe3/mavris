@@ -557,3 +557,58 @@ A16 applies only to this tested candidate. A18 still requires a separate
 decision on the Mac release. No installer qualification, model approval,
 registry migration or update to an existing installation follows from
 these checks.
+
+## Dev39 Mac candidate recheck
+
+**22 December 2026 · macOS 27.3 ARM64 · CPython 3.12.16.**
+The [dev39 wheel](../docs/licensing.md#dev39-packaging) changes discovery
+and the application version, not the inspection worker. The [matched
+loader fixtures](../docs/platform-support.md#dev39-loader-discovery)
+measure the new selection behavior directly. To check for unintended
+membership changes, dev38 and dev39 each inventoried the same 38 explicit
+local package directories selected from an earlier Quick run. Both
+reported 38 groups and the same 212 package, path and format associations
+with zero scope errors. This comparison cannot find locations missing
+from both inventories. It did not repeat the workstation-wide audit.
+
+The dev39 wheel repeated the two [Mac package checks](#dev38-mac-candidate-recheck).
+All six full fingerprints and both decisions still agreed with the original
+records. Full returned 10 for GGUF and 30 for the sharded package. Both
+full reports reconciled. Incremental inspection reused the former with
+zero bytes hashed and retried the latter. Both Quick results remained
+INCOMPLETE, not approvals. The six runs agreed with their SQLite summaries
+and model records and the escaped HTML model sections. Both commands
+returned identical help, doctor, history and findings output from outside
+the checkout. The pre-existing registry passed its integrity check and
+its fingerprint, the configuration and 104 reports remained unchanged.
+The inspection worker is byte-identical to dev38; the prior metadata-only
+observations are historical and are not counted as new inspections.
+
+The same 179 shared tests, including the original 30, passed without
+skips against the Mac checkout, installed Mac wheel and installed Debian
+13 ARM64 wheel (CPython 3.12.13). Both installed environments passed
+33 signature tests and produced identical output on the 30 normalized
+CLI comparisons (SHA-256 `b76cb6a54a8b2dca8792c0b0dfdffd7aa6be1df9e1a703a39b09e56aa90ddf10`).
+An earlier Linux test invocation selected source imports without the
+source tree and stopped before the signature tests. The final wheel run
+used `MAVRIS_TEST_WHEEL=1` for the signature suite and `--installed`
+for the shared suite. Neither checkout modules nor model data were
+mounted into that container.
+
+Mac release controls passed 49/49 and setup controls passed 34/34.
+The additional argument-only consent regression passed separately.
+Evidence tests passed 32/33 with the Linux resolver check skipped.
+Both ARM64 wheels passed worker read, write, fork and loopback controls.
+Disposable dev38 upgrades, repair, rollback controls and default
+uninstall preserved test history. Mac source installation from cached
+wheels took 25.34 seconds in one temporary home. Both commands produced
+the same doctor output. This was not a first download or an upgrade
+of the legacy deployment.
+
+The Mac offline exercise passed before the strict provisioning test
+became opt-in. The test deliberately provoked operating system crash
+reports. The new parser rejected an omitted or abbreviated flag and
+accepted the exact flag without launching any subprocess. The strict
+test was not repeated. [Network observation limits](../docs/experimental-setup.md#mac-provisioning-descendants)
+and [native advisory matches](../docs/licensing.md#openssl-advisory-comparison)
+remain open. The bundle is unsigned and not cleared for distribution.

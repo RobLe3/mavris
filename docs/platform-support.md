@@ -1273,3 +1273,59 @@ uninstall preserved test history on both targets. A separate Mac offline
 source installation in a fresh temporary home took 23.83 seconds; both
 commands returned identical doctor output and shared one registry.
 This single trial used cached wheels, not a first-time network download.
+
+## Dev39 loader discovery
+
+**22 December 2026 · Implementation defect.** A model repository can ship
+a configuration and Python code without weights. A scan that misses the
+folder never gets to inspect that code. Earlier discovery recognized four
+literal loader keys but stopped at the first MiB. The restricted worker
+understood escaped JSON keys, but discovery could leave it nothing to read.
+
+If you used an earlier preview on such a repository, check the directory
+again with dev39 in a separate account:
+
+    mavris --model "/path/to/downloaded/folder"
+
+Discovery recognizes mixed literal and Unicode-escaped spellings of
+`auto_map`, `model_file`, `custom_pipelines` and `_auto_class`. The selection
+step reads at most 1 MiB in Quick or the configured sidecar budget otherwise,
+plus a byte to detect truncation. An oversized configuration stays in scope.
+Only the restricted worker interprets a selected model configuration.
+A candidate is not a confirmed loader. Large unrelated configurations
+may now appear as unresolved; unsupported layouts may still be missed.
+
+[Tests T177–179](../tests/test_audit.py) cover all four escaped names,
+a late key, Quick selection and a worker limit. On macOS, the installed
+dev38 and dev39 wheels saw the same four inert directories:
+
+| Configuration with inert Python sidecar | dev38 | dev39 |
+|---|---|---|
+| Literal loader key | INCOMPLETE | INCOMPLETE |
+| Partly escaped loader key | Not discovered | INCOMPLETE |
+| Loader after one MiB of whitespace | Not discovered | INCOMPLETE |
+| Ordinary setting, no loader | Not discovered | Not discovered |
+
+Each selected package produced both the custom-loader and source findings.
+Both runs returned 30. Checking only the exit code would have hidden the
+two omissions. Inventory also selected one versus three packages and
+returned administrative success in both runs. No model code was executed.
+
+**First Quick screen.** On macOS 27.3 ARM64 with CPython 3.12.16,
+each installed wheel ran `mavris --quick --model DIRECTORY` six times
+against the same 1,048,794-byte fixture tree. Separate temporary homes,
+one doctor per version, alternating first runner, dev38 first in pair one.
+Both returned 30 every time and gave the ordinary setting no finding
+because that directory was excluded. The initial timing pass gave medians
+of 117.5 and 142.3 ms. A second pass also recorded sample sizes:
+
+| Wheel | Quick sample bytes per run | Elapsed ms in order | Median | Packages prioritized NOW |
+|---|---:|---|---:|---|
+| dev38 | 54 | 131.1, 119.3, 122.1, 123.0, 121.1, 121.3 | 121.7 ms | 1 of 3 |
+| dev39 | 589,944 | 152.7, 145.2, 145.4, 145.6, 146.3, 144.1 | 145.5 ms | 3 of 3 |
+
+The extra 23.8 ms in the second comparison accompanied greater coverage.
+The same input does not mean the scanners did the same work. Sample
+counts exclude discovery reads. These timings include CLI startup and
+reporting, not installation. Storage type, peak memory and total process
+I/O were not measured. This small control does not measure general recall.

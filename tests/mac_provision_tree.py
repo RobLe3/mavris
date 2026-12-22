@@ -1,4 +1,8 @@
-"""Check inherited outbound IP denial during a disposable Mac offline install."""
+"""Destructive test of disposable helper processes. Use a dedicated test Mac only.
+
+The strict controls intentionally kill Python helpers and may trigger
+multiple macOS crash dialogs. Never include this in routine desktop tests.
+"""
 
 import argparse
 import errno
@@ -133,13 +137,23 @@ def observe(stage, home, installer):
     return r.stdout + r.stderr
 
 
+def parse_args(argv):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
+    parser.add_argument(
+        "--allow-helper-crashes",
+        action="store_true",
+        required=True,
+        help="Acknowledge deliberate sandbox kills and possible macOS crash dialogs.",
+    )
+    parser.add_argument("archive", type=Path)
+    parser.add_argument("sha256")
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
     if not __debug__ or sys.platform != "darwin" or not sys.flags.isolated:
         raise RuntimeError("Run on Mac using python3.12 -IB with assertions enabled")
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("archive", type=Path)
-    parser.add_argument("sha256")
-    args = parser.parse_args()
+    args = parse_args(sys.argv[1:])
     os.umask(0o077)
     with tempfile.TemporaryDirectory() as tmp:
         offline_cli.exercise(

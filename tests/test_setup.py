@@ -18,6 +18,22 @@ import offline_cli
 
 
 class SetupTests(unittest.TestCase):
+    def test_strict_provisioning_needs_explicit_consent(self):
+        import io
+        import mac_provision_tree as probe
+
+        # Parser only. No archive access, sandbox launches or crash reports.
+        args = ["fixture.tar.gz", "0" * 64]
+        with patch.object(subprocess, "Popen", side_effect=AssertionError):
+            for flags in ([], ["--allow"], ["--allow-helper-crash"]):
+                with self.subTest(flags=flags), patch.object(sys, "stderr", io.StringIO()):
+                    with self.assertRaises(SystemExit) as exc:
+                        probe.parse_args(flags + args)
+                    self.assertEqual(exc.exception.code, 2)
+            consent = probe.parse_args(["--allow-helper-crashes", *args])
+            self.assertTrue(consent.allow_helper_crashes)
+            self.assertEqual(consent.archive, Path(args[0]))
+
     def test_import_trace_requires_denied_local_events(self):
         import errno
         import socket

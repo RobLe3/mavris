@@ -406,6 +406,39 @@ class TestAudit(unittest.TestCase):
         self.assertEqual(len(self.m["artifacts"]), 2)
         self.assertEqual(self.m["inventory_class"], "UNRESOLVED")
 
+    def test177_weightless_loader_key_encodings(self):
+        self.put("modeling_demo.py", b"# inert source", True)
+        for key in ("auto_map", "model_file", "custom_pipelines", "_auto_class"):
+            with self.subTest(key=key):
+                escaped = "".join(f"\\u{ord(c):04X}" for c in key)
+                data = ('{"' + escaped + '":"modeling_demo.Demo"}').encode()
+                self.put("config.json", data, True)
+                groups, _ = D.discover(self.args, self.c, self.b)
+                self.assertIn(str(self.d), groups)
+                self.assertEqual(self.scan(), "INCOMPLETE")
+                self.assertTrue({"COD-001", "COD-003"} <= self.codes)
+
+    def test178_weightless_loader_beyond_prefix(self):
+        self.put("modeling_demo.py", b"# inert source", True)
+        prefix = b'{"note":"' + b"x" * (1 << 20) + b'",'
+        self.put("config.json", prefix + b'"auto_map":{"AutoModel":"modeling_demo.Demo"}}', True)
+        groups, _ = D.discover(self.args, self.c, self.b)
+        self.assertIn(str(self.d), groups)
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertTrue({"COD-001", "COD-003"} <= self.codes)
+
+    def test179_truncated_loader_probe_never_clears_directory(self):
+        data = b" " * (1 << 20) + b'{"model_file":"demo.py"}'
+        self.put("config.json", data, True)
+        self.args.quick = True
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.args.quick = False
+        self.c["sidecar_mib"] = 1
+        self.assertEqual(self.scan(), "INCOMPLETE")
+        self.assertNotIn("COD-001", self.codes)
+        self.assertIn("COV-001", self.codes)
+        self.assertEqual(self.m["inventory_class"], "UNRESOLVED")
+
     def test145_ordinary_unweighted_directories(self):
         self.put("config.json", b'{"theme":"blue"}')
         self.put("utility.py", b"# inert")
